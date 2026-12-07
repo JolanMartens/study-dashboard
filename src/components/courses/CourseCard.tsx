@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { NotebookPen, Plus, Trash2 } from "lucide-react";
+import { useData, nextSort } from "@/lib/data";
+import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
+import type { Chapter, ChapterStatus, Course } from "@/lib/types";
+import { SortableList } from "../Sortable";
+import { InlineEdit, MenuItem, Popover } from "../ui";
+
+export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
+  const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
+  return (
+    <span
+      className="inline-block w-[68px] shrink-0 rounded px-1.5 text-center text-[11px] font-medium leading-5"
+      style={{
+        background: `color-mix(in srgb, var(--st-${status}) 18%, transparent)`,
+        color: `var(--st-${status}-fg)`,
+      }}
+    >
+      {label}
+    </span>
+  );
+}
+
+/** One chapter row, tinted in its status color. Click the label to move to the next status. */
+export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: React.ReactNode }) {
+  const { update, remove } = useData();
+  return (
+    <div className="mb-1 flex items-center gap-2 rounded-md px-1.5 py-1 text-sm" style={chapterStyle(chapter.status)}>
+      {handle}
+      <Popover
+        width={150}
+        trigger={({ toggle }) => (
+          <button
+            title="Click: next status · Right-click: choose"
+            onClick={() => update("chapters", chapter.id, { status: NEXT_CHAPTER_STATUS[chapter.status] })}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              toggle();
+            }}
+          >
+            <ChapterStatusLabel status={chapter.status} />
+          </button>
+        )}
+      >
+        {(close) =>
+          CHAPTER_STATUSES.map((s) => (
+            <MenuItem
+              key={s.id}
+              active={s.id === chapter.status}
+              onClick={() => {
+                update("chapters", chapter.id, { status: s.id });
+                close();
+              }}
+            >
+              <ChapterStatusLabel status={s.id} />
+            </MenuItem>
+          ))
+        }
+      </Popover>
+      <div className="min-w-0 flex-1 truncate text-text">
+        <InlineEdit value={chapter.title} onSave={(title) => update("chapters", chapter.id, { title })} />
+      </div>
+      <button
+        className="icon-btn opacity-0 group-hover:opacity-100"
+        title="Delete chapter"
+        onClick={() => remove("chapters", chapter.id)}
+      >
+        <Trash2 size={13} />
+      </button>
+    </div>
+  );
+}
+
+export function ChapterList({ course }: { course: Course }) {
+  const { chapters, insert, reorder } = useData();
+  const list = chapters.filter((c) => c.course_id === course.id);
+  const [draft, setDraft] = useState("");
+
+  const add = () => {
+    const title = draft.trim();
+    if (!title) return;
+    insert("chapters", { course_id: course.id, title, status: "todo", sort: nextSort(list) });
+    setDraft("");
+  };
+
+  return (
+    <>
+      <SortableList
+        items={list}
+        onReorder={(ids) => reorder("chapters", ids)}
+        renderItem={(ch, handle) => <ChapterRow chapter={ch} handle={handle} />}
+      />
+      <div className="flex items-center gap-2 px-1.5 py-1 text-sm text-muted">
+        <Plus size={14} />
+        <input
+          className="w-full bg-transparent outline-none placeholder:text-muted"
+          placeholder="Add chapter…"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && add()}
+        />
+      </div>
+    </>
+  );
+}
+
+export function CourseCard({ course }: { course: Course }) {
+  const { chapters, update } = useData();
+  const [showNote, setShowNote] = useState(false);
+  const list = chapters.filter((c) => c.course_id === course.id);
+  const mastered = list.filter((c) => c.status === "mastered").length;
+  const readyOrBetter = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
+
+  return (
+    <div className="card p-4">
+      <div className="mb-3 flex items-center gap-2 border-b border-line pb-3">
+        <span className="text-lg">{course.icon}</span>
+        <h3 className="min-w-0 flex-1 truncate font-semibold">{course.name}</h3>
+        {list.length > 0 && (
+          <span className="text-xs text-muted" title="Ready or mastered / total">
+            {readyOrBetter}/{list.length}
+            {mastered > 0 && ` · ${mastered}★`}
+          </span>
+        )}
+        <button
+          className={`icon-btn ${course.note ? "text-text" : ""}`}
+          title={course.note ? "Show note" : "Add a note"}
+          onClick={() => setShowNote((s) => !s)}
+        >
+          <NotebookPen size={15} />
+        </button>
+      </div>
+      {showNote && (
+        <textarea
+          className="input mb-3 min-h-[80px] text-sm"
+          placeholder="Notes for this course: exam info, links, reminders…"
+          defaultValue={course.note}
+          onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
+        />
+      )}
+      <ChapterList course={course} />
+    </div>
+  );
+}

@@ -1,0 +1,335 @@
+"use client";
+
+import { useState } from "react";
+import { CalendarRange, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { useData, nextSort } from "@/lib/data";
+import { PERIODS, tagStyle } from "@/lib/constants";
+import type { Course, Period, Term, Year } from "@/lib/types";
+import { ChapterList } from "@/components/courses/CourseCard";
+import { SortableList } from "@/components/Sortable";
+import { ColorPicker, EmojiPicker, Field, InlineEdit, Modal, confirmDelete } from "@/components/ui";
+
+export default function CoursesPage() {
+  const { years, activeTerm, addYear } = useData();
+  const [yearId, setYearId] = useState<string | null>(activeTerm?.year_id ?? years[years.length - 1]?.id ?? null);
+  const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
+
+  const newYear = async () => {
+    const last = years[years.length - 1]?.name.match(/(\d{4})/);
+    const start = last ? Number(last[1]) + 1 : new Date().getFullYear();
+    const name = window.prompt("Name of the new year", `${start}–${start + 1}`);
+    if (name?.trim()) await addYear(name.trim());
+  };
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="text-3xl font-bold">Courses</h1>
+        <div className="ml-auto flex flex-wrap items-center gap-1">
+          {years.map((y) => (
+            <button
+              key={y.id}
+              onClick={() => setYearId(y.id)}
+              className={`rounded-md px-3 py-1.5 text-sm ${y.id === year?.id ? "bg-hover font-semibold" : "text-muted hover:bg-hover"}`}
+            >
+              {y.name}
+            </button>
+          ))}
+          <button className="btn ml-2 text-sm" onClick={newYear}>
+            <Plus size={14} /> New year
+          </button>
+        </div>
+      </div>
+      {year ? <YearView year={year} /> : <p className="text-muted">Add a year to get started.</p>}
+    </div>
+  );
+}
+
+function YearView({ year }: { year: Year }) {
+  const { terms, courses, update, remove, insert, reorder } = useData();
+  const yearTerms = terms.filter((t) => t.year_id === year.id);
+  const yearCourses = courses.filter((c) => c.year_id === year.id);
+  const [editing, setEditing] = useState<Course | null>(null);
+  const [creating, setCreating] = useState<Period | null>(null);
+
+  const addResit = () => {
+    insert("terms", { year_id: year.id, name: "Herexamens", kind: "custom", sort: nextSort(yearTerms) });
+  };
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+      <div>
+        {PERIODS.map((p) => {
+          const list = yearCourses.filter((c) => c.period === p.id);
+          return (
+            <section key={p.id} className="mb-8">
+              <div className="mb-2 flex items-center gap-2">
+                <h2 className="font-semibold">{p.label}</h2>
+                <span className="text-sm text-muted">{list.length}</span>
+                {p.id === "year" && <span className="text-xs text-muted">· shows in both semesters</span>}
+                <button className="btn ml-auto py-1 text-xs" onClick={() => setCreating(p.id)}>
+                  <Plus size={13} /> Add course
+                </button>
+              </div>
+              {list.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">No courses yet.</p>
+              ) : (
+                <SortableList
+                  items={list}
+                  onReorder={(ids) => reorder("courses", ids)}
+                  className="flex flex-col gap-2"
+                  renderItem={(c, handle) => <CourseRow course={c} handle={handle} onEdit={() => setEditing(c)} />}
+                />
+              )}
+            </section>
+          );
+        })}
+      </div>
+
+      <div>
+        <div className="card p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <CalendarRange size={16} className="text-muted" />
+            <h2 className="font-semibold">Semesters &amp; periods</h2>
+          </div>
+          <p className="mb-3 text-xs text-muted">
+            The dates drive the countdown widget. Add a resit period (herexamens) and pick which courses it contains.
+          </p>
+          {yearTerms.map((t) => (
+            <TermEditor key={t.id} term={t} yearCourses={yearCourses} />
+          ))}
+          <button className="btn mt-2 w-full justify-center text-sm" onClick={addResit}>
+            <Plus size={14} /> Add resit period
+          </button>
+        </div>
+        <div className="mt-4 flex items-center gap-2 px-1 text-sm">
+          <span className="text-muted">Year name:</span>
+          <InlineEdit value={year.name} onSave={(name) => update("years", year.id, { name })} className="font-medium" />
+          <button
+            className="icon-btn ml-auto"
+            title="Delete year"
+            onClick={() =>
+              confirmDelete(`${year.name} with all its semesters, courses and chapters`) && remove("years", year.id)
+            }
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </div>
+
+      {editing && <CourseModal course={editing} onClose={() => setEditing(null)} />}
+      {creating && <CourseModal yearId={year.id} period={creating} onClose={() => setCreating(null)} />}
+    </div>
+  );
+}
+
+function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.ReactNode; onEdit: () => void }) {
+  const { chapters } = useData();
+  const [open, setOpen] = useState(false);
+  const list = chapters.filter((c) => c.course_id === course.id);
+  const counts = { todo: 0, active: 0, ready: 0, mastered: 0 };
+  list.forEach((c) => counts[c.status]++);
+
+  return (
+    <div className="card">
+      <div className="flex items-center gap-2 p-3">
+        {handle}
+        <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label="Show chapters">
+          {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </button>
+        <span className="text-lg">{course.icon}</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
+        <span className="tag" style={tagStyle(course.color)}>
+          {list.length} chapters
+        </span>
+        <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-hover sm:flex">
+          {(["mastered", "ready", "active", "todo"] as const).map((s) =>
+            counts[s] ? <div key={s} style={{ flexGrow: counts[s], background: `var(--st-${s})` }} /> : null,
+          )}
+        </div>
+        <button className="icon-btn" onClick={onEdit} title="Edit course">
+          <Pencil size={14} />
+        </button>
+      </div>
+      {open && (
+        <div className="border-t border-line p-3">
+          <ChapterList course={course} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }) {
+  const { update, remove, term_courses, setTermCourses } = useData();
+  const selected = new Set(term_courses.filter((tc) => tc.term_id === term.id).map((tc) => tc.course_id));
+  const toggle = (id: string) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setTermCourses(term.id, [...next]);
+  };
+
+  return (
+    <div className="mb-3 rounded-lg border border-line p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <InlineEdit
+          value={term.name}
+          onSave={(name) => update("terms", term.id, { name })}
+          className="text-sm font-medium"
+        />
+        {term.kind === "custom" && (
+          <button
+            className="icon-btn ml-auto"
+            title="Delete period"
+            onClick={() => confirmDelete(term.name) && remove("terms", term.id)}
+          >
+            <Trash2 size={13} />
+          </button>
+        )}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="text-xs text-muted">
+          First day
+          <input
+            type="date"
+            className="input mt-0.5 py-1 text-xs"
+            value={term.start_date ?? ""}
+            onChange={(e) => update("terms", term.id, { start_date: e.target.value || null })}
+          />
+        </label>
+        <label className="text-xs text-muted">
+          Last day
+          <input
+            type="date"
+            className="input mt-0.5 py-1 text-xs"
+            value={term.end_date ?? ""}
+            onChange={(e) => update("terms", term.id, { end_date: e.target.value || null })}
+          />
+        </label>
+      </div>
+      {term.kind === "custom" && (
+        <div className="mt-2">
+          <div className="mb-1 text-xs text-muted">Courses in this period</div>
+          {yearCourses.length === 0 && <p className="text-xs text-muted">Add courses first.</p>}
+          {yearCourses.map((c) => (
+            <label key={c.id} className="flex items-center gap-2 py-0.5 text-sm">
+              <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
+              {c.icon} {c.name}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CourseModal({
+  course,
+  yearId,
+  period,
+  onClose,
+}: {
+  course?: Course;
+  yearId?: string;
+  period?: Period;
+  onClose: () => void;
+}) {
+  const { insert, update, remove, courses } = useData();
+  const [name, setName] = useState(course?.name ?? "");
+  const [icon, setIcon] = useState(course?.icon ?? "📘");
+  const [color, setColor] = useState(course?.color ?? "blue");
+  const [p, setP] = useState<Period>(course?.period ?? period ?? "s1");
+  const [note, setNote] = useState(course?.note ?? "");
+  const [chaptersText, setChaptersText] = useState("");
+
+  const save = () => {
+    if (!name.trim()) return;
+    if (course) {
+      update("courses", course.id, { name: name.trim(), icon, color, period: p, note });
+    } else {
+      const c = insert("courses", {
+        year_id: yearId!,
+        name: name.trim(),
+        icon,
+        color,
+        period: p,
+        note,
+        sort: nextSort(courses),
+      });
+      chaptersText
+        .split("\n")
+        .map((l) => l.trim())
+        .filter(Boolean)
+        .forEach((title, i) => insert("chapters", { course_id: c.id, title, status: "todo", sort: i + 1 }));
+    }
+    onClose();
+  };
+
+  return (
+    <Modal title={course ? "Edit course" : "New course"} onClose={onClose}>
+      <div className="mb-3 flex gap-2">
+        <EmojiPicker value={icon} onChange={setIcon} />
+        <input
+          className="input"
+          autoFocus
+          placeholder="Course name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && save()}
+        />
+      </div>
+      <Field label="When">
+        <div className="flex gap-1">
+          {PERIODS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setP(x.id)}
+              className={`rounded-md border px-3 py-1 text-sm ${p === x.id ? "border-accent bg-hover font-medium" : "border-line"}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Color">
+        <ColorPicker value={color} onChange={setColor} />
+      </Field>
+      {!course && (
+        <Field label="Chapters (one per line, optional)">
+          <textarea
+            className="input min-h-[100px] text-sm"
+            placeholder={"Chapter 1: Introduction\nChapter 2: …"}
+            value={chaptersText}
+            onChange={(e) => setChaptersText(e.target.value)}
+          />
+        </Field>
+      )}
+      <Field label="Note">
+        <textarea className="input min-h-[70px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <div className="mt-4 flex items-center gap-2">
+        {course && (
+          <button
+            className="btn text-danger"
+            onClick={() => {
+              if (confirmDelete(`${course.name} and its chapters`)) {
+                remove("courses", course.id);
+                onClose();
+              }
+            }}
+          >
+            <Trash2 size={14} /> Delete
+          </button>
+        )}
+        <button className="btn ml-auto" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
+          {course ? "Save" : "Add course"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
