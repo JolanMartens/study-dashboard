@@ -53,7 +53,14 @@ export function TasksTable() {
   const addTask = () => {
     const title = draft.trim();
     if (!title) return;
-    insert("tasks", { title, status: "todo", priority: "normal", context_id: null, course_id: null, due_date: null });
+    insert("tasks", {
+      title,
+      status: "todo",
+      priority: "normal",
+      context_id: null,
+      course_id: null,
+      due_date: null,
+    });
     setDraft("");
   };
 

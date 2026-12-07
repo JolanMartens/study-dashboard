@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Flame, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Flame, Maximize2, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
+import { PHASE_LABEL, TimerRing, useTimer } from "../focus/TimerProvider";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { TAG_COLORS } from "@/lib/constants";
@@ -14,7 +15,9 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
   const { update } = useData();
   const config = widget.config as WidgetConfigs[T];
   const set = (patch: Partial<WidgetConfigs[T]>) =>
-    update("widgets", widget.id, { config: { ...config, ...patch } } as Partial<Widget>);
+    update("widgets", widget.id, {
+      config: { ...config, ...patch },
+    } as Partial<Widget>);
   return [config, set] as const;
 }
 
@@ -22,133 +25,10 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 // Focus timer (Pomodoro)
 // =====================================================================
 
-type Phase = "focus" | "short" | "long";
-interface TimerState {
-  phase: Phase;
-  endsAt: number | null; // running when set
-  remaining: number; // seconds left while paused
-  round: number; // finished focus rounds in this cycle
-  courseId: string | null;
-  startedAt: number | null; // start of the current focus block (for partial sessions)
-}
-const STORE = "pomodoro-state";
-const PHASE_LABEL: Record<Phase, string> = { focus: "Focus", short: "Short break", long: "Long break" };
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.25, 0.5].forEach((t) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.15, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.2);
-    });
-  } catch {}
-}
-
-export function PomodoroWidget({ widget }: { widget: Widget }) {
-  const { activeTerm, coursesForTerm, addSession, setStudying } = useData();
-  const cfg = widget.config as WidgetConfigs["pomodoro"];
-  const focus = cfg.focus ?? 25;
-  const short = cfg.short ?? 5;
-  const long = cfg.long ?? 15;
-  const rounds = cfg.rounds ?? 4;
-  const minutesFor = useCallback(
-    (p: Phase) => (p === "focus" ? focus : p === "short" ? short : long),
-    [focus, short, long],
-  );
+export function PomodoroWidget() {
+  const { activeTerm, coursesForTerm } = useData();
+  const { state, running, rounds, toggle, skip, reset, setCourse, setFocusMode } = useTimer();
   const courses = coursesForTerm(activeTerm);
-
-  const [state, setState] = useState<TimerState>(() => {
-    try {
-      const saved = localStorage.getItem(STORE);
-      if (saved) return JSON.parse(saved);
-    } catch {}
-    return { phase: "focus", endsAt: null, remaining: focus * 60, round: 0, courseId: null, startedAt: null };
-  });
-  const [now, setNow] = useState(() => Date.now());
-  const stateRef = useRef(state);
-
-  useEffect(() => {
-    stateRef.current = state;
-    localStorage.setItem(STORE, JSON.stringify(state));
-  }, [state]);
-
-  const running = state.endsAt !== null;
-  const left = running ? Math.max(0, Math.round((state.endsAt! - now) / 1000)) : state.remaining;
-
-  const finishPhase = useCallback(
-    (s: TimerState, completed: boolean): TimerState => {
-      if (s.phase === "focus") {
-        const mins = completed ? minutesFor("focus") : s.startedAt ? (Date.now() - s.startedAt) / 60000 : 0;
-        if (mins >= 1) addSession(mins, s.courseId);
-        setStudying(null);
-        const round = completed ? s.round + 1 : s.round;
-        const next: Phase = completed ? (round % rounds === 0 ? "long" : "short") : "focus";
-        return { ...s, phase: next, endsAt: null, remaining: minutesFor(next) * 60, round, startedAt: null };
-      }
-      return { ...s, phase: "focus", endsAt: null, remaining: minutesFor("focus") * 60, startedAt: null };
-    },
-    [addSession, setStudying, minutesFor, rounds],
-  );
-
-  // Tick, and finish the phase when time is up.
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => {
-      setNow(Date.now());
-      const s = stateRef.current;
-      if (s.endsAt && Date.now() >= s.endsAt) {
-        if (cfg.sound !== false) beep();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification(s.phase === "focus" ? "Focus done. Take a break!" : "Break's over. Back to it!");
-        }
-        setState(finishPhase(s, true));
-      }
-    }, 500);
-    return () => clearInterval(id);
-  }, [running, finishPhase, cfg.sound]);
-
-  const start = useCallback(() => {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
-    setState((s) => {
-      const endsAt = Date.now() + s.remaining * 1000;
-      if (s.phase === "focus") setStudying({ courseId: s.courseId, until: new Date(endsAt) });
-      return { ...s, endsAt, startedAt: s.phase === "focus" ? (s.startedAt ?? Date.now()) : null };
-    });
-    setNow(Date.now());
-  }, [setStudying]);
-
-  const pause = useCallback(() => {
-    setStudying(null);
-    setState((s) => ({ ...s, endsAt: null, remaining: Math.max(0, Math.round((s.endsAt! - Date.now()) / 1000)) }));
-  }, [setStudying]);
-
-  // Keyboard shortcut "F" sends this event.
-  useEffect(() => {
-    const onToggle = () => (stateRef.current.endsAt ? pause() : start());
-    window.addEventListener("pomodoro:toggle", onToggle);
-    return () => window.removeEventListener("pomodoro:toggle", onToggle);
-  }, [start, pause]);
-
-  const reset = () => {
-    setStudying(null);
-    setState((s) => ({ ...s, phase: "focus", endsAt: null, remaining: focus * 60, startedAt: null }));
-  };
-  const skip = () => setState((s) => finishPhase(s, false));
-
-  const total = minutesFor(state.phase) * 60;
-  const pct = total ? 1 - left / total : 0;
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
-  const color = state.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)";
-  const R = 52;
-  const C = 2 * Math.PI * R;
-
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
@@ -159,38 +39,12 @@ export function PomodoroWidget({ widget }: { widget: Widget }) {
         </span>
       </div>
       <div className="flex items-center gap-4">
-        <svg width="124" height="124" viewBox="0 0 124 124" className="shrink-0">
-          <circle cx="62" cy="62" r={R} fill="none" stroke="var(--hover)" strokeWidth="9" />
-          <circle
-            cx="62"
-            cy="62"
-            r={R}
-            fill="none"
-            stroke={color}
-            strokeWidth="9"
-            strokeLinecap="round"
-            strokeDasharray={C}
-            strokeDashoffset={C * (1 - pct)}
-            transform="rotate(-90 62 62)"
-            style={{ transition: "stroke-dashoffset .5s linear" }}
-          />
-          <text
-            x="62"
-            y="68"
-            textAnchor="middle"
-            fontSize="24"
-            fontWeight="700"
-            fill="var(--text)"
-            className="tabular-nums"
-          >
-            {mm}:{ss}
-          </text>
-        </svg>
+        <TimerRing />
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <select
             className="input py-1 text-sm"
             value={state.courseId ?? ""}
-            onChange={(e) => setState((s) => ({ ...s, courseId: e.target.value || null }))}
+            onChange={(e) => setCourse(e.target.value || null)}
           >
             <option value="">No course</option>
             {courses.map((c) => (
@@ -200,7 +54,7 @@ export function PomodoroWidget({ widget }: { widget: Widget }) {
             ))}
           </select>
           <div className="flex gap-1">
-            <button className="btn btn-primary flex-1 justify-center" onClick={running ? pause : start}>
+            <button className="btn btn-primary flex-1 justify-center" onClick={toggle}>
               {running ? <Pause size={14} /> : <Play size={14} />}
               {running ? "Pause" : "Start"}
             </button>
@@ -211,6 +65,9 @@ export function PomodoroWidget({ widget }: { widget: Widget }) {
               <RotateCcw size={14} />
             </button>
           </div>
+          <button className="btn justify-center py-1 text-xs" onClick={() => setFocusMode(true)}>
+            <Maximize2 size={13} /> Focus mode
+          </button>
         </div>
       </div>
     </div>
@@ -227,7 +84,11 @@ export function PomodoroEditor({ widget }: { widget: Widget }) {
         max={max}
         className="input"
         value={cfg[k] ?? def}
-        onChange={(e) => set({ [k]: Math.max(1, Math.min(max, Number(e.target.value) || def)) })}
+        onChange={(e) =>
+          set({
+            [k]: Math.max(1, Math.min(max, Number(e.target.value) || def)),
+          })
+        }
       />
     </Field>
   );
@@ -288,7 +149,9 @@ export function StreakWidget({ widget }: { widget: Widget }) {
             <div key={d} className="flex flex-1 flex-col items-center gap-0.5">
               <span
                 className="h-5 w-full rounded"
-                style={{ background: s.activeDays.has(d) ? "var(--st-mastered)" : "var(--hover)" }}
+                style={{
+                  background: s.activeDays.has(d) ? "var(--st-mastered)" : "var(--hover)",
+                }}
                 title={d}
               />
               <span className="text-[10px] text-muted">
@@ -348,7 +211,10 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
   const per = new Map<string, number>();
   inWeek.forEach((s) => per.set(s.course_id ?? "", (per.get(s.course_id ?? "") ?? 0) + s.minutes));
   const rows = [...per.entries()]
-    .map(([id, m]) => ({ course: courses.find((c) => c.id === id) ?? null, minutes: m }))
+    .map(([id, m]) => ({
+      course: courses.find((c) => c.id === id) ?? null,
+      minutes: m,
+    }))
     .sort((a, b) => b.minutes - a.minutes);
 
   const max = Math.max(1, ...rows.map((r) => r.minutes));
@@ -413,8 +279,18 @@ const METRICS: { id: GoalMetric; label: string; unit: string; def: number }[] = 
   { id: "focus_minutes", label: "Focus minutes", unit: "min", def: 120 },
   { id: "pomodoros", label: "Focus sessions", unit: "sessions", def: 4 },
   { id: "tasks_done", label: "Tasks finished", unit: "tasks", def: 3 },
-  { id: "chapters_up", label: "Chapters moved forward", unit: "chapters", def: 2 },
-  { id: "chapters_mastered", label: "Chapters mastered", unit: "chapters", def: 1 },
+  {
+    id: "chapters_up",
+    label: "Chapters moved forward",
+    unit: "chapters",
+    def: 2,
+  },
+  {
+    id: "chapters_mastered",
+    label: "Chapters mastered",
+    unit: "chapters",
+    def: 1,
+  },
 ];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -567,7 +443,11 @@ export function GoalEditor({ widget }: { widget: Widget }) {
             <button
               key={d}
               type="button"
-              onClick={() => set({ days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d] })}
+              onClick={() =>
+                set({
+                  days: days.includes(d) ? days.filter((x) => x !== d) : [...days, d],
+                })
+              }
               className={`rounded-md border px-2 py-1 text-xs ${days.includes(d) ? "border-accent bg-hover font-medium" : "border-line text-muted"}`}
             >
               {DAY_NAMES[d]}

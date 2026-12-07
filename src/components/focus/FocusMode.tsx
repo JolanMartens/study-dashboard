@@ -1,0 +1,230 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Expand, Pause, PictureInPicture2, Play, RotateCcw, SkipForward, X } from "lucide-react";
+import { useData } from "@/lib/data";
+import { PRIORITIES } from "@/lib/constants";
+import { PHASE_LABEL, TimerRing, formatClock, useTimer } from "./TimerProvider";
+import { AmbientMixer } from "./Ambient";
+
+declare global {
+  interface Window {
+    documentPictureInPicture?: {
+      requestWindow: (opts: { width: number; height: number }) => Promise<Window>;
+      window: Window | null;
+    };
+  }
+}
+
+/** Copies the page's styles and theme into the picture-in-picture window. */
+function copyLook(target: Window) {
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      const style = target.document.createElement("style");
+      style.textContent = Array.from(sheet.cssRules)
+        .map((r) => r.cssText)
+        .join("\n");
+      target.document.head.appendChild(style);
+    } catch {
+      if (sheet.href) {
+        const link = target.document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = sheet.href;
+        target.document.head.appendChild(link);
+      }
+    }
+  }
+  syncTheme(target);
+}
+function syncTheme(target: Window) {
+  const from = document.documentElement;
+  const to = target.document.documentElement;
+  for (const k of ["theme", "mode", "font", "icons", "density"]) {
+    if (from.dataset[k]) to.dataset[k] = from.dataset[k];
+  }
+  target.document.body.className = "font-sans";
+  target.document.body.style.margin = "0";
+}
+
+/**
+ * Focus mode (a calm full-screen view of the timer, sounds and what's next) and the
+ * small floating timer window ("picture-in-picture") that stays on top of other apps.
+ */
+export function FocusLayer() {
+  const { focusMode, setFocusMode } = useTimer();
+  const { profile } = useData();
+  const [pip, setPip] = useState<Window | null>(null);
+
+  const openPip = async () => {
+    if (!window.documentPictureInPicture) return;
+    if (pip) return pip.focus();
+    const win = await window.documentPictureInPicture.requestWindow({
+      width: 280,
+      height: 300,
+    });
+    copyLook(win);
+    win.document.title = "Focus timer";
+    win.addEventListener("pagehide", () => setPip(null));
+    setPip(win);
+  };
+
+  // Keep the floating window in the same theme when you switch themes.
+  useEffect(() => {
+    if (pip) syncTheme(pip);
+  }, [pip, profile?.theme, profile?.font, profile?.density]);
+
+  // Esc leaves focus mode.
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[data-modal-open]")) setFocusMode(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [focusMode, setFocusMode]);
+
+  return (
+    <>
+      {focusMode && <FocusOverlay onPip={openPip} pipOpen={!!pip} onClose={() => setFocusMode(false)} />}
+      {pip && createPortal(<PipTimer />, pip.document.body)}
+    </>
+  );
+}
+
+function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen: boolean; onClose: () => void }) {
+  const { tasks, activeTerm, coursesForTerm, courses } = useData();
+  const { state, running, rounds, toggle, skip, reset, setCourse } = useTimer();
+  const termCourses = coursesForTerm(activeTerm);
+  const pipSupported = typeof window !== "undefined" && !!window.documentPictureInPicture;
+  const rank = (p: string) => PRIORITIES.findIndex((x) => x.id === p);
+  const upNext = tasks
+    .filter((t) => t.status !== "done" && (!state.courseId || t.course_id === state.courseId))
+    .sort(
+      (a, b) =>
+        (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1) ||
+        rank(a.priority) - rank(b.priority) ||
+        (a.due_date ?? "9").localeCompare(b.due_date ?? "9"),
+    )
+    .slice(0, 4);
+
+  return (
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-label="Focus mode">
+      <div className="absolute right-4 top-4 flex gap-1">
+        <button
+          className="btn"
+          title={pipSupported ? "Keep a small timer on top of other windows" : "Works in Chrome and Edge"}
+          disabled={!pipSupported}
+          onClick={onPip}
+        >
+          <PictureInPicture2 size={15} /> {pipOpen ? "Timer popped out" : "Pop out timer"}
+        </button>
+        <button
+          className="btn"
+          title="Full screen"
+          onClick={() =>
+            document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+          }
+        >
+          <Expand size={15} />
+        </button>
+        <button className="btn" onClick={onClose} title="Leave focus mode (Esc)">
+          <X size={15} /> Exit
+        </button>
+      </div>
+
+      <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-8 px-6 py-20">
+        <div className="text-center">
+          <div className="text-sm font-medium uppercase tracking-wider text-muted">
+            {PHASE_LABEL[state.phase]} · round {(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/
+            {rounds}
+          </div>
+        </div>
+        <TimerRing size={300} stroke={14} />
+        <div className="flex w-full max-w-sm flex-col gap-2">
+          <select
+            className="input text-center"
+            value={state.courseId ?? ""}
+            onChange={(e) => setCourse(e.target.value || null)}
+          >
+            <option value="">No course</option>
+            {termCourses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <div className="flex gap-2">
+            <button className="btn btn-primary flex-1 justify-center py-2.5 text-base" onClick={toggle}>
+              {running ? <Pause size={18} /> : <Play size={18} />}
+              {running ? "Pause" : "Start"}
+            </button>
+            <button className="btn px-3" title="Skip to next phase" onClick={skip}>
+              <SkipForward size={16} />
+            </button>
+            <button className="btn px-3" title="Reset" onClick={reset}>
+              <RotateCcw size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="grid w-full gap-4 sm:grid-cols-2">
+          <div className="card p-4">
+            <h3 className="mb-3 text-sm font-semibold">Sounds</h3>
+            <AmbientMixer />
+          </div>
+          <div className="card p-4">
+            <h3 className="mb-3 text-sm font-semibold">Up next</h3>
+            {upNext.length === 0 ? (
+              <p className="text-sm text-muted">Nothing open{state.courseId ? " for this course" : ""}. 🎉</p>
+            ) : (
+              <ul className="flex flex-col gap-1.5 text-sm">
+                {upNext.map((t) => (
+                  <li key={t.id} className="flex items-center gap-2">
+                    <span
+                      className="h-2 w-2 shrink-0 rounded-full"
+                      style={{
+                        background: t.status === "active" ? "var(--st-active)" : "var(--muted)",
+                      }}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{t.title}</span>
+                    {!state.courseId && t.course_id && (
+                      <span className="truncate text-xs text-muted">
+                        {courses.find((c) => c.id === t.course_id)?.name}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** What the small floating window shows. */
+function PipTimer() {
+  const { state, running, toggle, skip, left } = useTimer();
+  const { courses } = useData();
+  const course = courses.find((c) => c.id === state.courseId);
+  return (
+    <div className="flex h-screen flex-col items-center justify-center gap-3 bg-bg p-3 text-text">
+      <div className="text-xs font-medium uppercase tracking-wider text-muted">
+        {PHASE_LABEL[state.phase]}
+        {course ? ` · ${course.name}` : ""}
+      </div>
+      <TimerRing size={170} stroke={11} />
+      <div className="flex gap-2">
+        <button className="btn btn-primary px-4" onClick={toggle} title={formatClock(left)}>
+          {running ? <Pause size={16} /> : <Play size={16} />}
+          {running ? "Pause" : "Start"}
+        </button>
+        <button className="btn px-2.5" title="Skip" onClick={skip}>
+          <SkipForward size={15} />
+        </button>
+      </div>
+    </div>
+  );
+}

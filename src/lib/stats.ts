@@ -42,6 +42,7 @@ export function streak(sessions: Session[], tasks: Task[], minMinutes = 1, count
 }
 
 export function formatMinutes(m: number) {
+  m = Math.round(m);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   const r = m % 60;

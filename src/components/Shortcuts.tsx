@@ -7,18 +7,23 @@ import { useData } from "@/lib/data";
 import { THEMES } from "@/lib/themes";
 import { TOGGLE_DONE_EVENT } from "./tasks/TasksTable";
 import { Modal } from "./ui";
+import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT } from "./focus/TimerProvider";
+import { SHOW_SHORTCUTS_EVENT } from "./CommandPalette";
 
 const LIST: { keys: string[]; what: string }[] = [
   { keys: ["N"], what: "New task" },
+  { keys: ["Ctrl", "K"], what: "Command palette: search and run anything" },
   { keys: ["F"], what: "Start or pause the focus timer" },
+  { keys: ["Z"], what: "Focus mode" },
   { keys: ["H"], what: "Show or hide done tasks" },
   { keys: ["["], what: "Previous semester" },
   { keys: ["]"], what: "Next semester" },
   { keys: ["D"], what: "Switch between light and dark" },
   { keys: ["1"], what: "Go to Dashboard" },
   { keys: ["2"], what: "Go to Courses" },
-  { keys: ["3"], what: "Go to Social" },
-  { keys: ["4"], what: "Go to Settings" },
+  { keys: ["3"], what: "Go to Stats" },
+  { keys: ["4"], what: "Go to Social" },
+  { keys: ["5"], what: "Go to Settings" },
   { keys: ["?"], what: "Show this list" },
   { keys: ["Esc"], what: "Close a window or menu" },
 ];
@@ -50,7 +55,8 @@ export function Shortcuts() {
         } else document.getElementById("new-task-input")?.focus();
         return;
       }
-      if (k === "f" || k === "F") return void window.dispatchEvent(new Event("pomodoro:toggle"));
+      if (k === "f" || k === "F") return void window.dispatchEvent(new Event(TOGGLE_TIMER_EVENT));
+      if (k === "z" || k === "Z") return void window.dispatchEvent(new Event(FOCUS_MODE_EVENT));
       if (k === "h" || k === "H") return void window.dispatchEvent(new Event(TOGGLE_DONE_EVENT));
       if (k === "d" || k === "D") {
         const mode = THEMES.find((t) => t.id === profile?.theme)?.mode ?? "light";
@@ -64,11 +70,17 @@ export function Shortcuts() {
       }
       if (k === "1") return void go("/");
       if (k === "2") return void go("/courses");
-      if (k === "3") return void go("/social");
-      if (k === "4") return void go("/settings");
+      if (k === "3") return void go("/stats");
+      if (k === "4") return void go("/social");
+      if (k === "5") return void go("/settings");
     };
+    const onShow = () => setOpen(true);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener(SHOW_SHORTCUTS_EVENT, onShow);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener(SHOW_SHORTCUTS_EVENT, onShow);
+    };
   }, [router, path, terms, activeTerm, setActiveTerm, profile, setProfile]);
 
   return (
@@ -102,7 +114,9 @@ export function Shortcuts() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-muted">Shortcuts don&apos;t fire while you&apos;re typing in a field.</p>
+          <p className="mt-3 text-xs text-muted">
+            Shortcuts don&apos;t fire while you&apos;re typing in a field. On a Mac, use ⌘ instead of Ctrl.
+          </p>
         </Modal>
       )}
     </>

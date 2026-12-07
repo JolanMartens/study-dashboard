@@ -214,8 +214,22 @@ export default function SocialPage() {
                     </span>
                   </div>
                   <div className="flex h-2 gap-[2px] overflow-hidden rounded-full bg-hover">
-                    {c.mastered > 0 && <div style={{ flexGrow: c.mastered, background: "var(--st-mastered)" }} />}
-                    {c.ready > 0 && <div style={{ flexGrow: c.ready, background: "var(--st-ready)" }} />}
+                    {c.mastered > 0 && (
+                      <div
+                        style={{
+                          flexGrow: c.mastered,
+                          background: "var(--st-mastered)",
+                        }}
+                      />
+                    )}
+                    {c.ready > 0 && (
+                      <div
+                        style={{
+                          flexGrow: c.ready,
+                          background: "var(--st-ready)",
+                        }}
+                      />
+                    )}
                     {todo > 0 && <div style={{ flexGrow: todo, background: "var(--hover)" }} />}
                   </div>
                 </div>

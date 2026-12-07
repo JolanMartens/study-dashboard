@@ -9,6 +9,7 @@ import type { Context, ContextType, TagColor } from "@/lib/types";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, InlineEdit, Popover, Tag, confirmDelete } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
+import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
@@ -85,22 +86,7 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="mb-10">
-        <h2 className="mb-1 font-semibold">Course columns on the dashboard</h2>
-        <div className="mt-3 flex gap-1">
-          {[1, 2, 3].map((n) => (
-            <button
-              key={n}
-              onClick={() => setProfile({ course_columns: n })}
-              className={`rounded-md border px-4 py-1.5 text-sm ${
-                profile?.course_columns === n ? "border-accent bg-hover font-medium" : "border-line"
-              }`}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-      </section>
+      <LayoutSection />
 
       <ContextsSection />
     </div>
@@ -114,7 +100,13 @@ function ContextsSection() {
 
   const add = () => {
     if (!name.trim()) return;
-    insert("contexts", { name: name.trim(), type, icon: "📌", color: "gray", sort: nextSort(contexts) });
+    insert("contexts", {
+      name: name.trim(),
+      type,
+      icon: "📌",
+      color: "gray",
+      sort: nextSort(contexts),
+    });
     setName("");
   };
 
@@ -199,5 +191,102 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         <Trash2 size={14} />
       </button>
     </div>
+  );
+}
+
+function Toggle({
+  on,
+  onChange,
+  label,
+  hint,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  label: string;
+  hint?: string;
+}) {
+  return (
+    <label className="flex cursor-pointer items-center gap-3 py-1.5">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-line"}`}
+      >
+        <span
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`}
+        />
+      </button>
+      <span className="text-sm">
+        {label}
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+function LayoutSection() {
+  const { profile, setProfile } = useData();
+  const layout = courseLayoutOf(profile);
+  return (
+    <section className="mb-10">
+      <h2 className="mb-1 font-semibold">Layout</h2>
+      <p className="mb-3 text-sm text-muted">
+        Drag widgets by their grip to move them, also between sidebars and bars. Drag a widget&apos;s bottom-right
+        corner to resize it, and a sidebar&apos;s inner edge to make it wider.
+      </p>
+      <div className="mb-4">
+        <div className="mb-1.5 text-sm font-medium">Widget areas</div>
+        <Toggle on={!!profile?.left_bar} onChange={(v) => setProfile({ left_bar: v })} label="Left sidebar" />
+        <Toggle
+          on={!!profile?.top_bar}
+          onChange={(v) => setProfile({ top_bar: v })}
+          label="Top bar"
+          hint="Widgets side by side above the dashboard"
+        />
+        <Toggle
+          on={!!profile?.bottom_bar}
+          onChange={(v) => setProfile({ bottom_bar: v })}
+          label="Bottom bar"
+          hint="Widgets side by side below your courses"
+        />
+        <p className="mt-1 text-xs text-muted">
+          Turning an area off moves its widgets to the right sidebar until you turn it back on.
+        </p>
+      </div>
+      <div className="mb-4">
+        <div className="mb-1.5 text-sm font-medium">Course cards</div>
+        <div className="flex flex-wrap gap-1">
+          {COURSE_LAYOUTS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              onClick={() => setProfile({ course_layout: id })}
+              className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
+                layout === id ? "border-accent bg-hover font-medium" : "border-line"
+              }`}
+            >
+              <Icon size={14} /> {label.replace(" (cards pack together)", "")}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1.5 text-sm font-medium">Density</div>
+        <div className="flex gap-1">
+          {(["comfortable", "compact"] as const).map((d) => (
+            <button
+              key={d}
+              onClick={() => setProfile({ density: d })}
+              className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
+                (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
+              }`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </div>
+    </section>
   );
 }

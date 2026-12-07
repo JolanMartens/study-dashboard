@@ -33,7 +33,9 @@ export function SortableList<T extends { id: string }>({
 }) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -75,7 +77,11 @@ function SortableRow({ id, children }: { id: string; children: (handle: React.Re
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 10 : undefined }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 10 : undefined,
+      }}
       className={`group relative ${isDragging ? "opacity-80" : ""}`}
     >
       {children(handle)}

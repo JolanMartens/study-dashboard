@@ -3,7 +3,11 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, LayoutDashboard, LogOut, Search, Settings, Users } from "lucide-react";
+import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
+import { TimerProvider } from "./focus/TimerProvider";
+import { FocusLayer } from "./focus/FocusMode";
+import { Logo } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
@@ -11,6 +15,7 @@ import { Popover, MenuItem } from "./ui";
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/social", label: "Social", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
@@ -32,65 +37,81 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const name = user.name ?? user.email ?? "";
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
-        <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
-          <span className="mr-4 font-semibold">📚 Study Dashboard</span>
-          <nav className="flex gap-1">
-            {NAV.map(({ href, label, icon: Icon }) => {
-              const active = href === "/" ? path === "/" : path.startsWith(href);
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
-                    active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
-                  }`}
-                >
-                  <Icon size={15} />
-                  <span className="hidden sm:inline">{label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="ml-auto">
-            <Popover
-              align="right"
-              trigger={({ toggle }) => (
-                <button onClick={toggle} className="flex items-center rounded-full" title={name}>
-                  {avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
-                  ) : (
-                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
-                      {name.slice(0, 1).toUpperCase()}
-                    </span>
-                  )}
-                </button>
-              )}
-            >
-              {() => (
-                <>
-                  <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
-                  <MenuItem onClick={signOut}>
-                    <LogOut size={14} /> Sign out
-                  </MenuItem>
-                </>
-              )}
-            </Popover>
+    <TimerProvider>
+      <div className="min-h-screen">
+        <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
+          <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
+            <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
+              <Logo size={22} />
+              <span className="hidden md:inline">Study Dashboard</span>
+            </Link>
+            <nav className="flex gap-1">
+              {NAV.map(({ href, label, icon: Icon }) => {
+                const active = href === "/" ? path === "/" : path.startsWith(href);
+                return (
+                  <Link
+                    key={href}
+                    href={href}
+                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
+                      active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
+                    }`}
+                  >
+                    <Icon size={15} />
+                    <span className="hidden sm:inline">{label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+                className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
+                title="Command palette (Ctrl K)"
+              >
+                <Search size={14} />
+                <span className="hidden lg:inline">Search or run…</span>
+                <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] lg:inline">Ctrl K</kbd>
+              </button>
+              <Popover
+                align="right"
+                trigger={({ toggle }) => (
+                  <button onClick={toggle} className="flex items-center rounded-full" title={name}>
+                    {avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
+                    ) : (
+                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
+                        {name.slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                  </button>
+                )}
+              >
+                {() => (
+                  <>
+                    <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
+                    <MenuItem onClick={signOut}>
+                      <LogOut size={14} /> Sign out
+                    </MenuItem>
+                  </>
+                )}
+              </Popover>
+            </div>
           </div>
-        </div>
-      </header>
-      {error && (
-        <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
-          <span>{error}</span>
-          <button className="underline" onClick={clearError}>
-            Dismiss
-          </button>
-        </div>
-      )}
-      <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
-      <Shortcuts />
-    </div>
+        </header>
+        {error && (
+          <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
+            <span>{error}</span>
+            <button className="underline" onClick={clearError}>
+              Dismiss
+            </button>
+          </div>
+        )}
+        <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
+        <Shortcuts />
+        <CommandPalette />
+        <FocusLayer />
+      </div>
+    </TimerProvider>
   );
 }

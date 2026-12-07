@@ -1,24 +1,9 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import {
-  getBackend,
-  type AppUser,
-  type PublicProfile,
-  type Row,
-  type TableName,
-  type WriteOp,
-} from "./backend";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
 import { minutesOn, streak, weekMinutes } from "./stats";
-import { applyFont, applyIconWeight, applyTheme } from "./themes";
+import { applyDensity, applyFont, applyIconWeight, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
 import type {
   Chapter,
@@ -86,16 +71,12 @@ interface DataApi extends State {
   setProfile: (patch: Partial<Profile>) => void;
   coursesForTerm: (term: Term | null) => Course[];
   insert: <K extends TableName>(table: K, row: Partial<Rows[K]>) => Rows[K];
-  update: <K extends TableName>(
-    table: K,
-    id: string,
-    patch: Partial<Rows[K]>,
-  ) => void;
+  update: <K extends TableName>(table: K, id: string, patch: Partial<Rows[K]>) => void;
   remove: <K extends TableName>(table: K, id: string) => void;
   reorder: <K extends TableName>(table: K, orderedIds: string[]) => void;
   addYear: (name: string) => void;
   setTermCourses: (termId: string, courseIds: string[]) => void;
-  addWidget: <T extends WidgetType>(type: T, config?: WidgetConfigs[T]) => void;
+  addWidget: <T extends WidgetType>(type: T, config?: WidgetConfigs[T], extra?: Partial<Widget>) => void;
   signOut: () => Promise<void>;
   /** Changes a task's status; finishing a recurring task creates the next one. */
   setTaskStatus: (task: Task, status: Task["status"]) => void;
@@ -103,11 +84,7 @@ interface DataApi extends State {
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   setStudying: (info: { courseId: string | null; until: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
-  importSharedCourse: (
-    code: string,
-    yearId: string,
-    period: Course["period"],
-  ) => Promise<string>;
+  importSharedCourse: (code: string, yearId: string, period: Course["period"]) => Promise<string>;
   addFriend: (code: string) => Promise<PublicProfile | null>;
   removeFriend: (uid: string) => void;
 }
@@ -120,9 +97,7 @@ export function nextDueDate(from: string, repeat: Repeat) {
   if (repeat === "monthly") {
     const day = d.getDate();
     d.setMonth(d.getMonth() + 1, 1);
-    d.setDate(
-      Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()),
-    );
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
   }
   if (repeat === "weekdays") {
     do d.setDate(d.getDate() + 1);
@@ -144,8 +119,7 @@ const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** First sign-in: a school year with two semesters, two starter contexts and the default widgets. */
 function starterData(): { profile: Profile; ops: WriteOp[] } {
   const now = new Date();
-  const startYear =
-    now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const startYear = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
   const yearId = uid();
   const s1 = uid();
   const s2 = uid();
@@ -247,6 +221,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         applyTheme(p.theme);
         applyFont(p.font ?? "default");
         applyIconWeight(p.icon_weight ?? "regular");
+        applyDensity(p.density ?? "comfortable");
       } catch (e) {
         const msg = errMsg(e);
         setError(
@@ -311,9 +286,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const before = stateRef.current;
       setState((s) => ({
         ...s,
-        [table]: (s[table] as { id: string }[]).map((r) =>
-          r.id === id ? { ...r, ...patch } : r,
-        ),
+        [table]: (s[table] as { id: string }[]).map((r) => (r.id === id ? { ...r, ...patch } : r)),
       }));
       commit(
         [
@@ -335,8 +308,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     <K extends TableName>(table: K, id: string) => {
       const s = stateRef.current;
       const ops: WriteOp[] = [];
-      const del = (t: TableName, ids: string[]) =>
-        ids.forEach((i) => ops.push({ kind: "delete", table: t, id: i }));
+      const del = (t: TableName, ids: string[]) => ids.forEach((i) => ops.push({ kind: "delete", table: t, id: i }));
 
       let courseIds: string[] = [];
       let termIds: string[] = [];
@@ -364,10 +336,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             }),
           );
         s.terms
-          .filter(
-            (t) =>
-              !termIds.includes(t.id) && t.course_ids?.some((c) => cs.has(c)),
-          )
+          .filter((t) => !termIds.includes(t.id) && t.course_ids?.some((c) => cs.has(c)))
           .forEach((t) =>
             ops.push({
               kind: "update",
@@ -394,12 +363,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Apply the same changes to the screen.
       const next = { ...s } as unknown as Record<TableName, Row[]>;
       for (const op of ops) {
-        if (op.kind === "delete")
-          next[op.table] = next[op.table].filter((r) => r.id !== op.id);
+        if (op.kind === "delete") next[op.table] = next[op.table].filter((r) => r.id !== op.id);
         if (op.kind === "update")
-          next[op.table] = next[op.table].map((r) =>
-            r.id === op.id ? { ...r, ...op.patch } : r,
-          );
+          next[op.table] = next[op.table].map((r) => (r.id === op.id ? { ...r, ...op.patch } : r));
       }
       setState(next as unknown as State);
       commit(ops, s);
@@ -412,11 +378,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const before = stateRef.current;
       const ops: WriteOp[] = [];
       orderedIds.forEach((id, i) => {
-        const row = (before[table] as { id: string; sort: number }[]).find(
-          (r) => r.id === id,
-        );
-        if (row && row.sort !== i + 1)
-          ops.push({ kind: "update", table, id, patch: { sort: i + 1 } });
+        const row = (before[table] as { id: string; sort: number }[]).find((r) => r.id === id);
+        if (row && row.sort !== i + 1) ops.push({ kind: "update", table, id, patch: { sort: i + 1 } });
       });
       setState((s) => ({
         ...s,
@@ -437,6 +400,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (patch.theme) applyTheme(patch.theme);
       if (patch.font) applyFont(patch.font);
       if (patch.icon_weight) applyIconWeight(patch.icon_weight);
+      if (patch.density) applyDensity(patch.density);
       if (user && patch.share_profile === false)
         getBackend()
           .savePublicProfile(user.uid, null)
@@ -450,10 +414,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [user],
   );
 
-  const setActiveTerm = useCallback(
-    (id: string) => setProfile({ active_term_id: id }),
-    [setProfile],
-  );
+  const setActiveTerm = useCallback((id: string) => setProfile({ active_term_id: id }), [setProfile]);
 
   const addYear = useCallback(
     (name: string) => {
@@ -482,14 +443,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setTermCourses = useCallback(
-    (termId: string, courseIds: string[]) =>
-      update("terms", termId, { course_ids: courseIds }),
+    (termId: string, courseIds: string[]) => update("terms", termId, { course_ids: courseIds }),
     [update],
   );
 
   const addWidget = useCallback(
-    <T extends WidgetType>(type: T, config?: WidgetConfigs[T]) => {
-      insert("widgets", { type, config: config ?? {} } as Partial<Widget>);
+    <T extends WidgetType>(type: T, config?: WidgetConfigs[T], extra?: Partial<Widget>) => {
+      insert("widgets", { type, config: config ?? {}, ...extra } as Partial<Widget>);
     },
     [insert],
   );
@@ -504,12 +464,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         status,
         completed_at: status === "done" ? new Date().toISOString() : null,
       });
-      if (
-        status === "done" &&
-        task.status !== "done" &&
-        task.repeat &&
-        task.repeat !== "none"
-      ) {
+      if (status === "done" && task.status !== "done" && task.repeat && task.repeat !== "none") {
         // Next date after the current due date, skipping any dates that are already in the past.
         const today = todayISO();
         let next = nextDueDate(task.due_date ?? today, task.repeat);
@@ -592,22 +547,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   // ---------- Social ----------
-  const [studying, setStudyingState] =
-    useState<PublicProfile["studying"]>(null);
-  const setStudying = useCallback(
-    (info: { courseId: string | null; until: Date } | null) => {
-      if (!info) return setStudyingState(null);
-      const course = stateRef.current.courses.find(
-        (c) => c.id === info.courseId,
-      );
-      setStudyingState({
-        course: course?.name ?? null,
-        since: new Date().toISOString(),
-        until: info.until.toISOString(),
-      });
-    },
-    [],
-  );
+  const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
+  const setStudying = useCallback((info: { courseId: string | null; until: Date } | null) => {
+    if (!info) return setStudyingState(null);
+    const course = stateRef.current.courses.find((c) => c.id === info.courseId);
+    setStudyingState({
+      course: course?.name ?? null,
+      since: new Date().toISOString(),
+      until: info.until.toISOString(),
+    });
+  }, []);
 
   // Keep your public profile up to date while sharing is on (a few seconds after changes).
   useEffect(() => {
@@ -689,13 +638,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     // Fallback: a semester that contains today, otherwise the first one.
     const today = todayISO();
     return (
-      sorted.terms.find(
-        (t) =>
-          t.start_date &&
-          t.end_date &&
-          t.start_date <= today &&
-          today <= t.end_date,
-      ) ?? sorted.terms[0]
+      sorted.terms.find((t) => t.start_date && t.end_date && t.start_date <= today && today <= t.end_date) ??
+      sorted.terms[0]
     );
   }, [sorted.terms, profile?.active_term_id]);
 
@@ -707,9 +651,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return sorted.courses.filter((c) => ids.has(c.id));
       }
       return sorted.courses.filter(
-        (c) =>
-          c.year_id === term.year_id &&
-          (c.period === term.kind || c.period === "year"),
+        (c) => c.year_id === term.year_id && (c.period === term.kind || c.period === "year"),
       );
     },
     [sorted.courses],

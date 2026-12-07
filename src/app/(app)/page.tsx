@@ -1,54 +1,146 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useData } from "@/lib/data";
+import { COURSE_LAYOUTS, LAYOUT_CLASS, courseLayoutOf } from "@/components/courses/layouts";
 import { TasksTable, DueSoon } from "@/components/tasks/TasksTable";
 import { CourseCard } from "@/components/courses/CourseCard";
 import { TermSelector } from "@/components/TermSelector";
-import { Sidebar } from "@/components/widgets/Sidebar";
-
-const GRID: Record<number, string> = {
-  1: "grid-cols-1",
-  2: "grid-cols-1 lg:grid-cols-2",
-  3: "grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3",
-};
+import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 
 export default function DashboardPage() {
-  const { activeTerm, coursesForTerm, profile } = useData();
+  const { activeTerm, coursesForTerm, profile, setProfile, update } = useData();
   const courses = coursesForTerm(activeTerm);
+  const layout = courseLayoutOf(profile);
+  const allCollapsed = courses.length > 0 && courses.every((c) => c.collapsed);
 
   return (
-    <div className="flex flex-col gap-8 xl:flex-row">
-      <div className="min-w-0 flex-1">
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <h1 className="page-title text-3xl font-bold">Dashboard</h1>
-          <div className="ml-auto">
-            <TermSelector />
-          </div>
+    <WidgetBoard>
+      {profile?.top_bar && (
+        <div className="mb-8">
+          <WidgetZone zone="top" />
         </div>
-        <DueSoon />
-        <TasksTable />
+      )}
+      <div className="flex flex-col gap-8 xl:flex-row">
+        {profile?.left_bar && (
+          <ResizableAside side="left">
+            <WidgetZone zone="left" />
+          </ResizableAside>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="mb-6 flex flex-wrap items-center gap-3">
+            <h1 className="page-title text-3xl font-bold">Dashboard</h1>
+            <div className="ml-auto">
+              <TermSelector />
+            </div>
+          </div>
+          <DueSoon />
+          <TasksTable />
 
-        <section className="mt-10">
-          {courses.length === 0 ? (
-            <div className="card p-8 text-center text-muted">
-              No courses in {activeTerm?.name ?? "this semester"} yet.{" "}
-              <Link href="/courses" className="text-accent underline">
-                Add your courses
-              </Link>
-            </div>
-          ) : (
-            <div className={`grid gap-5 ${GRID[profile?.course_columns ?? 2]}`}>
-              {courses.map((c) => (
-                <CourseCard key={c.id} course={c} />
-              ))}
-            </div>
-          )}
-        </section>
+          <section className="mt-10">
+            {courses.length === 0 ? (
+              <div className="card p-8 text-center text-muted">
+                No courses in {activeTerm?.name ?? "this semester"} yet.{" "}
+                <Link href="/courses" className="text-accent underline">
+                  Add your courses
+                </Link>
+              </div>
+            ) : (
+              <>
+                <div className="mb-3 flex items-center justify-end gap-1">
+                  <button
+                    className="icon-btn"
+                    title={allCollapsed ? "Expand all courses" : "Collapse all courses"}
+                    onClick={() => courses.forEach((c) => update("courses", c.id, { collapsed: !allCollapsed }))}
+                  >
+                    {allCollapsed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />}
+                  </button>
+                  <span className="mx-1 h-4 w-px bg-line" />
+                  {COURSE_LAYOUTS.map(({ id, label, icon: Icon }) => (
+                    <button
+                      key={id}
+                      title={label}
+                      aria-pressed={layout === id}
+                      onClick={() => setProfile({ course_layout: id })}
+                      className={`icon-btn ${layout === id ? "bg-hover text-text" : ""}`}
+                    >
+                      <Icon size={15} />
+                    </button>
+                  ))}
+                </div>
+                <div className={LAYOUT_CLASS[layout]}>
+                  {courses.map((c) => (
+                    <CourseCard key={c.id} course={c} />
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
+        <ResizableAside side="right">
+          <WidgetZone zone="right" />
+        </ResizableAside>
       </div>
-      <aside className="w-full shrink-0 xl:w-[360px]">
-        <Sidebar />
-      </aside>
-    </div>
+      {profile?.bottom_bar && (
+        <div className="mt-10">
+          <WidgetZone zone="bottom" />
+        </div>
+      )}
+    </WidgetBoard>
+  );
+}
+
+/** A sidebar you can make wider or narrower by dragging its inner edge (on wide screens). */
+function ResizableAside({ side, children }: { side: "left" | "right"; children: React.ReactNode }) {
+  const { profile, setProfile } = useData();
+  const key = side === "left" ? "left_width" : "right_width";
+  const saved = profile?.[key] ?? (side === "left" ? 300 : 360);
+  const [dragW, setDragW] = useState<number | null>(null);
+  const width = dragW ?? saved;
+
+  const start = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const x0 = e.clientX;
+    let last = saved;
+    const move = (ev: PointerEvent) => {
+      const dx = side === "right" ? x0 - ev.clientX : ev.clientX - x0;
+      last = Math.round(Math.max(240, Math.min(640, saved + dx)));
+      setDragW(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+      setProfile({ [key]: last });
+      setDragW(null);
+    };
+    document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  return (
+    <aside
+      className="relative w-full shrink-0 xl:w-[var(--sw)]"
+      style={{ "--sw": `${width}px` } as React.CSSProperties}
+    >
+      <div
+        onPointerDown={start}
+        onDoubleClick={() => setProfile({ [key]: side === "left" ? 300 : 360 })}
+        title="Drag to resize · double-click to reset"
+        className={`group/edge absolute inset-y-0 hidden w-4 cursor-col-resize touch-none xl:block ${
+          side === "right" ? "-left-6" : "-right-6"
+        }`}
+      >
+        <div
+          className={`mx-auto h-full w-0.5 rounded-full transition-colors ${
+            dragW !== null ? "bg-accent" : "group-hover/edge:bg-line"
+          }`}
+        />
+      </div>
+      {children}
+    </aside>
   );
 }

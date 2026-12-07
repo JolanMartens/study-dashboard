@@ -46,7 +46,14 @@ export function applyIconWeight(weight: string) {
   } catch {}
 }
 
+export function applyDensity(density: string) {
+  document.documentElement.dataset.density = density === "compact" ? "compact" : "comfortable";
+  try {
+    localStorage.setItem("density", density);
+  } catch {}
+}
+
 // Runs before the page paints so there is no flash of the wrong theme.
 export const themeBootScript = `(function(){try{var t=localStorage.getItem("theme")||"light";var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.mode])),
-)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];var f=localStorage.getItem("font");if(f==="serif"||f==="mono")document.documentElement.dataset.font=f;if(localStorage.getItem("icons")==="bold")document.documentElement.dataset.icons="bold";}catch(e){}})();`;
+)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];var f=localStorage.getItem("font");if(f==="serif"||f==="mono")document.documentElement.dataset.font=f;if(localStorage.getItem("icons")==="bold")document.documentElement.dataset.icons="bold";if(localStorage.getItem("density")==="compact")document.documentElement.dataset.density="compact";}catch(e){}})();`;

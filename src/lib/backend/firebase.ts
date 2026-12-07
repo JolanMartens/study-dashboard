@@ -27,14 +27,7 @@ import {
 } from "firebase/firestore";
 import type { Profile } from "../types";
 import { firebaseConfig, useEmulator } from "./env";
-import {
-  TABLES,
-  type Backend,
-  type PublicProfile,
-  type Row,
-  type SharedCourse,
-  type TableName,
-} from "./types";
+import { TABLES, type Backend, type PublicProfile, type Row, type SharedCourse, type TableName } from "./types";
 
 /** Short, easy-to-type share codes (no 0/O or 1/I). */
 export function makeCode(len = 6) {
@@ -68,8 +61,7 @@ export function createFirebaseBackend(): Backend {
   }
 
   const userDoc = (uid: string) => doc(db, "users", uid);
-  const rowDoc = (uid: string, table: TableName, id: string) =>
-    doc(db, "users", uid, table, id);
+  const rowDoc = (uid: string, table: TableName, id: string) => doc(db, "users", uid, table, id);
 
   return {
     onAuth(cb) {
@@ -120,18 +112,13 @@ export function createFirebaseBackend(): Backend {
       TABLES.forEach((t, i) => {
         const snap = snaps[i];
         if (!snap) missing.push(t);
-        tables[t] = snap
-          ? snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Row)
-          : [];
+        tables[t] = snap ? snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Row) : [];
       });
       if (missing.length === TABLES.length) {
         throw new Error("Missing or insufficient permissions.");
       }
-      if (missing.length)
-        console.warn("Tables not loaded:", missing.join(", "));
-      const profile = profileSnap.exists()
-        ? (profileSnap.data() as Profile)
-        : null;
+      if (missing.length) console.warn("Tables not loaded:", missing.join(", "));
+      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
       return { profile, tables };
     },
 
@@ -177,14 +164,8 @@ export function createFirebaseBackend(): Backend {
       else await deleteDoc(ref);
     },
     async getPublicProfiles(uids: string[]) {
-      const snaps = await Promise.all(
-        uids.map((u) =>
-          getDoc(doc(db, "public_profiles", u)).catch(() => null),
-        ),
-      );
-      return snaps
-        .filter((s) => s?.exists())
-        .map((s) => s!.data() as PublicProfile);
+      const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
+      return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
     },
   };
 }

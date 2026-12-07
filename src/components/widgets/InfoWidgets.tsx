@@ -217,7 +217,9 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                           <span
                             key={t.id}
                             className="h-3 w-3 rounded-full ring-2 ring-[var(--surface)]"
-                            style={{ background: `var(--tag-${p.color === "gray" ? "gray" : p.color}-fg)` }}
+                            style={{
+                              background: `var(--tag-${p.color === "gray" ? "gray" : p.color}-fg)`,
+                            }}
                           />
                         );
                       })}
@@ -236,7 +238,11 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                     }`}
                   >
                     <div className="mb-1 font-medium">
-                      {date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}
+                      {date.toLocaleDateString("en-GB", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "short",
+                      })}
                     </div>
                     {list.map((t) => {
                       const p = PRIORITIES.find((x) => x.id === t.priority)!;
@@ -395,8 +401,10 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
           const img = images.find((i) => i.id === id);
           return (
             <div key={id} className="group/thumb relative aspect-square overflow-hidden rounded-md border border-line">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {img && <img src={img.dataUrl} alt="" className="h-full w-full object-cover" />}
+              {img && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={img.dataUrl} alt="" className="h-full w-full object-cover" />
+              )}
               <button
                 className="absolute right-0.5 top-0.5 rounded bg-black/50 p-0.5 text-white opacity-0 group-hover/thumb:opacity-100"
                 onClick={() => drop(id)}
@@ -467,7 +475,11 @@ export function ClockWidget({ widget }: { widget: Widget }) {
       <div className="text-5xl font-bold tabular-nums tracking-tight">{time}</div>
       {cfg.showDate !== false && (
         <div className="mt-1 text-sm text-muted">
-          {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+          {now.toLocaleDateString("en-GB", {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+          })}
         </div>
       )}
     </div>
@@ -531,8 +543,17 @@ const WEATHER: Record<number, [string, string]> = {
 const wx = (code: number) => WEATHER[code] ?? ["🌡️", "—"];
 
 interface Forecast {
-  current: { temperature_2m: number; weather_code: number; wind_speed_10m: number };
-  daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] };
+  current: {
+    temperature_2m: number;
+    weather_code: number;
+    wind_speed_10m: number;
+  };
+  daily: {
+    time: string[];
+    weather_code: number[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+  };
 }
 
 export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
@@ -618,7 +639,13 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"weather">(widget);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<
-    { name: string; country: string; admin1?: string; latitude: number; longitude: number }[]
+    {
+      name: string;
+      country: string;
+      admin1?: string;
+      latitude: number;
+      longitude: number;
+    }[]
   >([]);
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -642,7 +669,11 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
     setMsg("Asking for your location…");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        set({ lat: p.coords.latitude, lon: p.coords.longitude, place: "My location" });
+        set({
+          lat: p.coords.latitude,
+          lon: p.coords.longitude,
+          place: "My location",
+        });
         setMsg("Saved.");
       },
       () => setMsg("Location was blocked. Search for your city instead."),
@@ -775,7 +806,11 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
           max={1200}
           className="input"
           value={cfg.height ?? 300}
-          onChange={(e) => set({ height: Math.max(80, Math.min(1200, Number(e.target.value) || 300)) })}
+          onChange={(e) =>
+            set({
+              height: Math.max(80, Math.min(1200, Number(e.target.value) || 300)),
+            })
+          }
         />
       </Field>
       <p className="text-xs text-muted">

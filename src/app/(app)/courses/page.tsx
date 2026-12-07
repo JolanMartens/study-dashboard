@@ -73,7 +73,12 @@ function YearView({ year }: { year: Year }) {
   const [creating, setCreating] = useState<Period | null>(null);
 
   const addResit = () => {
-    insert("terms", { year_id: year.id, name: "Herexamens", kind: "custom", sort: nextSort(yearTerms) });
+    insert("terms", {
+      year_id: year.id,
+      name: "Herexamens",
+      kind: "custom",
+      sort: nextSort(yearTerms),
+    });
   };
 
   return (
@@ -266,7 +271,13 @@ function CourseModal({
   const save = () => {
     if (!name.trim()) return;
     if (course) {
-      update("courses", course.id, { name: name.trim(), icon, color, period: p, note });
+      update("courses", course.id, {
+        name: name.trim(),
+        icon,
+        color,
+        period: p,
+        note,
+      });
     } else {
       const c = insert("courses", {
         year_id: yearId!,
@@ -281,7 +292,14 @@ function CourseModal({
         .split("\n")
         .map((l) => l.trim())
         .filter(Boolean)
-        .forEach((title, i) => insert("chapters", { course_id: c.id, title, status: "todo", sort: i + 1 }));
+        .forEach((title, i) =>
+          insert("chapters", {
+            course_id: c.id,
+            title,
+            status: "todo",
+            sort: i + 1,
+          }),
+        );
     }
     onClose();
   };

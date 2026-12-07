@@ -1,6 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  pointerWithin,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   BarChart3,
   CalendarRange,
@@ -9,6 +31,11 @@ import {
   CloudSun,
   Code2,
   Flame,
+  GripVertical,
+  BookOpen,
+  Headphones,
+  ListChecks,
+  PanelsTopLeft,
   Image as ImageIcon,
   Images,
   Link2,
@@ -26,7 +53,9 @@ import {
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
 import { shrinkImage } from "@/lib/image";
-import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType } from "@/lib/types";
+import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
+import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
+import { AmbientWidget } from "../focus/Ambient";
 import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
@@ -58,77 +87,396 @@ import {
   WeatherWidget,
 } from "./InfoWidgets";
 
-const WIDGET_TYPES: { type: WidgetType; label: string; icon: React.ElementType; hint: string }[] = [
-  { type: "image", label: "Image", icon: ImageIcon, hint: "A photo or picture" },
-  { type: "countdown", label: "Semester countdown", icon: Clock, hint: "Weeks and days left" },
-  { type: "links", label: "Link buttons", icon: Link2, hint: "Quick links to other sites" },
-  { type: "progress", label: "Progress chart", icon: BarChart3, hint: "Chapters per course" },
-  { type: "checklist", label: "Checklist", icon: CheckSquare, hint: "A small to-do list" },
-  { type: "pomodoro", label: "Focus timer", icon: Timer, hint: "Pomodoro, logs study time" },
-  { type: "streak", label: "Study streak", icon: Flame, hint: "Days in a row you studied" },
-  { type: "weekly", label: "Study time", icon: TrendingUp, hint: "Minutes per course this week" },
-  { type: "goal", label: "Daily goal", icon: Target, hint: "A ring that fills up" },
-  { type: "notes", label: "Quick notes", icon: NotebookPen, hint: "A scratchpad that saves itself" },
-  { type: "quote", label: "Quote or tip", icon: Quote, hint: "Something new every day" },
-  { type: "timeline", label: "Timeline", icon: CalendarRange, hint: "Upcoming deadlines as dots" },
-  { type: "slideshow", label: "Photo slideshow", icon: Images, hint: "Up to 5 rotating photos" },
+const WIDGET_TYPES: {
+  type: WidgetType;
+  label: string;
+  icon: React.ElementType;
+  hint: string;
+}[] = [
+  {
+    type: "image",
+    label: "Image",
+    icon: ImageIcon,
+    hint: "A photo or picture",
+  },
+  {
+    type: "countdown",
+    label: "Semester countdown",
+    icon: Clock,
+    hint: "Weeks and days left",
+  },
+  {
+    type: "links",
+    label: "Link buttons",
+    icon: Link2,
+    hint: "Quick links to other sites",
+  },
+  {
+    type: "progress",
+    label: "Progress chart",
+    icon: BarChart3,
+    hint: "Chapters per course",
+  },
+  {
+    type: "checklist",
+    label: "Checklist",
+    icon: CheckSquare,
+    hint: "A small to-do list",
+  },
+  {
+    type: "pomodoro",
+    label: "Focus timer",
+    icon: Timer,
+    hint: "Pomodoro, logs study time",
+  },
+  {
+    type: "streak",
+    label: "Study streak",
+    icon: Flame,
+    hint: "Days in a row you studied",
+  },
+  {
+    type: "weekly",
+    label: "Study time",
+    icon: TrendingUp,
+    hint: "Minutes per course this week",
+  },
+  {
+    type: "goal",
+    label: "Daily goal",
+    icon: Target,
+    hint: "A ring that fills up",
+  },
+  {
+    type: "notes",
+    label: "Quick notes",
+    icon: NotebookPen,
+    hint: "A scratchpad that saves itself",
+  },
+  {
+    type: "quote",
+    label: "Quote or tip",
+    icon: Quote,
+    hint: "Something new every day",
+  },
+  {
+    type: "timeline",
+    label: "Timeline",
+    icon: CalendarRange,
+    hint: "Upcoming deadlines as dots",
+  },
+  {
+    type: "slideshow",
+    label: "Photo slideshow",
+    icon: Images,
+    hint: "Up to 5 rotating photos",
+  },
   { type: "clock", label: "Clock", icon: Watch, hint: "Time and date" },
-  { type: "weather", label: "Weather", icon: CloudSun, hint: "Now and the next days" },
-  { type: "embed", label: "Embed", icon: Code2, hint: "Spotify, YouTube, a calendar…" },
+  {
+    type: "weather",
+    label: "Weather",
+    icon: CloudSun,
+    hint: "Now and the next days",
+  },
+  {
+    type: "embed",
+    label: "Embed",
+    icon: Code2,
+    hint: "Spotify, YouTube, a calendar…",
+  },
+  {
+    type: "habits",
+    label: "Habit tracker",
+    icon: ListChecks,
+    hint: "Tick off daily habits",
+  },
+  {
+    type: "reading",
+    label: "Reading",
+    icon: BookOpen,
+    hint: "Your book and current page",
+  },
+  {
+    type: "ambient",
+    label: "Focus sounds",
+    icon: Headphones,
+    hint: "Rain, waves, fire, noise",
+  },
 ];
 
-export function Sidebar() {
-  const { widgets, reorder, addWidget } = useData();
+const ZONE_LABEL: Record<WidgetZone, string> = {
+  right: "Right sidebar",
+  left: "Left sidebar",
+  top: "Top bar",
+  bottom: "Bottom bar",
+};
+
+/** The zone a widget really shows in: zones that are turned off fall back to the right sidebar. */
+export function useZoneOf() {
+  const { profile } = useData();
+  return (w: Widget): WidgetZone => {
+    const z = w.zone ?? "right";
+    if (z === "left" && !profile?.left_bar) return "right";
+    if (z === "top" && !profile?.top_bar) return "right";
+    if (z === "bottom" && !profile?.bottom_bar) return "right";
+    return z;
+  };
+}
+
+const DragCtx = createContext<{ dragging: string | null }>({ dragging: null });
+
+/**
+ * Wraps every widget area on the dashboard so a widget can be dragged
+ * within its sidebar or bar, or over to another one.
+ */
+export function WidgetBoard({ children }: { children: React.ReactNode }) {
+  const { widgets, reorder, update } = useData();
+  const zoneOf = useZoneOf();
+  const [dragging, setDragging] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+
+  // Find the area under the pointer, then the closest widget inside it.
+  const collision: CollisionDetection = (args) => {
+    const zones = args.droppableContainers.filter((c) => String(c.id).startsWith("zone:"));
+    const hit = pointerWithin({ ...args, droppableContainers: zones })[0];
+    if (!hit) return closestCenter({ ...args, droppableContainers: zones });
+    const zone = String(hit.id).slice(5);
+    const items = args.droppableContainers.filter((c) => c.data.current?.zone === zone);
+    return items.length ? closestCenter({ ...args, droppableContainers: items }) : [hit];
+  };
+
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragging(null);
+    const active = widgets.find((w) => w.id === e.active.id);
+    if (!active || !e.over) return;
+    const overId = String(e.over.id);
+    const overWidget = widgets.find((w) => w.id === overId);
+    const target: WidgetZone = overId.startsWith("zone:") ? (overId.slice(5) as WidgetZone) : zoneOf(overWidget!);
+    const from = zoneOf(active);
+    const ids = widgets.filter((w) => zoneOf(w) === target).map((w) => w.id);
+    if (from === target) {
+      if (!overWidget || overWidget.id === active.id) return;
+      reorder("widgets", arrayMove(ids, ids.indexOf(active.id), ids.indexOf(overWidget.id)));
+    } else {
+      const at = overWidget ? ids.indexOf(overWidget.id) : ids.length;
+      ids.splice(at, 0, active.id);
+      update("widgets", active.id, { zone: target });
+      reorder("widgets", ids);
+    }
+  };
+
+  const activeWidget = widgets.find((w) => w.id === dragging);
   return (
-    <div className="flex flex-col gap-4">
-      <SortableList
-        items={widgets}
-        onReorder={(ids) => reorder("widgets", ids)}
-        className="flex flex-col gap-4"
-        renderItem={(w, handle) => <WidgetFrame widget={w} handle={handle} />}
-      />
-      <Popover
-        width={440}
-        align="right"
-        trigger={({ toggle }) => (
-          <button className="btn w-full justify-center border-dashed text-muted" onClick={toggle}>
-            <Plus size={14} /> Add widget
-          </button>
-        )}
+    <DragCtx.Provider value={{ dragging }}>
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collision}
+        onDragStart={(e) => setDragging(String(e.active.id))}
+        onDragCancel={() => setDragging(null)}
+        onDragEnd={onDragEnd}
       >
-        {(close) => (
-          <div className="grid grid-cols-2 gap-0.5">
-            {WIDGET_TYPES.map(({ type, label, icon: Icon, hint }) => (
-              <MenuItem
-                key={type}
-                onClick={() => {
-                  addWidget(type, type === "countdown" ? { useTerm: true } : {});
-                  close();
-                }}
-              >
-                <Icon size={16} className="shrink-0 text-muted" />
-                <span className="min-w-0">
-                  {label}
-                  <span className="block truncate text-xs text-muted">{hint}</span>
-                </span>
-              </MenuItem>
-            ))}
-          </div>
-        )}
-      </Popover>
+        {children}
+        <DragOverlay dropAnimation={null}>
+          {activeWidget && (
+            <div className="pointer-events-none max-h-80 w-[320px] overflow-hidden rounded-xl opacity-90 shadow-2xl">
+              <WidgetBody widget={activeWidget} onEdit={() => {}} />
+            </div>
+          )}
+        </DragOverlay>
+      </DndContext>
+    </DragCtx.Provider>
+  );
+}
+
+/** One widget area: a sidebar (widgets stacked) or a bar (widgets side by side). */
+export function WidgetZone({ zone }: { zone: WidgetZone }) {
+  const { widgets, addWidget } = useData();
+  const zoneOf = useZoneOf();
+  const { dragging } = useContext(DragCtx);
+  const { setNodeRef, isOver } = useDroppable({ id: `zone:${zone}` });
+  const items = widgets.filter((w) => zoneOf(w) === zone);
+  const bar = zone === "top" || zone === "bottom";
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={`rounded-xl transition-colors ${dragging ? "outline-2 outline-offset-4 outline-dashed outline-[var(--line)]" : ""} ${
+        isOver ? "bg-hover/60 outline-[var(--accent)]" : ""
+      }`}
+    >
+      <SortableContext
+        items={items.map((w) => w.id)}
+        strategy={bar ? rectSortingStrategy : verticalListSortingStrategy}
+      >
+        <div className={bar ? "flex flex-wrap items-start gap-4" : "flex flex-col gap-4"}>
+          {items.map((w) => (
+            <SortableWidget key={w.id} widget={w} bar={bar} />
+          ))}
+          {items.length === 0 && zone !== "right" && (
+            <div className="flex min-h-20 flex-1 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-muted">
+              {ZONE_LABEL[zone]}: drag widgets here or add one
+            </div>
+          )}
+          <AddWidgetButton
+            bar={bar}
+            onAdd={(type) =>
+              addWidget(
+                type,
+                (type === "countdown" ? { useTerm: true } : {}) as never,
+                zone === "right" ? {} : { zone },
+              )
+            }
+          />
+        </div>
+      </SortableContext>
     </div>
   );
 }
 
-function WidgetFrame({ widget, handle }: { widget: Widget; handle: React.ReactNode }) {
-  const { remove } = useData();
+function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) => void }) {
+  return (
+    <Popover
+      width={440}
+      align="right"
+      className={bar ? "self-stretch" : ""}
+      trigger={({ toggle }) => (
+        <button
+          className={`btn justify-center border-dashed text-muted ${bar ? "h-full min-h-10 px-4" : "w-full"}`}
+          onClick={toggle}
+          title="Add widget"
+        >
+          <Plus size={14} /> {bar ? "" : "Add widget"}
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="grid grid-cols-2 gap-0.5">
+          {WIDGET_TYPES.map(({ type, label, icon: Icon, hint }) => (
+            <MenuItem
+              key={type}
+              onClick={() => {
+                onAdd(type);
+                close();
+              }}
+            >
+              <Icon size={16} className="shrink-0 text-muted" />
+              <span className="min-w-0">
+                {label}
+                <span className="block truncate text-xs text-muted">{hint}</span>
+              </span>
+            </MenuItem>
+          ))}
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+function SortableWidget({ widget, bar }: { widget: Widget; bar: boolean }) {
+  const zoneOf = useZoneOf();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: widget.id,
+    data: { zone: zoneOf(widget) },
+  });
+  const handle = (
+    <button
+      type="button"
+      className="cursor-grab touch-none text-muted opacity-60 hover:opacity-100"
+      aria-label="Drag to move"
+      title="Drag to move"
+      {...attributes}
+      {...listeners}
+    >
+      <GripVertical size={14} />
+    </button>
+  );
+  return (
+    <div
+      ref={setNodeRef}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`group relative ${bar ? "max-w-full shrink-0" : ""} ${isDragging ? "opacity-40" : ""}`}
+    >
+      <WidgetFrame widget={widget} handle={handle} bar={bar} />
+    </div>
+  );
+}
+
+function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.ReactNode; bar: boolean }) {
+  const { remove, update, profile } = useData();
+  const zoneOf = useZoneOf();
   const [editing, setEditing] = useState(false);
+  const [size, setSize] = useState<{ w?: number; h?: number } | null>(null);
   const def = WIDGET_TYPES.find((t) => t.type === widget.type)!;
+  const h = size?.h ?? widget.h;
+  const w = bar ? (size?.w ?? widget.w ?? 320) : undefined;
+  const zones: WidgetZone[] = [
+    "right",
+    ...(profile?.left_bar ? (["left"] as const) : []),
+    ...(profile?.top_bar ? (["top"] as const) : []),
+    ...(profile?.bottom_bar ? (["bottom"] as const) : []),
+  ];
+
+  // Drag the corner to resize. Double-click it to go back to the natural size.
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const box = (e.currentTarget.parentElement as HTMLElement).querySelector("[data-widget-body]") as HTMLElement;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startH = box.offsetHeight;
+    const startW = box.offsetWidth;
+    let last: { w?: number; h?: number } = {};
+    const move = (ev: PointerEvent) => {
+      last = {
+        h: Math.round(Math.max(80, Math.min(1000, startH + ev.clientY - startY))),
+        w: bar ? Math.round(Math.max(200, Math.min(1000, startW + ev.clientX - startX))) : undefined,
+      };
+      setSize(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (last.h) update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
+      setSize(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   return (
-    <div className="relative">
-      <div className="absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-hover:opacity-100">
+    <div className="relative" style={{ width: w }}>
+      <div className="absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {handle}
+        {zones.length > 1 && (
+          <Popover
+            width={170}
+            align="right"
+            trigger={({ toggle }) => (
+              <button className="icon-btn" title="Move to…" onClick={toggle}>
+                <PanelsTopLeft size={14} />
+              </button>
+            )}
+          >
+            {(close) =>
+              zones.map((z) => (
+                <MenuItem
+                  key={z}
+                  active={zoneOf(widget) === z}
+                  onClick={() => {
+                    update("widgets", widget.id, { zone: z });
+                    close();
+                  }}
+                >
+                  {ZONE_LABEL[z]}
+                </MenuItem>
+              ))
+            }
+          </Popover>
+        )}
         <button className="icon-btn" title="Edit widget" onClick={() => setEditing(true)}>
           <Settings2 size={14} />
         </button>
@@ -142,7 +490,30 @@ function WidgetFrame({ widget, handle }: { widget: Widget; handle: React.ReactNo
           <Trash2 size={14} />
         </button>
       </div>
-      <WidgetBody widget={widget} onEdit={() => setEditing(true)} />
+      <div
+        data-widget-body
+        style={{ height: h }}
+        className={h ? "flex flex-col overflow-hidden rounded-xl [&>*]:min-h-0 [&>*]:flex-1 [&>*]:overflow-auto" : ""}
+      >
+        <WidgetBody widget={widget} onEdit={() => setEditing(true)} />
+      </div>
+      <div
+        onPointerDown={startResize}
+        onDoubleClick={() =>
+          update("widgets", widget.id, {
+            h: null,
+            w: null,
+          } as unknown as Partial<Widget>)
+        }
+        title="Drag to resize · double-click to reset"
+        className={`absolute -bottom-1 -right-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
+          bar ? "cursor-nwse-resize" : "cursor-ns-resize"
+        }`}
+      >
+        <svg viewBox="0 0 10 10" className="h-full w-full text-muted">
+          <path d="M9 3 L3 9 M9 6 L6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      </div>
       {editing && (
         <Modal title={`Edit ${def.label.toLowerCase()}`} onClose={() => setEditing(false)}>
           <WidgetEditor widget={widget} onDone={() => setEditing(false)} />
@@ -156,7 +527,9 @@ function useConfig<T extends WidgetType>(widget: Widget) {
   const { update } = useData();
   const config = widget.config as WidgetConfigs[T];
   const set = (patch: Partial<WidgetConfigs[T]>) =>
-    update("widgets", widget.id, { config: { ...config, ...patch } } as Partial<Widget>);
+    update("widgets", widget.id, {
+      config: { ...config, ...patch },
+    } as Partial<Widget>);
   return [config, set] as const;
 }
 
@@ -177,7 +550,7 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
     case "checklist":
       return <ChecklistWidget widget={widget} />;
     case "pomodoro":
-      return <PomodoroWidget widget={widget} />;
+      return <PomodoroWidget />;
     case "streak":
       return <StreakWidget widget={widget} />;
     case "weekly":
@@ -198,6 +571,12 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <WeatherWidget widget={widget} onEdit={onEdit} />;
     case "embed":
       return <EmbedWidget widget={widget} onEdit={onEdit} />;
+    case "habits":
+      return <HabitsWidget widget={widget} onEdit={onEdit} />;
+    case "reading":
+      return <ReadingWidget widget={widget} onEdit={onEdit} />;
+    case "ambient":
+      return <AmbientWidget widget={widget} />;
   }
 }
 
@@ -391,6 +770,12 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <WeatherEditor widget={widget} />;
     case "embed":
       return <EmbedEditor widget={widget} />;
+    case "habits":
+      return <HabitsEditor widget={widget} />;
+    case "reading":
+      return <ReadingEditor widget={widget} />;
+    case "ambient":
+      return <TitleEditor widget={widget} onDone={onDone} />;
   }
 }
 

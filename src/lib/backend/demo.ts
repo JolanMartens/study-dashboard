@@ -106,33 +106,55 @@ function seed(): DB {
   const chapters: Row[] = [];
   courseDefs.forEach(([name, icon, color, period, chs], i) => {
     const cid = id();
-    courses.push({ id: cid, year_id: yearId, name, icon, color, period, note: "", sort: i + 1 });
+    courses.push({
+      id: cid,
+      year_id: yearId,
+      name,
+      icon,
+      color,
+      period,
+      note: "",
+      sort: i + 1,
+    });
     chs.forEach(([title, status], j) => chapters.push({ id: id(), course_id: cid, title, status, sort: j + 1 }));
   });
   const personal = id();
   const chores = id();
   // A few weeks of focus sessions so the streak, weekly and goal widgets have something to show.
   const sessions: Row[] = [];
-  for (let d = 20; d >= 0; d--) {
-    if (d % 6 === 5) continue; // a day off now and then
-    const date = iso(new Date(now.getTime() - d * 86400000));
-    const n = 1 + ((d * 7) % 3);
+  // Roughly four months, more on weekdays, mostly afternoons and evenings.
+  let seed = 7;
+  const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+  for (let d = 120; d >= 0; d--) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - d);
+    const weekend = day.getDay() === 0 || day.getDay() === 6;
+    if (rnd() < (weekend ? 0.55 : 0.2)) continue;
+    const date = iso(day);
+    const n = 1 + Math.floor(rnd() * (weekend ? 2 : 5));
+    let hour = [9, 13, 14, 16, 19, 20][Math.floor(rnd() * 6)];
     for (let k = 0; k < n; k++) {
-      const c = courses[(d + k) % courses.length];
+      const c = courses[Math.floor(rnd() * courses.length)];
+      const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, 25 + 30 * k);
       sessions.push({
         id: id(),
         course_id: c.id,
         minutes: 25,
         date,
-        ended_at: `${date}T1${k}:00:00.000Z`,
+        ended_at: end.toISOString(),
         sort: sessions.length + 1,
       });
+      if (k % 2 === 1) hour++;
     }
   }
   return {
     sessions,
     images: [],
-    profile: { theme: "light", active_term_id: s1, course_columns: 2, friends: ["DEMOFRIEND1", "DEMOFRIEND2"] },
+    profile: {
+      theme: "light",
+      active_term_id: s1,
+      course_columns: 2,
+      friends: ["DEMOFRIEND1", "DEMOFRIEND2"],
+    },
     years: [{ id: yearId, name: `${y0}–${y0 + 1}`, sort: 1 }],
     terms: [
       {
@@ -155,10 +177,38 @@ function seed(): DB {
       },
     ],
     contexts: [
-      { id: personal, name: "Personal", type: "personal", icon: "🏠", color: "orange", sort: 1 },
-      { id: chores, name: "Chores", type: "personal", icon: "🧹", color: "brown", sort: 2 },
-      { id: id(), name: "Lab prep", type: "academic", icon: "🧪", color: "blue", sort: 3 },
-      { id: id(), name: "Bachelor project", type: "project", icon: "🎓", color: "purple", sort: 4 },
+      {
+        id: personal,
+        name: "Personal",
+        type: "personal",
+        icon: "🏠",
+        color: "orange",
+        sort: 1,
+      },
+      {
+        id: chores,
+        name: "Chores",
+        type: "personal",
+        icon: "🧹",
+        color: "brown",
+        sort: 2,
+      },
+      {
+        id: id(),
+        name: "Lab prep",
+        type: "academic",
+        icon: "🧪",
+        color: "blue",
+        sort: 3,
+      },
+      {
+        id: id(),
+        name: "Bachelor project",
+        type: "project",
+        icon: "🎓",
+        color: "purple",
+        sort: 4,
+      },
     ],
     courses,
     chapters,
@@ -236,9 +286,24 @@ function seed(): DB {
         type: "links",
         config: {
           items: [
-            { id: id(), label: "GitLab", url: "https://gitlab.com", icon: "🦊" },
-            { id: id(), label: "Toledo", url: "https://toledo.kuleuven.be", icon: "🎓" },
-            { id: id(), label: "KanbanFlow", url: "https://kanbanflow.com", icon: "📋" },
+            {
+              id: id(),
+              label: "GitLab",
+              url: "https://gitlab.com",
+              icon: "🦊",
+            },
+            {
+              id: id(),
+              label: "Toledo",
+              url: "https://toledo.kuleuven.be",
+              icon: "🎓",
+            },
+            {
+              id: id(),
+              label: "KanbanFlow",
+              url: "https://kanbanflow.com",
+              icon: "📋",
+            },
           ],
         },
         sort: 2,
@@ -256,6 +321,53 @@ function seed(): DB {
         },
         sort: 4,
       },
+      { id: id(), type: "pomodoro", config: {}, sort: 5 },
+      {
+        id: id(),
+        type: "habits",
+        config: {
+          habits: [
+            { id: "h1", name: "Drink water", icon: "💧", color: "blue" },
+            { id: "h2", name: "Read 20 min", icon: "📖", color: "purple" },
+            { id: "h3", name: "Sport", icon: "🏃", color: "green" },
+          ],
+          log: Object.fromEntries(
+            Array.from({ length: 10 }, (_, i) => [
+              iso(new Date(now.getTime() - (i + 1) * 86400000)),
+              ["h1", "h2", "h3"].filter((_, j) => (i + j) % 3 !== 0),
+            ]),
+          ),
+        },
+        sort: 6,
+      },
+      {
+        id: id(),
+        type: "reading",
+        config: {
+          books: [
+            {
+              id: "b1",
+              title: "Atomic Habits",
+              author: "James Clear",
+              page: 142,
+              total: 320,
+              status: "reading",
+              color: "orange",
+            },
+            {
+              id: "b2",
+              title: "Dune",
+              author: "Frank Herbert",
+              page: 412,
+              total: 412,
+              status: "reading",
+              color: "yellow",
+            },
+          ],
+        },
+        sort: 7,
+      },
+      { id: id(), type: "ambient", config: {}, sort: 8 },
     ],
   };
 }
@@ -294,8 +406,20 @@ function demoFriends(): Record<string, PublicProfile> {
     todayMinutes: today,
     streak,
     courses: [
-      { name: "Complex Digitaal Ontwerp", icon: "⚙️", total: 8, ready: 3, mastered: 1 },
-      { name: "Transmissie van Digitale Systemen", icon: "📡", total: 10, ready: 2, mastered: 0 },
+      {
+        name: "Complex Digitaal Ontwerp",
+        icon: "⚙️",
+        total: 8,
+        ready: 3,
+        mastered: 1,
+      },
+      {
+        name: "Transmissie van Digitale Systemen",
+        icon: "📡",
+        total: 10,
+        ready: 2,
+        mastered: 0,
+      },
     ],
     updated_at: now.toISOString(),
   });
@@ -305,7 +429,12 @@ function demoFriends(): Record<string, PublicProfile> {
   };
 }
 
-const DEMO_USER: AppUser = { uid: USER_ID, email: "demo@example.com", name: "Demo user", photoURL: null };
+const DEMO_USER: AppUser = {
+  uid: USER_ID,
+  email: "demo@example.com",
+  name: "Demo user",
+  photoURL: null,
+};
 
 export function createDemoBackend(): Backend {
   const listeners = new Set<(u: AppUser | null) => void>();
@@ -335,7 +464,10 @@ export function createDemoBackend(): Backend {
       const db = load();
       const tables = {} as Record<TableName, { id: string }[]>;
       TABLES.forEach((t) => (tables[t] = structuredClone((db[t] ?? []) as { id: string }[])));
-      return { profile: (db.profile as unknown as Profile) ?? null, tables } as Awaited<ReturnType<Backend["loadAll"]>>;
+      return {
+        profile: (db.profile as unknown as Profile) ?? null,
+        tables,
+      } as Awaited<ReturnType<Backend["loadAll"]>>;
     },
     async saveProfile(_uid, patch) {
       const db = load();
@@ -378,7 +510,10 @@ export function createDemoBackend(): Backend {
       localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
     },
     async getPublicProfiles(uids: string[]) {
-      const all = { ...demoFriends(), ...readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {}) };
+      const all = {
+        ...demoFriends(),
+        ...readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {}),
+      };
       return uids.map((u) => all[u]).filter(Boolean);
     },
   };

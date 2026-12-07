@@ -9,7 +9,11 @@ import { Icon } from "../Icon";
 const STACK: ChapterStatus[] = ["mastered", "ready", "active", "todo"];
 const label = (s: ChapterStatus) => CHAPTER_STATUSES.find((x) => x.id === s)!.label;
 
-type Row = { course: Course; counts: Record<ChapterStatus, number>; total: number };
+type Row = {
+  course: Course;
+  counts: Record<ChapterStatus, number>;
+  total: number;
+};
 
 /** Stacked bar per course: how many chapters are to-do, active, ready and mastered. */
 export function ProgressChart({ courses, chapters }: { courses: Course[]; chapters: Chapter[] }) {
@@ -86,11 +90,21 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
                   <span className="mb-1 text-[11px] tabular-nums text-muted">{r.total || ""}</span>
                   <div
                     className="flex w-full max-w-[22px] flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px]"
-                    style={{ height: barH, opacity: hover && !active ? 0.5 : 1 }}
+                    style={{
+                      height: barH,
+                      opacity: hover && !active ? 0.5 : 1,
+                    }}
                   >
                     {STACK.map((s) =>
                       r.counts[s] ? (
-                        <div key={s} style={{ flexGrow: r.counts[s], flexBasis: 0, background: `var(--st-${s})` }} />
+                        <div
+                          key={s}
+                          style={{
+                            flexGrow: r.counts[s],
+                            flexBasis: 0,
+                            background: `var(--st-${s})`,
+                          }}
+                        />
                       ) : null,
                     )}
                   </div>

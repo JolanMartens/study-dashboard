@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { NotebookPen, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { confetti } from "@/lib/confetti";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
@@ -30,7 +30,10 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
   const { update, remove } = useData();
   // Changing status also stamps the time (used by the daily goal) and celebrates progress.
   const setStatus = (status: ChapterStatus, el?: HTMLElement | null) => {
-    update("chapters", chapter.id, { status, status_at: new Date().toISOString() });
+    update("chapters", chapter.id, {
+      status,
+      status_at: new Date().toISOString(),
+    });
     if (el && (status === "ready" || status === "mastered")) {
       const r = el.getBoundingClientRect();
       confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, status === "mastered" ? "big" : "small");
@@ -95,7 +98,12 @@ export function ChapterList({ course }: { course: Course }) {
   const add = () => {
     const title = draft.trim();
     if (!title) return;
-    insert("chapters", { course_id: course.id, title, status: "todo", sort: nextSort(list) });
+    insert("chapters", {
+      course_id: course.id,
+      title,
+      status: "todo",
+      sort: nextSort(list),
+    });
     setDraft("");
   };
 
@@ -129,7 +137,15 @@ export function CourseCard({ course }: { course: Course }) {
 
   return (
     <div className="card p-4">
-      <div className="mb-3 flex items-center gap-2 border-b border-line pb-3">
+      <div className={`flex items-center gap-2 ${course.collapsed ? "" : "mb-3 border-b border-line pb-3"}`}>
+        <button
+          className="icon-btn -ml-1 h-6 w-6"
+          title={course.collapsed ? "Expand" : "Collapse"}
+          aria-expanded={!course.collapsed}
+          onClick={() => update("courses", course.id, { collapsed: !course.collapsed })}
+        >
+          <ChevronRight size={15} className={`transition-transform ${course.collapsed ? "" : "rotate-90"}`} />
+        </button>
         <Icon value={course.icon} size={20} />
         <h3 className="min-w-0 flex-1 truncate font-semibold">{course.name}</h3>
         {list.length > 0 && (
@@ -138,23 +154,50 @@ export function CourseCard({ course }: { course: Course }) {
             {mastered > 0 && ` · ${mastered}★`}
           </span>
         )}
-        <button
-          className={`icon-btn ${course.note ? "text-text" : ""}`}
-          title={course.note ? "Show note" : "Add a note"}
-          onClick={() => setShowNote((s) => !s)}
-        >
-          <NotebookPen size={15} />
-        </button>
+        {!course.collapsed && (
+          <button
+            className={`icon-btn ${course.note ? "text-text" : ""}`}
+            title={course.note ? "Show note" : "Add a note"}
+            onClick={() => setShowNote((s) => !s)}
+          >
+            <NotebookPen size={15} />
+          </button>
+        )}
       </div>
-      {showNote && (
-        <textarea
-          className="input mb-3 min-h-[80px] text-sm"
-          placeholder="Notes for this course: exam info, links, reminders…"
-          defaultValue={course.note}
-          onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
-        />
+      {course.collapsed ? (
+        list.length > 0 && <MiniProgress chapters={list} />
+      ) : (
+        <>
+          {showNote && (
+            <textarea
+              className="input mb-3 min-h-[80px] text-sm"
+              placeholder="Notes for this course: exam info, links, reminders…"
+              defaultValue={course.note}
+              onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
+            />
+          )}
+          <ChapterList course={course} />
+        </>
       )}
-      <ChapterList course={course} />
+    </div>
+  );
+}
+
+/** A thin bar split by chapter status, shown on a folded course card. */
+function MiniProgress({ chapters }: { chapters: Chapter[] }) {
+  return (
+    <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Chapter progress">
+      {CHAPTER_STATUSES.map((s) => {
+        const n = chapters.filter((c) => c.status === s.id).length;
+        return n ? (
+          <div
+            key={s.id}
+            title={`${s.label}: ${n}`}
+            style={{ flexGrow: n, background: `var(--st-${s.id})` }}
+            className="h-full first:rounded-l-full last:rounded-r-full"
+          />
+        ) : null;
+      })}
     </div>
   );
 }

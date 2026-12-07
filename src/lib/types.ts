@@ -20,7 +20,14 @@ export type WidgetType =
   | "slideshow"
   | "clock"
   | "weather"
-  | "embed";
+  | "embed"
+  | "habits"
+  | "reading"
+  | "ambient";
+
+/** Where a widget sits on the dashboard. */
+export type WidgetZone = "right" | "left" | "top" | "bottom";
+export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
 export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
 export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
@@ -34,6 +41,14 @@ export interface Profile {
   icon_weight?: "regular" | "bold";
   active_term_id: string | null;
   course_columns: number;
+  /** Dashboard layout */
+  course_layout?: CourseLayout;
+  density?: "comfortable" | "compact";
+  left_bar?: boolean;
+  top_bar?: boolean;
+  bottom_bar?: boolean;
+  right_width?: number;
+  left_width?: number;
 }
 
 export interface Context {
@@ -71,6 +86,8 @@ export interface Course {
   color: TagColor;
   period: Period;
   note: string;
+  /** Card folded down to its header on the dashboard. */
+  collapsed?: boolean;
   sort: number;
 }
 
@@ -163,11 +180,36 @@ export interface WidgetConfigs {
   clock: { hour12?: boolean; seconds?: boolean; showDate?: boolean };
   weather: { place?: string; lat?: number; lon?: number; unit?: "c" | "f" };
   embed: { url?: string; height?: number; title?: string };
+  habits: { title?: string; habits?: Habit[]; log?: Record<string, string[]>; days?: number };
+  reading: { title?: string; books?: Book[]; showFinished?: boolean };
+  ambient: { title?: string };
+}
+
+export interface Habit {
+  id: string;
+  name: string;
+  icon: string;
+  color: TagColor;
+}
+
+export interface Book {
+  id: string;
+  title: string;
+  author?: string;
+  page: number;
+  total: number;
+  status: "reading" | "finished";
+  color: TagColor;
+  finished_at?: string;
 }
 
 export interface Widget<T extends WidgetType = WidgetType> {
   id: string;
   type: T;
   config: WidgetConfigs[T];
+  zone?: WidgetZone;
+  /** Size set by dragging the corner (px). Width only applies in the top and bottom bars. */
+  w?: number;
+  h?: number;
   sort: number;
 }

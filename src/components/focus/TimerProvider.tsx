@@ -1,0 +1,287 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useData } from "@/lib/data";
+import type { WidgetConfigs } from "@/lib/types";
+
+/**
+ * The focus (Pomodoro) timer lives here, above every page, so the widget,
+ * focus mode, the picture-in-picture window and the command palette all
+ * share one timer. Its settings come from the first focus timer widget.
+ */
+
+export type Phase = "focus" | "short" | "long";
+export interface TimerState {
+  phase: Phase;
+  endsAt: number | null; // running when set
+  remaining: number; // seconds left while paused
+  round: number; // finished focus rounds in this cycle
+  courseId: string | null;
+  startedAt: number | null; // start of the current focus block (for partial sessions)
+}
+export const PHASE_LABEL: Record<Phase, string> = {
+  focus: "Focus",
+  short: "Short break",
+  long: "Long break",
+};
+const STORE = "pomodoro-state";
+export const TOGGLE_TIMER_EVENT = "pomodoro:toggle";
+export const FOCUS_MODE_EVENT = "focus-mode:toggle";
+
+function beep() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.25, 0.5].forEach((t) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.15, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.2);
+    });
+  } catch {}
+}
+
+interface TimerApi {
+  state: TimerState;
+  running: boolean;
+  left: number; // seconds
+  total: number; // seconds in this phase
+  rounds: number;
+  settings: Required<WidgetConfigs["pomodoro"]>;
+  start: () => void;
+  pause: () => void;
+  toggle: () => void;
+  reset: () => void;
+  skip: () => void;
+  setCourse: (id: string | null) => void;
+  focusMode: boolean;
+  setFocusMode: (on: boolean) => void;
+}
+
+const Ctx = createContext<TimerApi | null>(null);
+
+export function useTimer() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useTimer must be used inside <TimerProvider>");
+  return v;
+}
+
+export function TimerProvider({ children }: { children: React.ReactNode }) {
+  const { widgets, addSession, setStudying } = useData();
+  const cfg = (widgets.find((w) => w.type === "pomodoro")?.config ?? {}) as WidgetConfigs["pomodoro"];
+  const settings = useMemo(
+    () => ({
+      focus: cfg.focus ?? 25,
+      short: cfg.short ?? 5,
+      long: cfg.long ?? 15,
+      rounds: cfg.rounds ?? 4,
+      sound: cfg.sound !== false,
+    }),
+    [cfg.focus, cfg.short, cfg.long, cfg.rounds, cfg.sound],
+  );
+  const minutesFor = useCallback(
+    (p: Phase) => (p === "focus" ? settings.focus : p === "short" ? settings.short : settings.long),
+    [settings],
+  );
+
+  const [state, setState] = useState<TimerState>(() => {
+    try {
+      const saved = localStorage.getItem(STORE);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return {
+      phase: "focus",
+      endsAt: null,
+      remaining: 25 * 60,
+      round: 0,
+      courseId: null,
+      startedAt: null,
+    };
+  });
+  const [now, setNow] = useState(() => Date.now());
+  const [focusMode, setFocusMode] = useState(false);
+  const stateRef = useRef(state);
+
+  useEffect(() => {
+    stateRef.current = state;
+    localStorage.setItem(STORE, JSON.stringify(state));
+  }, [state]);
+
+  const running = state.endsAt !== null;
+  const left = running ? Math.max(0, Math.round((state.endsAt! - now) / 1000)) : state.remaining;
+
+  const finishPhase = useCallback(
+    (s: TimerState, completed: boolean): TimerState => {
+      if (s.phase === "focus") {
+        const mins = completed ? minutesFor("focus") : s.startedAt ? (Date.now() - s.startedAt) / 60000 : 0;
+        if (mins >= 1) addSession(mins, s.courseId);
+        setStudying(null);
+        const round = completed ? s.round + 1 : s.round;
+        const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
+        return {
+          ...s,
+          phase: next,
+          endsAt: null,
+          remaining: minutesFor(next) * 60,
+          round,
+          startedAt: null,
+        };
+      }
+      return {
+        ...s,
+        phase: "focus",
+        endsAt: null,
+        remaining: minutesFor("focus") * 60,
+        startedAt: null,
+      };
+    },
+    [addSession, setStudying, minutesFor, settings.rounds],
+  );
+
+  // Tick, and finish the phase when time is up.
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setNow(Date.now());
+      const s = stateRef.current;
+      if (s.endsAt && Date.now() >= s.endsAt) {
+        if (settings.sound) beep();
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          new Notification(s.phase === "focus" ? "Focus done. Take a break!" : "Break's over. Back to it!");
+        }
+        setState(finishPhase(s, true));
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, [running, finishPhase, settings.sound]);
+
+  // When the durations change and the timer is sitting untouched at the start of a phase, show the new length.
+  const phaseLen = minutesFor(state.phase) * 60;
+  const [prevLen, setPrevLen] = useState(phaseLen);
+  if (prevLen !== phaseLen) {
+    setPrevLen(phaseLen);
+    if (state.endsAt === null && state.remaining === prevLen) setState({ ...state, remaining: phaseLen });
+  }
+
+  const start = useCallback(() => {
+    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+    setState((s) => {
+      if (s.endsAt) return s;
+      const endsAt = Date.now() + s.remaining * 1000;
+      if (s.phase === "focus") setStudying({ courseId: s.courseId, until: new Date(endsAt) });
+      return {
+        ...s,
+        endsAt,
+        startedAt: s.phase === "focus" ? (s.startedAt ?? Date.now()) : null,
+      };
+    });
+    setNow(Date.now());
+  }, [setStudying]);
+
+  const pause = useCallback(() => {
+    setStudying(null);
+    setState((s) =>
+      s.endsAt
+        ? {
+            ...s,
+            endsAt: null,
+            remaining: Math.max(0, Math.round((s.endsAt - Date.now()) / 1000)),
+          }
+        : s,
+    );
+  }, [setStudying]);
+
+  const toggle = useCallback(() => (stateRef.current.endsAt ? pause() : start()), [start, pause]);
+
+  const reset = useCallback(() => {
+    setStudying(null);
+    setState((s) => ({
+      ...s,
+      phase: "focus",
+      endsAt: null,
+      remaining: minutesFor("focus") * 60,
+      startedAt: null,
+    }));
+  }, [setStudying, minutesFor]);
+
+  const skip = useCallback(() => setState((s) => finishPhase(s, false)), [finishPhase]);
+  const setCourse = useCallback((courseId: string | null) => setState((s) => ({ ...s, courseId })), []);
+
+  // Keyboard shortcuts and the command palette send these events.
+  useEffect(() => {
+    const onToggle = () => toggle();
+    const onFocus = () => setFocusMode((f) => !f);
+    window.addEventListener(TOGGLE_TIMER_EVENT, onToggle);
+    window.addEventListener(FOCUS_MODE_EVENT, onFocus);
+    return () => {
+      window.removeEventListener(TOGGLE_TIMER_EVENT, onToggle);
+      window.removeEventListener(FOCUS_MODE_EVENT, onFocus);
+    };
+  }, [toggle]);
+
+  const api: TimerApi = {
+    state,
+    running,
+    left,
+    total: minutesFor(state.phase) * 60,
+    rounds: settings.rounds,
+    settings,
+    start,
+    pause,
+    toggle,
+    reset,
+    skip,
+    setCourse,
+    focusMode,
+    setFocusMode,
+  };
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+export function formatClock(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+/** The round progress ring with the time in the middle. */
+export function TimerRing({ size = 124, stroke = 9 }: { size?: number; stroke?: number }) {
+  const { state, left, total } = useTimer();
+  const pct = total ? 1 - left / total : 0;
+  const color = state.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)";
+  const c = size / 2;
+  const R = c - stroke / 2 - 1;
+  const C = 2 * Math.PI * R;
+  return (
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
+      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
+      <circle
+        cx={c}
+        cy={c}
+        r={R}
+        fill="none"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={C}
+        strokeDashoffset={C * (1 - pct)}
+        transform={`rotate(-90 ${c} ${c})`}
+        style={{ transition: "stroke-dashoffset .5s linear" }}
+      />
+      <text
+        x={c}
+        y={c + size * 0.07}
+        textAnchor="middle"
+        fontSize={size * 0.2}
+        fontWeight="700"
+        fill="var(--text)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {formatClock(left)}
+      </text>
+    </svg>
+  );
+}
