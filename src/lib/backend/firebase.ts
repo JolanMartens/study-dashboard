@@ -27,7 +27,14 @@ import {
 } from "firebase/firestore";
 import type { Profile } from "../types";
 import { firebaseConfig, useEmulator } from "./env";
-import { TABLES, type Backend, type PublicProfile, type Row, type SharedCourse, type TableName } from "./types";
+import {
+  TABLES,
+  type Backend,
+  type PublicProfile,
+  type Row,
+  type SharedCourse,
+  type TableName,
+} from "./types";
 
 /** Short, easy-to-type share codes (no 0/O or 1/I). */
 export function makeCode(len = 6) {
@@ -49,20 +56,34 @@ export function createFirebaseBackend(): Backend {
   const auth = getAuth(app);
   const db: Firestore = initializeFirestore(app, {
     ignoreUndefinedProperties: true,
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+    localCache: persistentLocalCache({
+      tabManager: persistentMultipleTabManager(),
+    }),
   });
   if (useEmulator) {
-    connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+    connectAuthEmulator(auth, "http://127.0.0.1:9099", {
+      disableWarnings: true,
+    });
     connectFirestoreEmulator(db, "127.0.0.1", 8080);
   }
 
   const userDoc = (uid: string) => doc(db, "users", uid);
-  const rowDoc = (uid: string, table: TableName, id: string) => doc(db, "users", uid, table, id);
+  const rowDoc = (uid: string, table: TableName, id: string) =>
+    doc(db, "users", uid, table, id);
 
   return {
     onAuth(cb) {
       return onAuthStateChanged(auth, (u) =>
-        cb(u ? { uid: u.uid, email: u.email, name: u.displayName, photoURL: u.photoURL } : null),
+        cb(
+          u
+            ? {
+                uid: u.uid,
+                email: u.email,
+                name: u.displayName,
+                photoURL: u.photoURL,
+              }
+            : null,
+        ),
       );
     },
     async signInWithGoogle() {
@@ -85,13 +106,32 @@ export function createFirebaseBackend(): Backend {
     async loadAll(uid) {
       const [profileSnap, ...snaps] = await Promise.all([
         getDoc(userDoc(uid)),
-        ...TABLES.map((t) => getDocs(collection(db, "users", uid, t))),
+        // One table being denied (for example after a rules change that
+        // hasn't been published yet) shouldn't block the whole app.
+        ...TABLES.map((t) =>
+          getDocs(collection(db, "users", uid, t)).catch((e) => {
+            console.warn(`Could not load "${t}":`, e);
+            return null;
+          }),
+        ),
       ]);
       const tables = {} as Record<TableName, Row[]>;
+      const missing: TableName[] = [];
       TABLES.forEach((t, i) => {
-        tables[t] = snaps[i].docs.map((d) => ({ ...d.data(), id: d.id }) as Row);
+        const snap = snaps[i];
+        if (!snap) missing.push(t);
+        tables[t] = snap
+          ? snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Row)
+          : [];
       });
-      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
+      if (missing.length === TABLES.length) {
+        throw new Error("Missing or insufficient permissions.");
+      }
+      if (missing.length)
+        console.warn("Tables not loaded:", missing.join(", "));
+      const profile = profileSnap.exists()
+        ? (profileSnap.data() as Profile)
+        : null;
       return { profile, tables };
     },
 
@@ -137,8 +177,14 @@ export function createFirebaseBackend(): Backend {
       else await deleteDoc(ref);
     },
     async getPublicProfiles(uids: string[]) {
-      const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
-      return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
+      const snaps = await Promise.all(
+        uids.map((u) =>
+          getDoc(doc(db, "public_profiles", u)).catch(() => null),
+        ),
+      );
+      return snaps
+        .filter((s) => s?.exists())
+        .map((s) => s!.data() as PublicProfile);
     },
   };
 }
