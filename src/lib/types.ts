@@ -10,6 +10,7 @@ export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue"
 export interface Profile {
   theme: string;
   font?: string;
+  icon_weight?: "regular" | "bold";
   active_term_id: string | null;
   course_columns: number;
 }

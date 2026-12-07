@@ -3,6 +3,10 @@ export const THEMES = [
   { id: "light", name: "Light", mode: "light" },
   { id: "dark", name: "Dark", mode: "dark" },
   { id: "paper", name: "Paper", mode: "light" },
+  { id: "arcade", name: "Arcade", mode: "light" },
+  { id: "neon", name: "Neon", mode: "dark" },
+  { id: "ocean", name: "Ocean", mode: "light" },
+  { id: "forest", name: "Forest", mode: "light" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -35,7 +39,14 @@ export function applyFont(id: string) {
   } catch {}
 }
 
+export function applyIconWeight(weight: string) {
+  document.documentElement.dataset.icons = weight === "bold" ? "bold" : "regular";
+  try {
+    localStorage.setItem("icons", weight);
+  } catch {}
+}
+
 // Runs before the page paints so there is no flash of the wrong theme.
 export const themeBootScript = `(function(){try{var t=localStorage.getItem("theme")||"light";var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.mode])),
-)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];var f=localStorage.getItem("font");if(f==="serif"||f==="mono")document.documentElement.dataset.font=f;}catch(e){}})();`;
+)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];var f=localStorage.getItem("font");if(f==="serif"||f==="mono")document.documentElement.dataset.font=f;if(localStorage.getItem("icons")==="bold")document.documentElement.dataset.icons="bold";}catch(e){}})();`;

@@ -21,7 +21,7 @@ export default function DashboardPage() {
     <div className="flex flex-col gap-8 xl:flex-row">
       <div className="min-w-0 flex-1">
         <div className="mb-6 flex flex-wrap items-center gap-3">
-          <h1 className="text-3xl font-bold">Dashboard</h1>
+          <h1 className="page-title text-3xl font-bold">Dashboard</h1>
           <div className="ml-auto">
             <TermSelector />
           </div>

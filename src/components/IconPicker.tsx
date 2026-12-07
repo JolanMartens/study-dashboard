@@ -369,7 +369,7 @@ function IconsTab({ initialColor, onPick }: { initialColor: TagColor | "default"
                 className="flex h-8 items-center justify-center rounded hover:bg-hover"
                 onClick={() => onPick(lucideIcon(name, color))}
               >
-                <Cmp size={18} color={iconColor(color)} />
+                <Cmp size={18} color={iconColor(color)} className="user-icon" />
               </button>
             );
           })

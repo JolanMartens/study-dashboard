@@ -48,7 +48,7 @@ export function Icon({ value, size = 16, className = "" }: { value: string; size
     const Cmp = lib?.[toPascal(icon.name)];
     return (
       <span style={box} className={`inline-flex shrink-0 items-center justify-center ${className}`}>
-        {Cmp && <Cmp size={size} strokeWidth={2} color={iconColor(icon.color)} />}
+        {Cmp && <Cmp size={size} strokeWidth={2} color={iconColor(icon.color)} className="user-icon" />}
       </span>
     );
   }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { Check, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
@@ -14,7 +14,7 @@ export default function SettingsPage() {
   const { profile, setProfile } = useData();
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="mb-8 text-3xl font-bold">Settings</h1>
+      <h1 className="page-title mb-8 text-3xl font-bold">Settings</h1>
 
       <section className="mb-10">
         <h2 className="mb-1 font-semibold">Theme</h2>
@@ -57,6 +57,28 @@ export default function SettingsPage() {
                   {f.sample}
                 </span>
                 <span className="mt-1 text-xs text-muted">{f.name}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mb-10">
+        <h2 className="mb-3 font-semibold">Icons</h2>
+        <div className="flex gap-3">
+          {(["regular", "bold"] as const).map((w) => {
+            const active = (profile?.icon_weight ?? "regular") === w;
+            return (
+              <button
+                key={w}
+                onClick={() => setProfile({ icon_weight: w })}
+                className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+              >
+                <span className="flex gap-1 text-text">
+                  <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                  <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                </span>
+                <span className="mt-1 text-xs capitalize text-muted">{w}</span>
               </button>
             );
           })}

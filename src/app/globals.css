@@ -43,6 +43,24 @@ body {
   -webkit-font-smoothing: auto;
 }
 
+/* Big page titles. A theme can set --title-fill to a gradient (see Arcade and Neon). */
+.page-title {
+  color: var(--text);
+}
+[data-theme="arcade"] .page-title,
+[data-theme="neon"] .page-title {
+  background: var(--title-fill);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Settings > Icons > Bold: thicker lines on the icons you pick for courses, contexts and links */
+[data-icons="bold"] .user-icon svg,
+[data-icons="bold"] svg.user-icon {
+  stroke-width: 2.75;
+}
+
 /* Small helpers. In the components layer so Tailwind classes (w-32, py-1, ...) can override them. */
 @layer components {
   .card {

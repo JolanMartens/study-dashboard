@@ -26,7 +26,7 @@ export default function CoursesPage() {
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-bold">Courses</h1>
+        <h1 className="page-title text-3xl font-bold">Courses</h1>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {years.map((y) => (
             <button

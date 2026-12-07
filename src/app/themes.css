@@ -145,3 +145,124 @@
   --tag-red-bg: #f8e3dc;
   --tag-red-fg: #a63a26;
 }
+
+/* Arcade: bright, saturated colors that grab your attention, on a clean white base */
+[data-theme="arcade"] {
+  --scheme: light;
+  --bg: #f6f4ff;
+  --surface: #ffffff;
+  --hover: #efeaff;
+  --line: #e4ddff;
+  --text: #1b1340;
+  --muted: #6b5fa3;
+  --accent: #ff2d87;
+  --accent-fg: #ffffff;
+  --danger: #ff3b30;
+
+  --st-todo-bg: #ffd6e0;   --st-todo-fg: #c4003a;   --st-todo: #ff2e63;
+  --st-active-bg: #cfe8ff; --st-active-fg: #005ec4; --st-active: #0a8cff;
+  --st-ready-bg: #c4f2e2;  --st-ready-fg: #006e54;  --st-ready: #00a884;
+  --st-mastered-bg: #ffeba3; --st-mastered-fg: #965400; --st-mastered: #ffb300;
+
+  /* Page titles get a candy gradient in this theme */
+  --title-fill: linear-gradient(90deg, #ff2d87, #a020ff 55%, #0a8cff);
+
+  --tag-gray-bg: #eeebf7;   --tag-gray-fg: #5d5680;
+  --tag-brown-bg: #ffe8d6;  --tag-brown-fg: #9a4a12;
+  --tag-orange-bg: #ffe6cc; --tag-orange-fg: #e05a00;
+  --tag-yellow-bg: #fff4c2; --tag-yellow-fg: #a35f00;
+  --tag-green-bg: #dcfbe6;  --tag-green-fg: #00863a;
+  --tag-blue-bg: #dff1ff;   --tag-blue-fg: #0067d6;
+  --tag-purple-bg: #efe2ff; --tag-purple-fg: #7a1fff;
+  --tag-pink-bg: #ffe0f0;   --tag-pink-fg: #e0007a;
+  --tag-red-bg: #ffe3ea;    --tag-red-fg: #d8003f;
+}
+
+/* Neon: the Arcade colors glowing on a dark background */
+[data-theme="neon"] {
+  --scheme: dark;
+  --bg: #0e0b1f;
+  --surface: #17122e;
+  --hover: #231b45;
+  --line: #2d2456;
+  --text: #f3efff;
+  --muted: #a69bd6;
+  --accent: #ff3d9a;
+  --accent-fg: #ffffff;
+  --danger: #ff5c7a;
+
+  --st-todo-bg: #3d1230;   --st-todo-fg: #ff8fb1;   --st-todo: #ff3d71;
+  --st-active-bg: #0f2a4d; --st-active-fg: #7fd0ff; --st-active: #1fb6ff;
+  --st-ready-bg: #0f3a2a;  --st-ready-fg: #6ff5b0;  --st-ready: #13e68a;
+  --st-mastered-bg: #3d3110; --st-mastered-fg: #ffe066; --st-mastered: #ffc800;
+
+  --title-fill: linear-gradient(90deg, #ff3d9a, #c06bff 55%, #1fb6ff);
+
+  --tag-gray-bg: #2a2450;   --tag-gray-fg: #c9c1f0;
+  --tag-brown-bg: #3d2614;  --tag-brown-fg: #ffbf8f;
+  --tag-orange-bg: #4a2a0c; --tag-orange-fg: #ffa04d;
+  --tag-yellow-bg: #3d3110; --tag-yellow-fg: #ffe066;
+  --tag-green-bg: #0f3a2a;  --tag-green-fg: #6ff5b0;
+  --tag-blue-bg: #0f2a4d;   --tag-blue-fg: #7fd0ff;
+  --tag-purple-bg: #2f1a5c; --tag-purple-fg: #c69bff;
+  --tag-pink-bg: #4a1338;   --tag-pink-fg: #ff8fd0;
+  --tag-red-bg: #3d1230;    --tag-red-fg: #ff8fb1;
+}
+
+/* Ocean: calm blues and teals */
+[data-theme="ocean"] {
+  --scheme: light;
+  --bg: #f2f8fb;
+  --surface: #ffffff;
+  --hover: #e6f1f6;
+  --line: #d6e7ef;
+  --text: #16323f;
+  --muted: #5f7f8d;
+  --accent: #0891b2;
+  --accent-fg: #ffffff;
+  --danger: #dc4a4a;
+
+  --st-todo-bg: #fde8e8;   --st-todo-fg: #b42f2f;   --st-todo: #e25555;
+  --st-active-bg: #e0effc; --st-active-fg: #1d5fa8; --st-active: #3b8beb;
+  --st-ready-bg: #ddf4ee;  --st-ready-fg: #137a5f;  --st-ready: #16a37f;
+  --st-mastered-bg: #fdf1d3; --st-mastered-fg: #8a6000; --st-mastered: #e0a91b;
+
+  --tag-gray-bg: #e8eff2;   --tag-gray-fg: #56707c;
+  --tag-brown-bg: #f2e8e1;  --tag-brown-fg: #8a5a3c;
+  --tag-orange-bg: #fdebd9; --tag-orange-fg: #b85c12;
+  --tag-yellow-bg: #fdf1d3; --tag-yellow-fg: #8a6000;
+  --tag-green-bg: #ddf4ee;  --tag-green-fg: #137a5f;
+  --tag-blue-bg: #e0effc;   --tag-blue-fg: #1d5fa8;
+  --tag-purple-bg: #ece8fb; --tag-purple-fg: #5b45b0;
+  --tag-pink-bg: #fbe6f0;   --tag-pink-fg: #a83d74;
+  --tag-red-bg: #fde8e8;    --tag-red-fg: #b42f2f;
+}
+
+/* Forest: soft greens, easy on the eyes */
+[data-theme="forest"] {
+  --scheme: light;
+  --bg: #f4f7f2;
+  --surface: #fcfdfb;
+  --hover: #e9efe5;
+  --line: #dbe4d5;
+  --text: #24331f;
+  --muted: #687a60;
+  --accent: #3f8f4a;
+  --accent-fg: #ffffff;
+  --danger: #c4483b;
+
+  --st-todo-bg: #f8e4df;   --st-todo-fg: #a63a2b;   --st-todo: #d9573f;
+  --st-active-bg: #e1ecf5; --st-active-fg: #2c5f8c; --st-active: #4583c4;
+  --st-ready-bg: #e1f0dc;  --st-ready-fg: #2f7034;  --st-ready: #47a34f;
+  --st-mastered-bg: #f6edcc; --st-mastered-fg: #7f5f0b; --st-mastered: #d3a21f;
+
+  --tag-gray-bg: #ebefe8;   --tag-gray-fg: #5e6b58;
+  --tag-brown-bg: #efe6dc;  --tag-brown-fg: #85583a;
+  --tag-orange-bg: #f7e4cf; --tag-orange-fg: #a65a1b;
+  --tag-yellow-bg: #f6edcc; --tag-yellow-fg: #7f5f0b;
+  --tag-green-bg: #e1f0dc;  --tag-green-fg: #2f7034;
+  --tag-blue-bg: #e1ecf5;   --tag-blue-fg: #2c5f8c;
+  --tag-purple-bg: #ebe4f2; --tag-purple-fg: #6a4790;
+  --tag-pink-bg: #f4e2ea;   --tag-pink-fg: #94446b;
+  --tag-red-bg: #f8e4df;    --tag-red-fg: #a63a2b;
+}

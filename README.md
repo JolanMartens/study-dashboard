@@ -12,7 +12,7 @@ A website version of my Notion study dashboard: tasks, courses with chapters and
 - **Years and semesters:** adding a year creates Semester 1 and Semester 2. Whole-year courses show in both. Add a resit period (herexamens) and tick which courses are in it. The selector at the top of the dashboard picks which one you see.
 - **Sidebar widgets:** image (upload or link, optional polaroid style; uploads are shrunk and stored in the database, so no paid file storage is needed), semester countdown (same design as the Countdown embed, with your own colors), link buttons, progress chart per course, and a checklist. Add, remove, edit and drag them into the order you like.
 - **Icons:** like Notion, every course, context and link can have an emoji, an icon from a searchable library of about 2,000 icons ([Lucide](https://lucide.dev), colored with the tag colors), or your own uploaded picture.
-- **Themes and fonts:** Light (default), Dark and Paper, plus Notion's Default, Serif and Mono fonts. See [Adding a theme](#adding-a-theme).
+- **Themes and fonts:** Light (default), Dark, Paper, Arcade (bright and playful), Neon (Arcade on dark), Ocean and Forest, plus Notion's Default, Serif and Mono fonts, and a Regular/Bold setting for icons. See [Adding a theme](#adding-a-theme).
 
 ## Try it without a database (demo mode)
 
