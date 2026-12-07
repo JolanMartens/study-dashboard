@@ -1,0 +1,787 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, ImagePlus, LocateFixed, Search, Shuffle, Trash2 } from "lucide-react";
+import { useData } from "@/lib/data";
+import { parseISO, todayISO } from "@/lib/dates";
+import { shrinkImage } from "@/lib/image";
+import { PRIORITIES, PRIORITY_RANK } from "@/lib/constants";
+import { dayISO } from "@/lib/stats";
+import type { Widget, WidgetConfigs } from "@/lib/types";
+import { Field } from "../ui";
+import { useWidgetConfig } from "./FocusWidgets";
+
+// =====================================================================
+// Quick notes: a scratchpad that saves itself
+// =====================================================================
+
+export function NotesWidget({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"notes">(widget);
+  const [text, setText] = useState(cfg.text ?? "");
+  const [saved, setSaved] = useState(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const onChange = (v: string) => {
+    setText(v);
+    setSaved(false);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      set({ text: v });
+      setSaved(true);
+    }, 800);
+  };
+
+  return (
+    <div className="card p-4">
+      <div className="mb-2 flex items-center">
+        <h3 className="text-sm font-semibold">{cfg.title || "Quick notes"}</h3>
+        <span className="ml-auto text-[11px] text-muted">{saved ? "Saved" : "Saving…"}</span>
+      </div>
+      <textarea
+        className="min-h-[120px] w-full resize-y bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted"
+        placeholder="Jot something down: a question for the prof, a formula, a reminder…"
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+// =====================================================================
+// Quote or study tip
+// =====================================================================
+
+const QUOTES = [
+  "The secret of getting ahead is getting started. (Mark Twain)",
+  "It always seems impossible until it's done. (Nelson Mandela)",
+  "Small steps every day add up to big results.",
+  "You don't have to be great to start, but you have to start to be great. (Zig Ziglar)",
+  "Discipline is choosing between what you want now and what you want most.",
+  "Success is the sum of small efforts, repeated day in and day out. (Robert Collier)",
+  "The expert in anything was once a beginner.",
+  "Don't watch the clock; do what it does. Keep going. (Sam Levenson)",
+  "Learning never exhausts the mind. (Leonardo da Vinci)",
+  "Push yourself, because no one else is going to do it for you.",
+  "A little progress each day adds up to big results.",
+  "Your future self will thank you for studying today.",
+  "Done is better than perfect.",
+  "Focus on progress, not perfection.",
+  "The best time to start was yesterday. The next best time is now.",
+  "Motivation gets you going; habit keeps you going.",
+  "Hard work beats talent when talent doesn't work hard. (Tim Notke)",
+  "Every chapter you master is one less to worry about.",
+  "Exams don't test what you know. They test what you practised.",
+  "Believe you can and you're halfway there. (Theodore Roosevelt)",
+];
+const TIPS = [
+  "Explain the chapter out loud as if teaching a friend. Gaps show up fast.",
+  "Test yourself before re-reading. Active recall beats highlighting.",
+  "Spread your reviews out: day 1, day 3, day 7, day 14.",
+  "Start with the hardest chapter while your brain is fresh.",
+  "Put your phone in another room during focus sessions.",
+  "Make one summary page per chapter. If it doesn't fit, you don't get it yet.",
+  "Old exams are gold. Do them under real time pressure.",
+  "Switch subjects every couple of sessions to stay sharp.",
+  "Sleep is when memories stick. Don't trade it for one more hour.",
+  "Write down what you'll study before you start. It kills procrastination.",
+  "Stuck for 15 minutes? Mark it, move on, ask someone later.",
+  "Drink water and take a short walk during breaks.",
+  "Turn chapter titles into questions and answer them without notes.",
+  "Mix problem types when practising so you learn to pick the right method.",
+  "Review your notes for 5 minutes right after class.",
+  "Celebrate finished chapters. Rewards build habits.",
+];
+
+function dailyIndex(len: number, salt = 0) {
+  const d = todayISO();
+  let h = salt;
+  for (const ch of d) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % len;
+}
+
+export function QuoteWidget({ widget }: { widget: Widget }) {
+  const cfg = widget.config as WidgetConfigs["quote"];
+  const kind = cfg.kind ?? "both";
+  const list = useMemo(() => {
+    const base = kind === "quotes" ? QUOTES : kind === "tips" ? TIPS : [...QUOTES, ...TIPS];
+    return [...base, ...(cfg.custom ?? [])];
+  }, [kind, cfg.custom]);
+  const [i, setI] = useState(() => dailyIndex(list.length));
+  const text = list[i % list.length] ?? "";
+  const isTip = TIPS.includes(text);
+  const m = text.match(/^(.*)\s\(([^)]+)\)$/);
+
+  return (
+    <div className="card p-4">
+      <div className="mb-1 flex items-center">
+        <span className="text-xs font-medium uppercase tracking-wide text-muted">
+          {isTip ? "💡 Study tip" : "✨ Quote of the day"}
+        </span>
+        <button
+          className="icon-btn ml-auto"
+          title="Another one"
+          onClick={() => setI((x) => (x + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length)}
+        >
+          <Shuffle size={14} />
+        </button>
+      </div>
+      <p className="text-[15px] leading-snug">{m ? m[1] : text}</p>
+      {m && <p className="mt-1 text-xs text-muted">— {m[2]}</p>}
+    </div>
+  );
+}
+
+export function QuoteEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"quote">(widget);
+  return (
+    <div>
+      <Field label="Show">
+        <div className="flex gap-1">
+          {(["both", "quotes", "tips"] as const).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => set({ kind: k })}
+              className={`rounded-md border px-3 py-1 text-sm capitalize ${(cfg.kind ?? "both") === k ? "border-accent bg-hover font-medium" : "border-line"}`}
+            >
+              {k === "both" ? "Quotes and tips" : k}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Your own (one per line, optional)">
+        <textarea
+          className="input min-h-[90px] text-sm"
+          defaultValue={(cfg.custom ?? []).join("\n")}
+          onBlur={(e) =>
+            set({
+              custom: e.target.value
+                .split("\n")
+                .map((l) => l.trim())
+                .filter(Boolean),
+            })
+          }
+        />
+      </Field>
+    </div>
+  );
+}
+
+// =====================================================================
+// Timeline: upcoming due dates as dots, colored by priority
+// =====================================================================
+
+export function TimelineWidget({ widget }: { widget: Widget }) {
+  const { tasks } = useData();
+  const cfg = widget.config as WidgetConfigs["timeline"];
+  const n = cfg.days ?? 14;
+  const days = Array.from({ length: n }, (_, i) => dayISO(i));
+  const open = tasks.filter((t) => t.due_date && (cfg.includeDone || t.status !== "done"));
+  const overdue = open.filter((t) => t.due_date! < days[0] && t.status !== "done");
+  const [hover, setHover] = useState<string | null>(null);
+
+  return (
+    <div className="card p-4">
+      <div className="mb-3 flex items-center">
+        <h3 className="text-sm font-semibold">{cfg.title || "Coming up"}</h3>
+        {overdue.length > 0 && (
+          <span className="ml-auto text-xs font-medium" style={{ color: "var(--st-todo-fg)" }}>
+            {overdue.length} overdue
+          </span>
+        )}
+      </div>
+      <div className="relative">
+        <div className="absolute left-0 right-0 top-[7px] h-px bg-line" />
+        <div className="relative flex justify-between">
+          {days.map((d, i) => {
+            const list = open
+              .filter((t) => t.due_date === d)
+              .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
+            const date = parseISO(d);
+            const isMonday = date.getDay() === 1;
+            return (
+              <div
+                key={d}
+                className="relative flex flex-1 cursor-default flex-col items-center"
+                onMouseEnter={() => setHover(d)}
+                onMouseLeave={() => setHover(null)}
+              >
+                <div className="flex h-4 flex-col items-center justify-center">
+                  {list.length === 0 ? (
+                    <span className={`h-1.5 w-1.5 rounded-full ${i === 0 ? "bg-accent" : "bg-line"}`} />
+                  ) : (
+                    <div className="flex -space-x-1">
+                      {list.slice(0, 3).map((t) => {
+                        const p = PRIORITIES.find((x) => x.id === t.priority)!;
+                        return (
+                          <span
+                            key={t.id}
+                            className="h-3 w-3 rounded-full ring-2 ring-[var(--surface)]"
+                            style={{ background: `var(--tag-${p.color === "gray" ? "gray" : p.color}-fg)` }}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+                <span
+                  className={`mt-1 text-[10px] ${i === 0 ? "font-bold text-text" : isMonday ? "text-text" : "text-muted"}`}
+                >
+                  {i === 0 ? "Today" : date.getDate()}
+                </span>
+                {hover === d && list.length > 0 && (
+                  <div
+                    className={`pointer-events-none absolute top-full z-20 mt-1 w-48 rounded-md border border-line bg-surface p-2 text-xs shadow-lg ${
+                      i > n / 2 ? "right-0" : "left-0"
+                    }`}
+                  >
+                    <div className="mb-1 font-medium">
+                      {date.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "short" })}
+                    </div>
+                    {list.map((t) => {
+                      const p = PRIORITIES.find((x) => x.id === t.priority)!;
+                      return (
+                        <div key={t.id} className="flex items-center gap-1.5 py-0.5">
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ background: `var(--tag-${p.color}-fg)` }}
+                          />
+                          <span className={`truncate ${t.status === "done" ? "line-through opacity-60" : ""}`}>
+                            {t.title}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TimelineEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"timeline">(widget);
+  return (
+    <div>
+      <Field label="Title">
+        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
+      </Field>
+      <Field label="Days to show">
+        <div className="flex gap-1">
+          {[7, 10, 14, 21].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => set({ days: d })}
+              className={`rounded-md border px-3 py-1 text-sm ${(cfg.days ?? 14) === d ? "border-accent bg-hover font-medium" : "border-line"}`}
+            >
+              {d}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!cfg.includeDone} onChange={(e) => set({ includeDone: e.target.checked })} />
+        Also show finished tasks
+      </label>
+    </div>
+  );
+}
+
+// =====================================================================
+// Slideshow: up to 5 pictures that rotate
+// =====================================================================
+
+const MAX_SLIDES = 5;
+
+export function SlideshowWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+  const { images } = useData();
+  const cfg = widget.config as WidgetConfigs["slideshow"];
+  const slides = (cfg.imageIds ?? []).map((id) => images.find((i) => i.id === id)).filter(Boolean);
+  const [i, setI] = useState(0);
+  const seconds = cfg.seconds ?? 6;
+
+  useEffect(() => {
+    if (slides.length < 2) return;
+    const id = setInterval(() => setI((x) => (x + 1) % slides.length), seconds * 1000);
+    return () => clearInterval(id);
+  }, [slides.length, seconds]);
+
+  if (!slides.length) {
+    return (
+      <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center gap-2 text-sm text-muted">
+        <ImagePlus size={16} /> Add up to {MAX_SLIDES} photos
+      </button>
+    );
+  }
+  const current = i % slides.length;
+  return (
+    <div className="group/slides relative aspect-[4/3] overflow-hidden rounded-xl">
+      {slides.map((img, k) => (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={img!.id}
+          src={img!.dataUrl}
+          alt=""
+          className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${cfg.fit === "contain" ? "object-contain" : "object-cover"}`}
+          style={{ opacity: k === current ? 1 : 0 }}
+        />
+      ))}
+      {slides.length > 1 && (
+        <>
+          <button
+            className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full bg-black/30 p-1 text-white opacity-0 group-hover/slides:opacity-100"
+            onClick={() => setI((x) => (x - 1 + slides.length) % slides.length)}
+            aria-label="Previous photo"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-black/30 p-1 text-white opacity-0 group-hover/slides:opacity-100"
+            onClick={() => setI((x) => (x + 1) % slides.length)}
+            aria-label="Next photo"
+          >
+            <ChevronRight size={16} />
+          </button>
+          <div className="absolute bottom-2 left-0 right-0 flex justify-center gap-1">
+            {slides.map((_, k) => (
+              <span
+                key={k}
+                className={`h-1.5 rounded-full bg-white transition-all ${k === current ? "w-4" : "w-1.5 opacity-60"}`}
+              />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function SlideshowEditor({ widget }: { widget: Widget }) {
+  const { images, insert, remove } = useData();
+  const [cfg, set] = useWidgetConfig<"slideshow">(widget);
+  const ids = cfg.imageIds ?? [];
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const add = async (files: FileList) => {
+    setBusy(true);
+    setErr(null);
+    const next = [...ids];
+    try {
+      for (const f of Array.from(files).slice(0, MAX_SLIDES - ids.length)) {
+        const img = insert("images", { dataUrl: await shrinkImage(f, 900) });
+        next.push(img.id);
+      }
+      set({ imageIds: next });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not read that image.");
+    }
+    setBusy(false);
+  };
+  const drop = (id: string) => {
+    set({ imageIds: ids.filter((x) => x !== id) });
+    remove("images", id);
+  };
+
+  return (
+    <div>
+      <div className="mb-3 grid grid-cols-5 gap-2">
+        {ids.map((id) => {
+          const img = images.find((i) => i.id === id);
+          return (
+            <div key={id} className="group/thumb relative aspect-square overflow-hidden rounded-md border border-line">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {img && <img src={img.dataUrl} alt="" className="h-full w-full object-cover" />}
+              <button
+                className="absolute right-0.5 top-0.5 rounded bg-black/50 p-0.5 text-white opacity-0 group-hover/thumb:opacity-100"
+                onClick={() => drop(id)}
+                aria-label="Remove photo"
+              >
+                <Trash2 size={12} />
+              </button>
+            </div>
+          );
+        })}
+        {ids.length < MAX_SLIDES && (
+          <label className="flex aspect-square cursor-pointer items-center justify-center rounded-md border border-dashed border-line text-muted hover:bg-hover">
+            <ImagePlus size={18} />
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              disabled={busy}
+              onChange={(e) => e.target.files && add(e.target.files)}
+            />
+          </label>
+        )}
+      </div>
+      {busy && <p className="mb-2 text-sm text-muted">Preparing photos…</p>}
+      {err && <p className="mb-2 text-sm text-danger">{err}</p>}
+      <Field label="Seconds per photo">
+        <input
+          type="number"
+          min={2}
+          max={120}
+          className="input"
+          value={cfg.seconds ?? 6}
+          onChange={(e) => set({ seconds: Math.max(2, Number(e.target.value) || 6) })}
+        />
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={cfg.fit === "contain"}
+          onChange={(e) => set({ fit: e.target.checked ? "contain" : "cover" })}
+        />
+        Show whole photo (don&apos;t crop)
+      </label>
+    </div>
+  );
+}
+
+// =====================================================================
+// Clock
+// =====================================================================
+
+export function ClockWidget({ widget }: { widget: Widget }) {
+  const cfg = widget.config as WidgetConfigs["clock"];
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const time = now.toLocaleTimeString(cfg.hour12 ? "en-US" : "en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: cfg.seconds ? "2-digit" : undefined,
+    hour12: !!cfg.hour12,
+  });
+  return (
+    <div className="card p-4 text-center">
+      <div className="text-5xl font-bold tabular-nums tracking-tight">{time}</div>
+      {cfg.showDate !== false && (
+        <div className="mt-1 text-sm text-muted">
+          {now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ClockEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"clock">(widget);
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={!!cfg.hour12} onChange={(e) => set({ hour12: e.target.checked })} />
+        12-hour clock (AM/PM)
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={!!cfg.seconds} onChange={(e) => set({ seconds: e.target.checked })} />
+        Show seconds
+      </label>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={cfg.showDate !== false} onChange={(e) => set({ showDate: e.target.checked })} />
+        Show the date
+      </label>
+    </div>
+  );
+}
+
+// =====================================================================
+// Weather (Open-Meteo: free, no account or key needed)
+// =====================================================================
+
+const WEATHER: Record<number, [string, string]> = {
+  0: ["☀️", "Clear"],
+  1: ["🌤️", "Mostly clear"],
+  2: ["⛅", "Partly cloudy"],
+  3: ["☁️", "Cloudy"],
+  45: ["🌫️", "Fog"],
+  48: ["🌫️", "Fog"],
+  51: ["🌦️", "Light drizzle"],
+  53: ["🌦️", "Drizzle"],
+  55: ["🌧️", "Heavy drizzle"],
+  56: ["🌧️", "Freezing drizzle"],
+  57: ["🌧️", "Freezing drizzle"],
+  61: ["🌦️", "Light rain"],
+  63: ["🌧️", "Rain"],
+  65: ["🌧️", "Heavy rain"],
+  66: ["🌧️", "Freezing rain"],
+  67: ["🌧️", "Freezing rain"],
+  71: ["🌨️", "Light snow"],
+  73: ["🌨️", "Snow"],
+  75: ["❄️", "Heavy snow"],
+  77: ["🌨️", "Snow grains"],
+  80: ["🌦️", "Showers"],
+  81: ["🌧️", "Showers"],
+  82: ["⛈️", "Heavy showers"],
+  85: ["🌨️", "Snow showers"],
+  86: ["❄️", "Snow showers"],
+  95: ["⛈️", "Thunderstorm"],
+  96: ["⛈️", "Thunderstorm"],
+  99: ["⛈️", "Thunderstorm"],
+};
+const wx = (code: number) => WEATHER[code] ?? ["🌡️", "—"];
+
+interface Forecast {
+  current: { temperature_2m: number; weather_code: number; wind_speed_10m: number };
+  daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] };
+}
+
+export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+  const cfg = widget.config as WidgetConfigs["weather"];
+  const [data, setData] = useState<Forecast | null>(null);
+  const [failed, setFailed] = useState(false);
+  const unit = cfg.unit ?? "c";
+
+  useEffect(() => {
+    if (cfg.lat === undefined || cfg.lon === undefined) return;
+    let alive = true;
+    const load = () => {
+      const u = new URL("https://api.open-meteo.com/v1/forecast");
+      u.searchParams.set("latitude", String(cfg.lat));
+      u.searchParams.set("longitude", String(cfg.lon));
+      u.searchParams.set("current", "temperature_2m,weather_code,wind_speed_10m");
+      u.searchParams.set("daily", "weather_code,temperature_2m_max,temperature_2m_min");
+      u.searchParams.set("timezone", "auto");
+      u.searchParams.set("forecast_days", "4");
+      if (unit === "f") u.searchParams.set("temperature_unit", "fahrenheit");
+      fetch(u)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((j) => {
+          if (!alive) return;
+          setData(j);
+          setFailed(false);
+        })
+        .catch(() => alive && setFailed(true));
+    };
+    load();
+    const id = setInterval(load, 30 * 60 * 1000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [cfg.lat, cfg.lon, unit]);
+
+  if (cfg.lat === undefined) {
+    return (
+      <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
+        🌤️ Pick a city for the weather
+      </button>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="card p-5 text-center text-sm text-muted">
+        {failed ? "Couldn't load the weather right now." : "Loading weather…"}
+      </div>
+    );
+  }
+  const [emoji, label] = wx(data.current.weather_code);
+  return (
+    <div className="card p-4">
+      <div className="flex items-center gap-3">
+        <span className="text-4xl">{emoji}</span>
+        <div className="min-w-0 flex-1">
+          <div className="text-3xl font-bold tabular-nums">
+            {Math.round(data.current.temperature_2m)}°{unit.toUpperCase()}
+          </div>
+          <div className="truncate text-xs text-muted">
+            {label} · {cfg.place}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center text-xs">
+        {data.daily.time.slice(1, 4).map((d, i) => (
+          <div key={d}>
+            <div className="text-muted">{parseISO(d).toLocaleDateString("en-GB", { weekday: "short" })}</div>
+            <div className="text-lg">{wx(data.daily.weather_code[i + 1])[0]}</div>
+            <div className="tabular-nums">
+              {Math.round(data.daily.temperature_2m_max[i + 1])}°{" "}
+              <span className="text-muted">{Math.round(data.daily.temperature_2m_min[i + 1])}°</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function WeatherEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"weather">(widget);
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<
+    { name: string; country: string; admin1?: string; latitude: number; longitude: number }[]
+  >([]);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const search = async () => {
+    if (!q.trim()) return;
+    setMsg("Searching…");
+    try {
+      const r = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q.trim())}`,
+      );
+      const j = await r.json();
+      setResults(j.results ?? []);
+      setMsg(j.results?.length ? null : "No places found.");
+    } catch {
+      setMsg("Search failed. Check your connection.");
+    }
+  };
+
+  const useLocation = () => {
+    if (!navigator.geolocation) return setMsg("Your browser can't share its location.");
+    setMsg("Asking for your location…");
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        set({ lat: p.coords.latitude, lon: p.coords.longitude, place: "My location" });
+        setMsg("Saved.");
+      },
+      () => setMsg("Location was blocked. Search for your city instead."),
+    );
+  };
+
+  return (
+    <div>
+      {cfg.place && (
+        <p className="mb-3 text-sm">
+          Now showing: <strong>{cfg.place}</strong>
+        </p>
+      )}
+      <Field label="City">
+        <div className="flex gap-2">
+          <input
+            className="input"
+            placeholder="e.g. Leuven"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && search()}
+          />
+          <button className="btn" onClick={search}>
+            <Search size={14} />
+          </button>
+        </div>
+      </Field>
+      {results.map((r) => (
+        <button
+          key={`${r.latitude},${r.longitude}`}
+          className="block w-full rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+          onClick={() => {
+            set({ lat: r.latitude, lon: r.longitude, place: r.name });
+            setResults([]);
+            setMsg("Saved.");
+          }}
+        >
+          {r.name} <span className="text-muted">· {[r.admin1, r.country].filter(Boolean).join(", ")}</span>
+        </button>
+      ))}
+      <button className="btn mt-2 text-sm" onClick={useLocation}>
+        <LocateFixed size={14} /> Use my location
+      </button>
+      {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
+      <Field label="Unit">
+        <div className="mt-1 flex gap-1">
+          {(["c", "f"] as const).map((u) => (
+            <button
+              key={u}
+              type="button"
+              onClick={() => set({ unit: u })}
+              className={`rounded-md border px-3 py-1 text-sm ${(cfg.unit ?? "c") === u ? "border-accent bg-hover font-medium" : "border-line"}`}
+            >
+              °{u.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </Field>
+    </div>
+  );
+}
+
+// =====================================================================
+// Embed: show another website inside a widget
+// =====================================================================
+
+export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+  const cfg = widget.config as WidgetConfigs["embed"];
+  if (!cfg.url) {
+    return (
+      <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
+        🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)
+      </button>
+    );
+  }
+  return (
+    <div className="card overflow-hidden">
+      {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
+      <iframe
+        src={cfg.url}
+        title={cfg.title || "Embedded page"}
+        className="block w-full border-0"
+        style={{ height: cfg.height ?? 300 }}
+        sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    </div>
+  );
+}
+
+/** Turns normal share links into their embeddable version where we know how. */
+function toEmbedUrl(raw: string) {
+  const s = raw.trim();
+  if (!s) return s;
+  let url: URL;
+  try {
+    url = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return s;
+  }
+  if (url.hostname.includes("youtube.com") && url.searchParams.get("v"))
+    return `https://www.youtube.com/embed/${url.searchParams.get("v")}`;
+  if (url.hostname === "youtu.be") return `https://www.youtube.com/embed${url.pathname}`;
+  if (url.hostname === "open.spotify.com" && !url.pathname.startsWith("/embed"))
+    return `https://open.spotify.com/embed${url.pathname}`;
+  return url.toString();
+}
+
+export function EmbedEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"embed">(widget);
+  return (
+    <div>
+      <Field label="Link">
+        <input
+          className="input"
+          placeholder="https://open.spotify.com/playlist/…"
+          defaultValue={cfg.url ?? ""}
+          onBlur={(e) => set({ url: toEmbedUrl(e.target.value) || undefined })}
+        />
+      </Field>
+      <Field label="Title (optional)">
+        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
+      </Field>
+      <Field label="Height (pixels)">
+        <input
+          type="number"
+          min={80}
+          max={1200}
+          className="input"
+          value={cfg.height ?? 300}
+          onChange={(e) => set({ height: Math.max(80, Math.min(1200, Number(e.target.value) || 300)) })}
+        />
+      </Field>
+      <p className="text-xs text-muted">
+        Spotify and YouTube links are converted automatically. Some sites (like Google or Toledo) don&apos;t allow being
+        shown inside other pages; for those, use a link button instead.
+      </p>
+    </div>
+  );
+}

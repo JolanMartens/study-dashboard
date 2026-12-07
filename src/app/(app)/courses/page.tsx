@@ -1,7 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarRange, ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  CalendarRange,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Download,
+  Pencil,
+  Plus,
+  Share2,
+  Trash2,
+} from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { PERIODS, tagStyle } from "@/lib/constants";
 import type { Course, Period, Term, Year } from "@/lib/types";
@@ -15,6 +26,7 @@ export default function CoursesPage() {
   const { years, activeTerm, addYear } = useData();
   const [yearId, setYearId] = useState<string | null>(activeTerm?.year_id ?? years[years.length - 1]?.id ?? null);
   const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
+  const [importing, setImporting] = useState(false);
 
   const newYear = () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
@@ -40,9 +52,15 @@ export default function CoursesPage() {
           <button className="btn ml-2 text-sm" onClick={newYear}>
             <Plus size={14} /> New year
           </button>
+          {year && (
+            <button className="btn text-sm" onClick={() => setImporting(true)} title="Add a course a friend shared">
+              <Download size={14} /> Import course
+            </button>
+          )}
         </div>
       </div>
       {year ? <YearView year={year} /> : <p className="text-muted">Add a year to get started.</p>}
+      {importing && year && <ImportModal yearId={year.id} onClose={() => setImporting(false)} />}
     </div>
   );
 }
@@ -312,6 +330,7 @@ function CourseModal({
         <textarea className="input min-h-[70px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <div className="mt-4 flex items-center gap-2">
+        {course && <ShareButton courseId={course.id} />}
         {course && (
           <button
             className="btn text-danger"
@@ -330,6 +349,112 @@ function CourseModal({
         </button>
         <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
           {course ? "Save" : "Add course"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+/** Creates a share code for a course (name, icon, color and chapter titles; not your progress). */
+function ShareButton({ courseId }: { courseId: string }) {
+  const { shareCourse } = useData();
+  const [code, setCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  if (code) {
+    return (
+      <button
+        className="btn font-mono"
+        title="Copy code"
+        onClick={() => {
+          navigator.clipboard?.writeText(code);
+          setCopied(true);
+        }}
+      >
+        {copied ? <Check size={14} /> : <Copy size={14} />} {code}
+      </button>
+    );
+  }
+  return (
+    <button
+      className="btn"
+      disabled={busy}
+      title={err ?? "Get a code so a friend can add this course with its chapters"}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          setCode(await shareCourse(courseId));
+        } catch (e) {
+          setErr(e instanceof Error ? e.message : "Could not share");
+        }
+        setBusy(false);
+      }}
+    >
+      <Share2 size={14} /> {busy ? "Sharing…" : err ? "Try again" : "Share"}
+    </button>
+  );
+}
+
+function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void }) {
+  const { importSharedCourse } = useData();
+  const [code, setCode] = useState("");
+  const [period, setPeriod] = useState<Period>("s1");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+
+  const go = async () => {
+    if (!code.trim()) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const name = await importSharedCourse(code, yearId, period);
+      setMsg(`Added "${name}" with all its chapters.`);
+      setCode("");
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Modal title="Import a course" onClose={onClose} width={420}>
+      <p className="mb-3 text-sm text-muted">
+        Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the same
+        course and chapters, with your own progress.
+      </p>
+      <Field label="Share code">
+        <input
+          className="input font-mono uppercase"
+          placeholder="ABC123"
+          value={code}
+          autoFocus
+          onChange={(e) => setCode(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && go()}
+        />
+      </Field>
+      <Field label="Add to">
+        <div className="flex gap-1">
+          {PERIODS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              onClick={() => setPeriod(x.id)}
+              className={`rounded-md border px-3 py-1 text-sm ${period === x.id ? "border-accent bg-hover font-medium" : "border-line"}`}
+            >
+              {x.label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      {msg && <p className="mb-2 text-sm">{msg}</p>}
+      <div className="flex justify-end gap-2">
+        <button className="btn" onClick={onClose}>
+          Close
+        </button>
+        <button className="btn btn-primary" onClick={go} disabled={busy || !code.trim()}>
+          {busy ? "Importing…" : "Import"}
         </button>
       </div>
     </Modal>

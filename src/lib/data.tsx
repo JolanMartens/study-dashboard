@@ -1,10 +1,26 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { getBackend, type AppUser, type Row, type TableName, type WriteOp } from "./backend";
+import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
+import { minutesOn, streak, weekMinutes } from "./stats";
 import { applyFont, applyIconWeight, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
-import type { Chapter, Context, Course, Profile, Task, Term, Widget, WidgetConfigs, WidgetType, Year } from "./types";
+import type {
+  Chapter,
+  Context,
+  Course,
+  Profile,
+  Repeat,
+  Session,
+  StoredImage,
+  Task,
+  Term,
+  Widget,
+  WidgetConfigs,
+  WidgetType,
+  Year,
+} from "./types";
+import { parseISO } from "./dates";
 
 type Rows = {
   contexts: Context;
@@ -14,10 +30,22 @@ type Rows = {
   chapters: Chapter;
   tasks: Task;
   widgets: Widget;
+  sessions: Session;
+  images: StoredImage;
 };
 type State = { [K in TableName]: Rows[K][] };
 
-const EMPTY: State = { contexts: [], years: [], terms: [], courses: [], chapters: [], tasks: [], widgets: [] };
+const EMPTY: State = {
+  contexts: [],
+  years: [],
+  terms: [],
+  courses: [],
+  chapters: [],
+  tasks: [],
+  widgets: [],
+  sessions: [],
+  images: [],
+};
 const DEFAULT_PROFILE: Profile = { theme: "light", active_term_id: null, course_columns: 2 };
 
 const bySort = <T extends { sort: number }>(a: T, b: T) => a.sort - b.sort;
@@ -46,6 +74,32 @@ interface DataApi extends State {
   setTermCourses: (termId: string, courseIds: string[]) => void;
   addWidget: <T extends WidgetType>(type: T, config?: WidgetConfigs[T]) => void;
   signOut: () => Promise<void>;
+  /** Changes a task's status; finishing a recurring task creates the next one. */
+  setTaskStatus: (task: Task, status: Task["status"]) => void;
+  addSession: (minutes: number, courseId: string | null) => void;
+  /** Tells friends you're studying (focus timer running), or null when you stop. */
+  setStudying: (info: { courseId: string | null; until: Date } | null) => void;
+  shareCourse: (courseId: string) => Promise<string>;
+  importSharedCourse: (code: string, yearId: string, period: Course["period"]) => Promise<string>;
+  addFriend: (code: string) => Promise<PublicProfile | null>;
+  removeFriend: (uid: string) => void;
+}
+
+/** The next due date for a recurring task. */
+export function nextDueDate(from: string, repeat: Repeat) {
+  const d = parseISO(from);
+  if (repeat === "daily") d.setDate(d.getDate() + 1);
+  if (repeat === "weekly") d.setDate(d.getDate() + 7);
+  if (repeat === "monthly") {
+    const day = d.getDate();
+    d.setMonth(d.getMonth() + 1, 1);
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  }
+  if (repeat === "weekdays") {
+    do d.setDate(d.getDate() + 1);
+    while (d.getDay() === 0 || d.getDay() === 6);
+  }
+  return todayISO(d);
 }
 
 const DataContext = createContext<DataApi | null>(null);
@@ -283,6 +337,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (patch.theme) applyTheme(patch.theme);
       if (patch.font) applyFont(patch.font);
       if (patch.icon_weight) applyIconWeight(patch.icon_weight);
+      if (user && patch.share_profile === false)
+        getBackend()
+          .savePublicProfile(user.uid, null)
+          .catch(() => {});
       if (user) {
         getBackend()
           .saveProfile(user.uid, patch)
@@ -319,6 +377,152 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     await getBackend().signOut();
   }, []);
 
+  const setTaskStatus = useCallback(
+    (task: Task, status: Task["status"]) => {
+      update("tasks", task.id, { status, completed_at: status === "done" ? new Date().toISOString() : null });
+      if (status === "done" && task.status !== "done" && task.repeat && task.repeat !== "none") {
+        // Next date after the current due date, skipping any dates that are already in the past.
+        const today = todayISO();
+        let next = nextDueDate(task.due_date ?? today, task.repeat);
+        while (next <= today) next = nextDueDate(next, task.repeat);
+        insert("tasks", {
+          title: task.title,
+          status: "todo",
+          context_id: task.context_id,
+          course_id: task.course_id,
+          priority: task.priority,
+          repeat: task.repeat,
+          due_date: next,
+          completed_at: null,
+        });
+      }
+    },
+    [update, insert],
+  );
+
+  const addSession = useCallback(
+    (minutes: number, courseId: string | null) => {
+      if (minutes <= 0) return;
+      insert("sessions", {
+        course_id: courseId,
+        minutes: Math.round(minutes),
+        date: todayISO(),
+        ended_at: new Date().toISOString(),
+      });
+    },
+    [insert],
+  );
+
+  // ---------- Sharing courses ----------
+  const shareCourse = useCallback(
+    async (courseId: string) => {
+      const s = stateRef.current;
+      const course = s.courses.find((c) => c.id === courseId);
+      if (!course || !user) throw new Error("Course not found");
+      const chapters = s.chapters
+        .filter((c) => c.course_id === courseId)
+        .sort(bySort)
+        .map((c) => c.title);
+      return getBackend().shareCourse({
+        owner: user.uid,
+        ownerName: user.name ?? user.email ?? "A friend",
+        name: course.name,
+        icon: course.icon,
+        color: course.color,
+        chapters,
+        created_at: new Date().toISOString(),
+      });
+    },
+    [user],
+  );
+
+  const importSharedCourse = useCallback(
+    async (code: string, yearId: string, period: Course["period"]) => {
+      const shared = await getBackend().getSharedCourse(code);
+      if (!shared) throw new Error("No course found with that code.");
+      const course = insert("courses", {
+        year_id: yearId,
+        name: shared.name,
+        icon: shared.icon,
+        color: shared.color as Course["color"],
+        period,
+        note: "",
+        sort: nextSort(stateRef.current.courses),
+      });
+      shared.chapters.forEach((title, i) =>
+        insert("chapters", { course_id: course.id, title, status: "todo", sort: i + 1 }),
+      );
+      return shared.name;
+    },
+    [insert],
+  );
+
+  // ---------- Social ----------
+  const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
+  const setStudying = useCallback((info: { courseId: string | null; until: Date } | null) => {
+    if (!info) return setStudyingState(null);
+    const course = stateRef.current.courses.find((c) => c.id === info.courseId);
+    setStudyingState({
+      course: course?.name ?? null,
+      since: new Date().toISOString(),
+      until: info.until.toISOString(),
+    });
+  }, []);
+
+  // Keep your public profile up to date while sharing is on (a few seconds after changes).
+  useEffect(() => {
+    if (!user || !profile) return;
+    const backend = getBackend();
+    if (!profile.share_profile) return;
+    const t = setTimeout(() => {
+      const s = stateRef.current;
+      const today = todayISO();
+      const pub: PublicProfile = {
+        uid: user.uid,
+        name: user.name ?? user.email?.split("@")[0] ?? "Student",
+        photoURL: user.photoURL,
+        studying,
+        weekMinutes: weekMinutes(s.sessions),
+        todayMinutes: minutesOn(s.sessions, today),
+        streak: streak(s.sessions, s.tasks).days,
+        courses: [...s.courses]
+          .sort(bySort)
+          .slice(0, 30)
+          .map((c) => {
+            const ch = s.chapters.filter((x) => x.course_id === c.id);
+            return {
+              name: c.name,
+              icon: c.icon.startsWith("img:") ? "📘" : c.icon,
+              total: ch.length,
+              ready: ch.filter((x) => x.status === "ready").length,
+              mastered: ch.filter((x) => x.status === "mastered").length,
+            };
+          }),
+        updated_at: new Date().toISOString(),
+      };
+      backend.savePublicProfile(user.uid, pub).catch(() => {});
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [user, profile, studying, state.sessions, state.chapters, state.courses]);
+
+  const addFriend = useCallback(
+    async (code: string) => {
+      const uid = code.trim();
+      if (!uid || uid === user?.uid) return null;
+      const [found] = await getBackend().getPublicProfiles([uid]);
+      if (!found) return null;
+      const friends = Array.from(new Set([...(profile?.friends ?? []), uid]));
+      setProfile({ friends });
+      return found;
+    },
+    [user, profile, setProfile],
+  );
+
+  const removeFriend = useCallback(
+    (uid: string) => setProfile({ friends: (profile?.friends ?? []).filter((f) => f !== uid) }),
+    [profile, setProfile],
+  );
+
   // ---------- Derived ----------
   const sorted = useMemo(
     () => ({
@@ -329,6 +533,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       chapters: [...state.chapters].sort(bySort),
       tasks: state.tasks,
       widgets: [...state.widgets].sort(bySort),
+      sessions: state.sessions,
+      images: state.images,
     }),
     [state],
   );
@@ -379,6 +585,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setTermCourses,
     addWidget,
     signOut,
+    setTaskStatus,
+    addSession,
+    setStudying,
+    shareCourse,
+    importSharedCourse,
+    addFriend,
+    removeFriend,
   };
 
   return <DataContext.Provider value={api}>{children}</DataContext.Provider>;

@@ -10,7 +10,12 @@ A website version of my Notion study dashboard: tasks, courses with chapters and
 - **Due soon** strip above the tasks for anything overdue, due today or tomorrow.
 - **Courses:** each course has an icon, a color, a semester (S1, S2 or whole year) and chapters. Click a chapter's label to move it along To-do → Active → Ready → Mastered (red, blue, green, gold). Right-click the label to pick a status directly. Drag the grip to reorder. Each course also has one note.
 - **Years and semesters:** adding a year creates Semester 1 and Semester 2. Whole-year courses show in both. Add a resit period (herexamens) and tick which courses are in it. The selector at the top of the dashboard picks which one you see.
-- **Sidebar widgets:** image (upload or link, optional polaroid style; uploads are shrunk and stored in the database, so no paid file storage is needed), semester countdown (same design as the Countdown embed, with your own colors), link buttons, progress chart per course, and a checklist. Add, remove, edit and drag them into the order you like.
+- **Sidebar widgets:** image (upload or link, optional polaroid style), semester countdown (same design as the Countdown embed, with your own colors), link buttons, progress chart per course, checklist, **focus timer** (Pomodoro, saves your study time per course), **study streak**, **weekly study time per course**, **daily goal ring** (count focus minutes, sessions, tasks or chapters, with your own target, days and color), **quick notes** (a scratchpad that saves itself), **quote or study tip**, **timeline** (upcoming deadlines as dots colored by priority; hover to see the tasks), **photo slideshow** (up to 5 photos), **clock**, **weather** (Open-Meteo, no account needed) and **embed** (Spotify, YouTube, calendars…). Add, remove, edit and drag them into the order you like.
+- **Recurring tasks:** daily, every weekday, weekly or monthly. Finish one and the next appears with the next due date.
+- **Confetti:** a small burst when a chapter becomes Ready, a big one for Mastered.
+- **Keyboard shortcuts:** press `?` (or the keyboard button in the bottom-right corner) to see them all. N new task, F focus timer, H show done, [ ] switch semester, D light/dark, 1–4 switch pages.
+- **Share a course:** open a course on the Courses page and click Share to get a code. A friend clicks Import course, pastes the code and gets the same course and chapters with their own progress.
+- **Social tab:** turn on sharing and give friends your code. You see who is studying right now, a weekly leaderboard (study time and streaks), and everyone's chapter progress. Your tasks and notes are never shared.
 - **Icons:** like Notion, every course, context and link can have an emoji, an icon from a searchable library of about 2,000 icons ([Lucide](https://lucide.dev), colored with the tag colors), or your own uploaded picture.
 - **Themes and fonts:** Light (default), Dark, Paper, Arcade (bright and playful), Neon (Arcade on dark), Ocean and Forest, plus Notion's Default, Serif and Mono fonts, and a Regular/Bold setting for icons. See [Adding a theme](#adding-a-theme).
 
@@ -45,6 +50,8 @@ You only need to do this once. Everything here is free. You need a Google accoun
 2. Pick a location close to you, for example `eur3 (europe-west)`. You can't change it later.
 3. Choose **Start in production mode**.
 4. Open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**. These rules make sure each user can only read and write their own data.
+
+   > Whenever `firestore.rules` changes in this repo, paste it in again and click **Publish**. New features (like sharing courses and the Social tab) won't work until you do.
 
 ### 4. Get the web config
 
@@ -82,6 +89,8 @@ Every push to `main` deploys automatically. Send the link to your friends and th
 - You never store passwords yourself. Google sign-in goes through Google, and email passwords are stored and hashed by Firebase.
 - All data lives under `users/{your id}/...` in Firestore. The [security rules](firestore.rules) only let a signed-in user read and write their own branch, so nobody can see anyone else's tasks or courses, and nobody can list other users.
 - Anyone with the link can create an account, but a new account starts empty and can only see itself.
+- **Sharing a course** stores only its name, icon, color and chapter titles under a random code. People need the code to open it, and nobody can list all codes.
+- **The Social tab** is off until you turn it on. Then a small summary (name, study time, streak, chapter counts per course, and whether your focus timer is running) is readable by people who have your friend code. Turning it off deletes that summary.
 - Want to see who signed up, or remove someone? Use **Authentication → Users** in the Firebase console.
 
 ## Free plan limits

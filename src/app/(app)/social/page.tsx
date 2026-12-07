@@ -1,0 +1,229 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Check, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
+import { useData } from "@/lib/data";
+import { getBackend, type PublicProfile } from "@/lib/backend";
+import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
+import { todayISO } from "@/lib/dates";
+import { Icon } from "@/components/Icon";
+
+function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }; size?: number }) {
+  if (p.photoURL)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={p.photoURL} alt="" width={size} height={size} className="rounded-full" referrerPolicy="no-referrer" />
+    );
+  return (
+    <span
+      className="flex items-center justify-center rounded-full bg-hover font-semibold"
+      style={{ width: size, height: size, fontSize: size * 0.4 }}
+    >
+      {p.name.slice(0, 1).toUpperCase()}
+    </span>
+  );
+}
+
+function isStudying(p: PublicProfile, now: number) {
+  return !!p.studying && new Date(p.studying.until).getTime() > now;
+}
+
+export default function SocialPage() {
+  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks } = useData();
+  const [friends, setFriends] = useState<PublicProfile[]>([]);
+  const [code, setCode] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const friendKey = (profile?.friends ?? []).join(",");
+  const sharing = !!profile?.share_profile;
+
+  const refresh = useCallback(async () => {
+    setNow(Date.now());
+    const ids = friendKey ? friendKey.split(",") : [];
+    if (!ids.length) return setFriends([]);
+    setFriends(await getBackend().getPublicProfiles(ids));
+  }, [friendKey]);
+
+  useEffect(() => {
+    let alive = true;
+    const run = () => alive && refresh();
+    const first = setTimeout(run, 0);
+    const id = setInterval(run, 60_000);
+    return () => {
+      alive = false;
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [refresh]);
+
+  const add = async () => {
+    setMsg(null);
+    const found = await addFriend(code);
+    if (found) {
+      setMsg(`Added ${found.name}.`);
+      setCode("");
+    } else setMsg("No one found with that code. Ask them to turn on sharing on their Social page first.");
+  };
+
+  const me = {
+    uid: user?.uid ?? "me",
+    name: "You",
+    photoURL: user?.photoURL ?? null,
+    weekMinutes: weekMinutes(sessions),
+    todayMinutes: minutesOn(sessions, todayISO()),
+    streak: streak(sessions, tasks).days,
+  };
+  const board = [me, ...friends].sort((a, b) => b.weekMinutes - a.weekMinutes);
+  const studyingNow = friends.filter((f) => isStudying(f, now));
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-6 flex items-center gap-3">
+        <h1 className="page-title text-3xl font-bold">Social</h1>
+        <button className="btn ml-auto text-sm" onClick={refresh} title="Refresh">
+          <RefreshCw size={14} /> Refresh
+        </button>
+      </div>
+
+      {/* Sharing settings */}
+      <section className="card mb-6 p-5">
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            className="mt-1 h-4 w-4"
+            checked={sharing}
+            onChange={(e) => setProfile({ share_profile: e.target.checked })}
+          />
+          <span>
+            <span className="font-medium">Share my progress with friends</span>
+            <span className="block text-sm text-muted">
+              Friends who have your code can see your name, whether you&apos;re studying right now, your study time and
+              streak, and how many chapters per course are ready or mastered. Never your tasks or notes. Turn it off any
+              time and it disappears.
+            </span>
+          </span>
+        </label>
+        {sharing && user && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-hover p-3 text-sm">
+            <span className="text-muted">Your friend code:</span>
+            <code className="select-all break-all font-mono">{user.uid}</code>
+            <button
+              className="btn ml-auto py-1 text-xs"
+              onClick={() => {
+                navigator.clipboard?.writeText(user.uid);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+        )}
+        <div className="mt-4 flex gap-2">
+          <input
+            className="input"
+            placeholder="Paste a friend's code"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          <button className="btn btn-primary" onClick={add} disabled={!code.trim()}>
+            <UserPlus size={14} /> <span className="whitespace-nowrap">Add friend</span>
+          </button>
+        </div>
+        {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
+      </section>
+
+      {/* Studying now */}
+      {studyingNow.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-2 font-semibold">Studying right now</h2>
+          <div className="flex flex-wrap gap-2">
+            {studyingNow.map((f) => {
+              const left = Math.max(0, Math.round((new Date(f.studying!.until).getTime() - now) / 60000));
+              return (
+                <div key={f.uid} className="card flex items-center gap-3 px-3 py-2">
+                  <span className="relative">
+                    <Avatar p={f} size={32} />
+                    <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)]" />
+                  </span>
+                  <span className="text-sm">
+                    <span className="font-medium">{f.name}</span>
+                    <span className="block text-xs text-muted">
+                      {f.studying!.course ?? "Focusing"} · {left} min left
+                    </span>
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Leaderboard */}
+      <section className="card mb-6 p-5">
+        <h2 className="mb-3 flex items-center gap-2 font-semibold">
+          <Trophy size={16} color="var(--st-mastered)" /> This week
+        </h2>
+        {board.map((p, i) => (
+          <div key={p.uid} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+            <span className="w-6 text-center text-lg">{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</span>
+            <Avatar p={p} size={30} />
+            <span className={`min-w-0 flex-1 truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
+            <span className="flex items-center gap-1 text-xs text-muted" title="Streak">
+              <Flame size={13} color="var(--st-mastered)" /> {p.streak}
+            </span>
+            <span className="w-20 text-right text-xs text-muted">today {formatMinutes(p.todayMinutes)}</span>
+            <span className="w-20 text-right font-semibold tabular-nums">{formatMinutes(p.weekMinutes)}</span>
+          </div>
+        ))}
+        {friends.length === 0 && (
+          <p className="mt-2 text-sm text-muted">Add a friend with their code to compare study time.</p>
+        )}
+      </section>
+
+      {/* Friends' progress */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {friends.map((f) => (
+          <section key={f.uid} className="card p-4">
+            <div className="mb-3 flex items-center gap-3">
+              <Avatar p={f} />
+              <div className="min-w-0 flex-1">
+                <div className="font-medium">{f.name}</div>
+                <div className="text-xs text-muted">
+                  {isStudying(f, now)
+                    ? "🟢 Studying now"
+                    : `Last active ${new Date(f.updated_at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}
+                </div>
+              </div>
+              <button className="icon-btn" title="Remove friend" onClick={() => removeFriend(f.uid)}>
+                <X size={14} />
+              </button>
+            </div>
+            {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
+            {f.courses.map((c) => {
+              const todo = c.total - c.ready - c.mastered;
+              return (
+                <div key={c.name} className="mb-2 text-sm">
+                  <div className="mb-0.5 flex items-center gap-1.5">
+                    <Icon value={c.icon} size={13} />
+                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                    <span className="text-xs tabular-nums text-muted">
+                      {c.ready + c.mastered}/{c.total}
+                    </span>
+                  </div>
+                  <div className="flex h-2 gap-[2px] overflow-hidden rounded-full bg-hover">
+                    {c.mastered > 0 && <div style={{ flexGrow: c.mastered, background: "var(--st-mastered)" }} />}
+                    {c.ready > 0 && <div style={{ flexGrow: c.ready, background: "var(--st-ready)" }} />}
+                    {todo > 0 && <div style={{ flexGrow: todo, background: "var(--hover)" }} />}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}

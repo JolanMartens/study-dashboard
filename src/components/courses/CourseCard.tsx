@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
+import { confetti } from "@/lib/confetti";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
 import type { Chapter, ChapterStatus, Course } from "@/lib/types";
 import { SortableList } from "../Sortable";
@@ -27,15 +28,27 @@ export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
 /** One chapter row, tinted in its status color. Click the label to move to the next status. */
 export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: React.ReactNode }) {
   const { update, remove } = useData();
+  // Changing status also stamps the time (used by the daily goal) and celebrates progress.
+  const setStatus = (status: ChapterStatus, el?: HTMLElement | null) => {
+    update("chapters", chapter.id, { status, status_at: new Date().toISOString() });
+    if (el && (status === "ready" || status === "mastered")) {
+      const r = el.getBoundingClientRect();
+      confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, status === "mastered" ? "big" : "small");
+    }
+  };
   return (
-    <div className="mb-1 flex items-center gap-2 rounded-md px-1.5 py-1 text-sm" style={chapterStyle(chapter.status)}>
+    <div
+      id={`ch-${chapter.id}`}
+      className="mb-1 flex items-center gap-2 rounded-md px-1.5 py-1 text-sm"
+      style={chapterStyle(chapter.status)}
+    >
       {handle}
       <Popover
         width={150}
         trigger={({ toggle }) => (
           <button
             title="Click: next status · Right-click: choose"
-            onClick={() => update("chapters", chapter.id, { status: NEXT_CHAPTER_STATUS[chapter.status] })}
+            onClick={(e) => setStatus(NEXT_CHAPTER_STATUS[chapter.status], e.currentTarget)}
             onContextMenu={(e) => {
               e.preventDefault();
               toggle();
@@ -51,7 +64,7 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
               key={s.id}
               active={s.id === chapter.status}
               onClick={() => {
-                update("chapters", chapter.id, { status: s.id });
+                setStatus(s.id, document.getElementById(`ch-${chapter.id}`));
                 close();
               }}
             >

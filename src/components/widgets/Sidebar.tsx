@@ -1,9 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, CheckSquare, Clock, Image as ImageIcon, Link2, Plus, Settings2, Trash2, X } from "lucide-react";
+import {
+  BarChart3,
+  CalendarRange,
+  CheckSquare,
+  Clock,
+  CloudSun,
+  Code2,
+  Flame,
+  Image as ImageIcon,
+  Images,
+  Link2,
+  NotebookPen,
+  Plus,
+  Quote,
+  Settings2,
+  Target,
+  Timer,
+  Trash2,
+  TrendingUp,
+  Watch,
+  X,
+} from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
+import { shrinkImage } from "@/lib/image";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType } from "@/lib/types";
 import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
@@ -11,6 +33,30 @@ import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
 import { CountdownView } from "./Countdown";
 import { ProgressChart } from "./ProgressChart";
+import {
+  GoalEditor,
+  GoalWidget,
+  PomodoroEditor,
+  PomodoroWidget,
+  StreakEditor,
+  StreakWidget,
+  WeeklyWidget,
+} from "./FocusWidgets";
+import {
+  ClockEditor,
+  ClockWidget,
+  EmbedEditor,
+  EmbedWidget,
+  NotesWidget,
+  QuoteEditor,
+  QuoteWidget,
+  SlideshowEditor,
+  SlideshowWidget,
+  TimelineEditor,
+  TimelineWidget,
+  WeatherEditor,
+  WeatherWidget,
+} from "./InfoWidgets";
 
 const WIDGET_TYPES: { type: WidgetType; label: string; icon: React.ElementType; hint: string }[] = [
   { type: "image", label: "Image", icon: ImageIcon, hint: "A photo or picture" },
@@ -18,6 +64,17 @@ const WIDGET_TYPES: { type: WidgetType; label: string; icon: React.ElementType; 
   { type: "links", label: "Link buttons", icon: Link2, hint: "Quick links to other sites" },
   { type: "progress", label: "Progress chart", icon: BarChart3, hint: "Chapters per course" },
   { type: "checklist", label: "Checklist", icon: CheckSquare, hint: "A small to-do list" },
+  { type: "pomodoro", label: "Focus timer", icon: Timer, hint: "Pomodoro, logs study time" },
+  { type: "streak", label: "Study streak", icon: Flame, hint: "Days in a row you studied" },
+  { type: "weekly", label: "Study time", icon: TrendingUp, hint: "Minutes per course this week" },
+  { type: "goal", label: "Daily goal", icon: Target, hint: "A ring that fills up" },
+  { type: "notes", label: "Quick notes", icon: NotebookPen, hint: "A scratchpad that saves itself" },
+  { type: "quote", label: "Quote or tip", icon: Quote, hint: "Something new every day" },
+  { type: "timeline", label: "Timeline", icon: CalendarRange, hint: "Upcoming deadlines as dots" },
+  { type: "slideshow", label: "Photo slideshow", icon: Images, hint: "Up to 5 rotating photos" },
+  { type: "clock", label: "Clock", icon: Watch, hint: "Time and date" },
+  { type: "weather", label: "Weather", icon: CloudSun, hint: "Now and the next days" },
+  { type: "embed", label: "Embed", icon: Code2, hint: "Spotify, YouTube, a calendar…" },
 ];
 
 export function Sidebar() {
@@ -31,30 +88,33 @@ export function Sidebar() {
         renderItem={(w, handle) => <WidgetFrame widget={w} handle={handle} />}
       />
       <Popover
-        width={260}
+        width={440}
+        align="right"
         trigger={({ toggle }) => (
           <button className="btn w-full justify-center border-dashed text-muted" onClick={toggle}>
             <Plus size={14} /> Add widget
           </button>
         )}
       >
-        {(close) =>
-          WIDGET_TYPES.map(({ type, label, icon: Icon, hint }) => (
-            <MenuItem
-              key={type}
-              onClick={() => {
-                addWidget(type, type === "countdown" ? { useTerm: true } : {});
-                close();
-              }}
-            >
-              <Icon size={16} className="text-muted" />
-              <span>
-                {label}
-                <span className="block text-xs text-muted">{hint}</span>
-              </span>
-            </MenuItem>
-          ))
-        }
+        {(close) => (
+          <div className="grid grid-cols-2 gap-0.5">
+            {WIDGET_TYPES.map(({ type, label, icon: Icon, hint }) => (
+              <MenuItem
+                key={type}
+                onClick={() => {
+                  addWidget(type, type === "countdown" ? { useTerm: true } : {});
+                  close();
+                }}
+              >
+                <Icon size={16} className="shrink-0 text-muted" />
+                <span className="min-w-0">
+                  {label}
+                  <span className="block truncate text-xs text-muted">{hint}</span>
+                </span>
+              </MenuItem>
+            ))}
+          </div>
+        )}
       </Popover>
     </div>
   );
@@ -116,6 +176,28 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <ProgressWidget widget={widget} />;
     case "checklist":
       return <ChecklistWidget widget={widget} />;
+    case "pomodoro":
+      return <PomodoroWidget widget={widget} />;
+    case "streak":
+      return <StreakWidget widget={widget} />;
+    case "weekly":
+      return <WeeklyWidget widget={widget} />;
+    case "goal":
+      return <GoalWidget widget={widget} />;
+    case "notes":
+      return <NotesWidget widget={widget} />;
+    case "quote":
+      return <QuoteWidget widget={widget} />;
+    case "timeline":
+      return <TimelineWidget widget={widget} />;
+    case "slideshow":
+      return <SlideshowWidget widget={widget} onEdit={onEdit} />;
+    case "clock":
+      return <ClockWidget widget={widget} />;
+    case "weather":
+      return <WeatherWidget widget={widget} onEdit={onEdit} />;
+    case "embed":
+      return <EmbedWidget widget={widget} onEdit={onEdit} />;
   }
 }
 
@@ -200,7 +282,12 @@ function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
   );
 }
 
-const JUSTIFY: Record<LinkAlign, string> = { fill: "flex-start", left: "flex-start", center: "center", right: "flex-end" };
+const JUSTIFY: Record<LinkAlign, string> = {
+  fill: "flex-start",
+  left: "flex-start",
+  center: "center",
+  right: "flex-end",
+};
 const ALIGN_LABELS: { id: LinkAlign; label: string }[] = [
   { id: "fill", label: "Fill" },
   { id: "left", label: "Left" },
@@ -283,7 +370,27 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <LinksEditor widget={widget} />;
     case "progress":
     case "checklist":
+    case "weekly":
+    case "notes":
       return <TitleEditor widget={widget} onDone={onDone} />;
+    case "pomodoro":
+      return <PomodoroEditor widget={widget} />;
+    case "streak":
+      return <StreakEditor widget={widget} />;
+    case "goal":
+      return <GoalEditor widget={widget} />;
+    case "quote":
+      return <QuoteEditor widget={widget} />;
+    case "timeline":
+      return <TimelineEditor widget={widget} />;
+    case "slideshow":
+      return <SlideshowEditor widget={widget} />;
+    case "clock":
+      return <ClockEditor widget={widget} />;
+    case "weather":
+      return <WeatherEditor widget={widget} />;
+    case "embed":
+      return <EmbedEditor widget={widget} />;
   }
 }
 
@@ -299,32 +406,6 @@ function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void })
       />
     </Field>
   );
-}
-
-/**
- * Shrinks a picture in the browser and returns it as a data URL, so it can be
- * stored right in the database (free plan, no file storage needed).
- */
-async function shrinkImage(file: File, maxSide = 1000): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  // PNG, WebP and GIF can be see-through. Keep that by saving as WebP (or PNG where
-  // the browser can't make WebP). Photos (JPEG) stay JPEG, which is smaller.
-  const transparent = /png|webp|gif|svg/.test(file.type);
-  let quality = 0.85;
-  let side = maxSide;
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    let url = transparent ? canvas.toDataURL("image/webp", quality) : canvas.toDataURL("image/jpeg", quality);
-    if (transparent && !url.startsWith("data:image/webp")) url = canvas.toDataURL("image/png");
-    if (url.length < 600_000) return url; // stays well under Firestore's 1 MB per document
-    quality = Math.max(0.5, quality - 0.1);
-    side = Math.round(side * 0.8);
-  }
-  throw new Error("That image is too large. Try a smaller one.");
 }
 
 function ImageEditor({ widget }: { widget: Widget }) {

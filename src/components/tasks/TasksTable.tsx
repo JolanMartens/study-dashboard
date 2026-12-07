@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Eye, EyeOff, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, EyeOff, Plus, Repeat as RepeatIcon, RotateCcw, Trash2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { PRIORITY_RANK } from "@/lib/constants";
 import { dueInfo, type DueTone } from "@/lib/dates";
-import type { Task, TaskStatus } from "@/lib/types";
+import type { Repeat, Task, TaskStatus } from "@/lib/types";
 import { ContextPicker, PriorityPicker, StatusPicker } from "./TaskPickers";
-import { InlineEdit } from "../ui";
+import { InlineEdit, MenuItem, Popover } from "../ui";
 
 const STATUS_RANK: Record<TaskStatus, number> = { active: 0, todo: 1, done: 2 };
 
@@ -29,8 +29,13 @@ function sortTasks(a: Task, b: Task) {
 }
 
 export function TasksTable() {
-  const { tasks, insert, update, remove } = useData();
+  const { tasks, insert, update, remove, setTaskStatus } = useData();
   const [showDone, setShowDone] = useState(false);
+  useEffect(() => {
+    const onToggle = () => setShowDone((v) => !v);
+    window.addEventListener(TOGGLE_DONE_EVENT, onToggle);
+    return () => window.removeEventListener(TOGGLE_DONE_EVENT, onToggle);
+  }, []);
   const [draft, setDraft] = useState("");
 
   const doneCount = tasks.filter((t) => t.status === "done").length;
@@ -43,8 +48,7 @@ export function TasksTable() {
     [tasks],
   );
 
-  const setStatus = (t: Task, status: TaskStatus) =>
-    update("tasks", t.id, { status, completed_at: status === "done" ? new Date().toISOString() : null });
+  const setStatus = (t: Task, status: TaskStatus) => setTaskStatus(t, status);
 
   const addTask = () => {
     const title = draft.trim();
@@ -74,6 +78,7 @@ export function TasksTable() {
       </div>
       <div className="flex items-center gap-2 px-2 py-1.5">
         <DueCell task={t} onChange={(due_date) => update("tasks", t.id, { due_date })} />
+        <RepeatPicker task={t} onChange={(repeat) => update("tasks", t.id, { repeat })} />
       </div>
       <div className="flex justify-end pr-1 opacity-0 group-hover:opacity-100">
         {t.status === "done" ? (
@@ -114,7 +119,8 @@ export function TasksTable() {
             <Plus size={14} className="text-muted" />
             <input
               className="w-full bg-transparent outline-none placeholder:text-muted"
-              placeholder="New task… (press Enter)"
+              id="new-task-input"
+              placeholder="New task… (press Enter, or N from anywhere)"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addTask()}
@@ -173,3 +179,49 @@ export function DueSoon() {
     </div>
   );
 }
+
+const REPEATS: { id: Repeat; label: string }[] = [
+  { id: "none", label: "Doesn't repeat" },
+  { id: "daily", label: "Every day" },
+  { id: "weekdays", label: "Every weekday (Mon–Fri)" },
+  { id: "weekly", label: "Every week" },
+  { id: "monthly", label: "Every month" },
+];
+
+/** Makes a task recurring: when you finish it, the next one appears with the next due date. */
+function RepeatPicker({ task, onChange }: { task: Task; onChange: (r: Repeat) => void }) {
+  const on = task.repeat && task.repeat !== "none";
+  return (
+    <Popover
+      width={210}
+      align="right"
+      trigger={({ toggle }) => (
+        <button
+          onClick={toggle}
+          title={on ? REPEATS.find((r) => r.id === task.repeat)?.label : "Repeat"}
+          className={`icon-btn shrink-0 ${on ? "text-accent" : "opacity-0 group-hover:opacity-100"}`}
+        >
+          <RepeatIcon size={13} />
+        </button>
+      )}
+    >
+      {(close) =>
+        REPEATS.map((r) => (
+          <MenuItem
+            key={r.id}
+            active={(task.repeat ?? "none") === r.id}
+            onClick={() => {
+              onChange(r.id);
+              close();
+            }}
+          >
+            {r.label}
+          </MenuItem>
+        ))
+      }
+    </Popover>
+  );
+}
+
+/** Lets the keyboard shortcut H toggle "show done". */
+export const TOGGLE_DONE_EVENT = "tasks:toggle-done";

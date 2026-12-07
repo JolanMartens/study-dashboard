@@ -4,7 +4,7 @@
  * Data is kept in localStorage in this browser only. Never used in production.
  */
 import type { Profile } from "../types";
-import { TABLES, type AppUser, type Backend, type TableName } from "./types";
+import { TABLES, type AppUser, type Backend, type PublicProfile, type SharedCourse, type TableName } from "./types";
 
 type Row = Record<string, unknown>;
 type DB = { profile?: Row } & Partial<Record<TableName, Row[]>>;
@@ -111,8 +111,28 @@ function seed(): DB {
   });
   const personal = id();
   const chores = id();
+  // A few weeks of focus sessions so the streak, weekly and goal widgets have something to show.
+  const sessions: Row[] = [];
+  for (let d = 20; d >= 0; d--) {
+    if (d % 6 === 5) continue; // a day off now and then
+    const date = iso(new Date(now.getTime() - d * 86400000));
+    const n = 1 + ((d * 7) % 3);
+    for (let k = 0; k < n; k++) {
+      const c = courses[(d + k) % courses.length];
+      sessions.push({
+        id: id(),
+        course_id: c.id,
+        minutes: 25,
+        date,
+        ended_at: `${date}T1${k}:00:00.000Z`,
+        sort: sessions.length + 1,
+      });
+    }
+  }
   return {
-    profile: { theme: "light", active_term_id: s1, course_columns: 2 },
+    sessions,
+    images: [],
+    profile: { theme: "light", active_term_id: s1, course_columns: 2, friends: ["DEMOFRIEND1", "DEMOFRIEND2"] },
     years: [{ id: yearId, name: `${y0}–${y0 + 1}`, sort: 1 }],
     terms: [
       {
@@ -240,6 +260,51 @@ function seed(): DB {
   };
 }
 
+const FRIENDS_KEY = KEY + "-public";
+const SHARED_KEY = KEY + "-shared";
+function readJSON<T>(k: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(k);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function demoFriends(): Record<string, PublicProfile> {
+  const now = new Date();
+  const mk = (
+    uid: string,
+    name: string,
+    week: number,
+    today: number,
+    streak: number,
+    studying: boolean,
+  ): PublicProfile => ({
+    uid,
+    name,
+    photoURL: null,
+    studying: studying
+      ? {
+          course: "Complex Digitaal Ontwerp",
+          since: new Date(now.getTime() - 9 * 60000).toISOString(),
+          until: new Date(now.getTime() + 16 * 60000).toISOString(),
+        }
+      : null,
+    weekMinutes: week,
+    todayMinutes: today,
+    streak,
+    courses: [
+      { name: "Complex Digitaal Ontwerp", icon: "⚙️", total: 8, ready: 3, mastered: 1 },
+      { name: "Transmissie van Digitale Systemen", icon: "📡", total: 10, ready: 2, mastered: 0 },
+    ],
+    updated_at: now.toISOString(),
+  });
+  return {
+    DEMOFRIEND1: mk("DEMOFRIEND1", "Annabella", 410, 75, 12, true),
+    DEMOFRIEND2: mk("DEMOFRIEND2", "Robbe", 180, 0, 3, false),
+  };
+}
+
 const DEMO_USER: AppUser = { uid: USER_ID, email: "demo@example.com", name: "Demo user", photoURL: null };
 
 export function createDemoBackend(): Backend {
@@ -294,6 +359,27 @@ export function createDemoBackend(): Backend {
         }
       }
       save(db);
+    },
+    async shareCourse(course: SharedCourse) {
+      const all = readJSON<Record<string, SharedCourse>>(SHARED_KEY, {});
+      const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+      all[code] = course;
+      localStorage.setItem(SHARED_KEY, JSON.stringify(all));
+      return code;
+    },
+    async getSharedCourse(code: string) {
+      const all = readJSON<Record<string, SharedCourse>>(SHARED_KEY, {});
+      return all[code.trim().toUpperCase()] ?? null;
+    },
+    async savePublicProfile(uid: string, profile: PublicProfile | null) {
+      const all = readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {});
+      if (profile) all[uid] = profile;
+      else delete all[uid];
+      localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
+    },
+    async getPublicProfiles(uids: string[]) {
+      const all = { ...demoFriends(), ...readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {}) };
+      return uids.map((u) => all[u]).filter(Boolean);
     },
   };
 }

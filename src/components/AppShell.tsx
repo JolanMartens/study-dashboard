@@ -3,13 +3,15 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, LayoutDashboard, LogOut, Settings } from "lucide-react";
+import { BookOpen, LayoutDashboard, LogOut, Settings, Users } from "lucide-react";
+import { Shortcuts } from "./Shortcuts";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/social", label: "Social", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -88,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
+      <Shortcuts />
     </div>
   );
 }

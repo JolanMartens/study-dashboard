@@ -22,16 +22,26 @@ import {
   persistentMultipleTabManager,
   setDoc,
   writeBatch,
+  deleteDoc,
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../types";
 import { firebaseConfig, useEmulator } from "./env";
-import { TABLES, type Backend, type Row, type TableName } from "./types";
+import { TABLES, type Backend, type PublicProfile, type Row, type SharedCourse, type TableName } from "./types";
+
+/** Short, easy-to-type share codes (no 0/O or 1/I). */
+export function makeCode(len = 6) {
+  const abc = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(bytes, (b) => abc[b % abc.length]).join("");
+}
 
 /*
  * Data layout in Firestore (each user only ever touches their own branch):
  *   users/{uid}                 -> profile (theme, active term, columns)
- *   users/{uid}/{table}/{id}    -> tasks, courses, chapters, years, terms, contexts, widgets
+ *   users/{uid}/{table}/{id}    -> tasks, courses, chapters, years, terms, contexts, widgets, sessions, images
+ *   shared/{code}               -> a course someone shared (readable by any signed-in user with the code)
+ *   public_profiles/{uid}       -> what you show friends on the Social tab (only if you turn sharing on)
  * See firestore.rules for the security rules.
  */
 export function createFirebaseBackend(): Backend {
@@ -105,6 +115,30 @@ export function createFirebaseBackend(): Backend {
         }
         await batch.commit();
       }
+    },
+
+    async shareCourse(course: SharedCourse) {
+      for (let i = 0; i < 5; i++) {
+        const code = makeCode();
+        const ref = doc(db, "shared", code);
+        if ((await getDoc(ref)).exists()) continue;
+        await setDoc(ref, course);
+        return code;
+      }
+      throw new Error("Could not create a share code. Try again.");
+    },
+    async getSharedCourse(code: string) {
+      const snap = await getDoc(doc(db, "shared", code.trim().toUpperCase()));
+      return snap.exists() ? (snap.data() as SharedCourse) : null;
+    },
+    async savePublicProfile(uid: string, profile: PublicProfile | null) {
+      const ref = doc(db, "public_profiles", uid);
+      if (profile) await setDoc(ref, profile);
+      else await deleteDoc(ref);
+    },
+    async getPublicProfiles(uids: string[]) {
+      const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
+      return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
     },
   };
 }

@@ -147,7 +147,11 @@ export function Modal({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[10vh]" onMouseDown={onClose}>
+    <div
+      data-modal-open
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[10vh]"
+      onMouseDown={onClose}
+    >
       <div
         className="max-h-[80vh] w-full overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-xl"
         style={{ maxWidth: width }}

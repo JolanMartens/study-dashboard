@@ -1,7 +1,51 @@
 import type { Profile } from "../types";
 
-export type TableName = "contexts" | "years" | "terms" | "courses" | "chapters" | "tasks" | "widgets";
-export const TABLES: TableName[] = ["contexts", "years", "terms", "courses", "chapters", "tasks", "widgets"];
+export type TableName =
+  | "contexts"
+  | "years"
+  | "terms"
+  | "courses"
+  | "chapters"
+  | "tasks"
+  | "widgets"
+  | "sessions"
+  | "images";
+export const TABLES: TableName[] = [
+  "contexts",
+  "years",
+  "terms",
+  "courses",
+  "chapters",
+  "tasks",
+  "widgets",
+  "sessions",
+  "images",
+];
+
+/** A course with its chapters, shared through a code so friends don't have to retype it. */
+export interface SharedCourse {
+  owner: string;
+  ownerName: string;
+  name: string;
+  icon: string;
+  color: string;
+  chapters: string[];
+  created_at: string;
+}
+
+/** What friends can see about you when you turn on sharing (Social tab). */
+export interface PublicProfile {
+  uid: string;
+  name: string;
+  photoURL: string | null;
+  /** Set while your focus timer runs. */
+  studying: { course: string | null; since: string; until: string } | null;
+  weekMinutes: number;
+  todayMinutes: number;
+  streak: number;
+  courses: { name: string; icon: string; total: number; ready: number; mastered: number }[];
+  updated_at: string;
+}
 
 export type Row = { id: string } & Record<string, unknown>;
 
@@ -30,4 +74,10 @@ export interface Backend {
   saveProfile(uid: string, patch: Partial<Profile>): Promise<void>;
   /** Applies several writes together (all succeed or all fail). */
   write(uid: string, ops: WriteOp[]): Promise<void>;
+
+  shareCourse(course: SharedCourse): Promise<string>;
+  getSharedCourse(code: string): Promise<SharedCourse | null>;
+  /** null removes your public profile (stops sharing). */
+  savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
+  getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
 }

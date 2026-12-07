@@ -4,11 +4,32 @@ export type ChapterStatus = "todo" | "active" | "ready" | "mastered";
 export type ContextType = "academic" | "personal" | "project";
 export type Period = "s1" | "s2" | "year";
 export type TermKind = "s1" | "s2" | "custom";
-export type WidgetType = "image" | "countdown" | "links" | "progress" | "checklist";
+export type WidgetType =
+  | "image"
+  | "countdown"
+  | "links"
+  | "progress"
+  | "checklist"
+  | "pomodoro"
+  | "streak"
+  | "weekly"
+  | "goal"
+  | "notes"
+  | "quote"
+  | "timeline"
+  | "slideshow"
+  | "clock"
+  | "weather"
+  | "embed";
+
+export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
 export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
 
 export interface Profile {
   theme: string;
+  /** Social tab */
+  share_profile?: boolean;
+  friends?: string[];
   font?: string;
   icon_weight?: "regular" | "bold";
   active_term_id: string | null;
@@ -58,6 +79,8 @@ export interface Chapter {
   course_id: string;
   title: string;
   status: ChapterStatus;
+  /** When the status last changed (for the daily goal widget). */
+  status_at?: string;
   sort: number;
 }
 
@@ -69,10 +92,31 @@ export interface Task {
   course_id: string | null;
   priority: Priority;
   due_date: string | null;
+  /** Recurring tasks: when marked done, the next one is created automatically. */
+  repeat?: Repeat;
   sort: number;
   completed_at: string | null;
   created_at: string;
 }
+
+/** One finished focus (Pomodoro) session. */
+export interface Session {
+  id: string;
+  course_id: string | null;
+  minutes: number;
+  date: string; // YYYY-MM-DD, local
+  ended_at: string;
+  sort: number;
+}
+
+/** A stored picture (used by the slideshow widget; one per document to stay under Firestore's size limit). */
+export interface StoredImage {
+  id: string;
+  dataUrl: string;
+  sort: number;
+}
+
+export type GoalMetric = "focus_minutes" | "pomodoros" | "tasks_done" | "chapters_up" | "chapters_mastered";
 
 export type LinkAlign = "fill" | "left" | "center" | "right";
 
@@ -101,6 +145,24 @@ export interface WidgetConfigs {
   links: { title?: string; items?: LinkItem[]; align?: LinkAlign };
   progress: { title?: string };
   checklist: { title?: string; items?: ChecklistItem[] };
+  pomodoro: { focus?: number; short?: number; long?: number; rounds?: number; sound?: boolean };
+  streak: { title?: string; minMinutes?: number; countTasks?: boolean };
+  weekly: { title?: string; weeks?: number };
+  goal: {
+    title?: string;
+    metric?: GoalMetric;
+    target?: number;
+    color?: TagColor;
+    days?: number[]; // 0 = Sunday … 6 = Saturday; goal only counts on these days
+    showWeek?: boolean;
+  };
+  notes: { title?: string; text?: string };
+  quote: { kind?: "quotes" | "tips" | "both"; custom?: string[] };
+  timeline: { title?: string; days?: number; includeDone?: boolean };
+  slideshow: { imageIds?: string[]; seconds?: number; fit?: "cover" | "contain" };
+  clock: { hour12?: boolean; seconds?: boolean; showDate?: boolean };
+  weather: { place?: string; lat?: number; lon?: number; unit?: "c" | "f" };
+  embed: { url?: string; height?: number; title?: string };
 }
 
 export interface Widget<T extends WidgetType = WidgetType> {
