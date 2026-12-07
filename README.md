@@ -1,8 +1,8 @@
 # 📚 Study Dashboard
 
-A website version of my Notion study dashboard: tasks, courses with chapters and a sidebar of widgets you can customize. Up to about 10 friends can sign in with Google. Each person only sees their own data.
+A website version of my Notion study dashboard: tasks, courses with chapters and a sidebar of widgets you can customize. Friends sign in with Google or with an email and password. Each person only sees their own data.
 
-**Stack:** Next.js + Tailwind (hosted free on Vercel), Supabase for the database and Google sign-in.
+**Stack:** Next.js + Tailwind (hosted free on Vercel), Firebase Authentication and Cloud Firestore on the free Spark plan. Firebase doesn't pause when nobody uses it, so it keeps working through the summer.
 
 ## What's in it
 
@@ -10,7 +10,7 @@ A website version of my Notion study dashboard: tasks, courses with chapters and
 - **Due soon** strip above the tasks for anything overdue, due today or tomorrow.
 - **Courses:** each course has an icon, a color, a semester (S1, S2 or whole year) and chapters. Click a chapter's label to move it along To-do → Active → Ready → Mastered (red, blue, green, gold). Right-click the label to pick a status directly. Drag the grip to reorder. Each course also has one note.
 - **Years and semesters:** adding a year creates Semester 1 and Semester 2. Whole-year courses show in both. Add a resit period (herexamens) and tick which courses are in it. The selector at the top of the dashboard picks which one you see.
-- **Sidebar widgets:** image (upload or link, optional polaroid style), semester countdown (same design as the Countdown embed, with your own colors), link buttons, progress chart per course, and a checklist. Add, remove, edit and drag them into the order you like.
+- **Sidebar widgets:** image (upload or link, optional polaroid style; uploads are shrunk and stored in the database, so no paid file storage is needed), semester countdown (same design as the Countdown embed, with your own colors), link buttons, progress chart per course, and a checklist. Add, remove, edit and drag them into the order you like.
 - **Themes:** Light (default), Dark and Paper. See [Adding a theme](#adding-a-theme).
 
 ## Try it without a database (demo mode)
@@ -21,68 +21,81 @@ echo "NEXT_PUBLIC_DEMO_MODE=1" > .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. It fills in sample data and keeps it in your browser only. Remove that line from `.env.local` when you connect Supabase.
+Open http://localhost:3000. It fills in sample data and keeps it in your browser only. Remove that line from `.env.local` when you connect Firebase.
 
 ## Setup
 
-You only need to do this once. Everything here is free.
+You only need to do this once. Everything here is free. You need a Google account.
 
-### 1. Create the Supabase project
+### 1. Create the Firebase project
 
-1. Go to [supabase.com](https://supabase.com), sign in and click **New project**. Pick a region close to you (for example *West EU (Ireland)* or *Central EU (Frankfurt)*) and save the database password somewhere safe.
-2. When it's ready, open **SQL Editor → New query**, paste the whole contents of [`supabase/schema.sql`](supabase/schema.sql) and click **Run**.
-3. Still in the SQL editor, add yourself to the allowlist (use lowercase):
-   ```sql
-   insert into public.allowed_emails (email) values ('your.name@gmail.com');
+1. Go to the [Firebase console](https://console.firebase.google.com/) and click **Create a project** (or **Add project**). Name it, for example, "study-dashboard". You can turn Google Analytics off.
+2. Stay on the free **Spark** plan. Don't add billing.
+
+### 2. Turn on sign-in
+
+1. In the left menu, open **Build → Authentication** and click **Get started**.
+2. Under **Sign-in method**, enable **Google** (pick your email as the support email) and save.
+3. Click **Add new provider**, enable **Email/Password** and save. (Leave "Email link" off.)
+
+### 3. Create the database
+
+1. Open **Build → Firestore Database** and click **Create database**.
+2. Pick a location close to you, for example `eur3 (europe-west)`. You can't change it later.
+3. Choose **Start in production mode**.
+4. Open the **Rules** tab, replace everything with the contents of [`firestore.rules`](firestore.rules) and click **Publish**. These rules make sure each user can only read and write their own data.
+
+### 4. Get the web config
+
+1. Click the gear icon → **Project settings** → **General**. Under **Your apps**, click the **</>** (Web) icon.
+2. Give it a nickname, leave Firebase Hosting unticked, and click **Register app**.
+3. You'll see a `firebaseConfig` block. Copy `.env.example` to `.env.local` and fill in `apiKey`, `authDomain`, `projectId` and `appId`:
    ```
-   Do the same for every friend you want to let in. To remove someone, `delete from public.allowed_emails where email = '...';`
-4. Open **Project Settings → API Keys** (or the **Connect** button at the top) and copy:
-   - the **Project URL** (`https://xxxx.supabase.co`)
-   - the **Publishable key** (`sb_publishable_...`). The older "anon" key works too.
+   NEXT_PUBLIC_FIREBASE_API_KEY=AIza...
+   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=study-dashboard-xxxx.firebaseapp.com
+   NEXT_PUBLIC_FIREBASE_PROJECT_ID=study-dashboard-xxxx
+   NEXT_PUBLIC_FIREBASE_APP_ID=1:1234567890:web:abcdef
+   ```
+   These values are meant to be public. The security rules are what protect the data.
 
-### 2. Create Google sign-in credentials
-
-1. Go to the [Google Cloud Console](https://console.cloud.google.com/) and create a new project (for example "Study Dashboard").
-2. Open **APIs & Services → OAuth consent screen** (called **Google Auth Platform** in newer versions). Choose **External**, fill in the app name and your email, and save. Under **Audience**, add yourself and your friends as **test users**, or click **Publish app**. Only basic profile and email are requested, so publishing doesn't need a review.
-3. Open **Credentials → Create credentials → OAuth client ID**:
-   - Application type: **Web application**
-   - **Authorized JavaScript origins:** `http://localhost:3000` and later your Vercel address, for example `https://study-dashboard.vercel.app`
-   - **Authorized redirect URIs:** `https://<your-project-ref>.supabase.co/auth/v1/callback` (Supabase shows this exact address in the next step)
-4. Copy the **Client ID** and **Client secret**.
-5. In Supabase, open **Authentication → Sign In / Providers → Google**, turn it on, paste the Client ID and secret and save.
-
-### 3. Tell Supabase where the site lives
-
-In Supabase, open **Authentication → URL Configuration**:
-
-- **Site URL:** your Vercel address (use `http://localhost:3000` until you deploy)
-- **Redirect URLs:** add `http://localhost:3000/**` and `https://<your-vercel-address>/**`
-
-### 4. Run it on your computer
+### 5. Run it on your computer
 
 ```bash
-cp .env.example .env.local   # then fill in the two values from step 1.4
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and click **Continue with Google**. The first time you sign in, you get a school year with two semesters, two starter contexts and three widgets.
+Open http://localhost:3000 and sign in with Google, or create an account with email and password. The first time, you get a school year with two semesters, two starter contexts and three widgets.
 
-### 5. Put it online with Vercel
+### 6. Put it online with Vercel
 
-1. Go to [vercel.com](https://vercel.com), sign in with GitHub and click **Add New → Project**. Import this repository.
-2. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` with the same values as `.env.local`.
-3. Click **Deploy**. When it's done, copy the address and add it to Google (step 2.3, JavaScript origins) and Supabase (step 3).
+1. Go to [vercel.com](https://vercel.com), sign in with GitHub, click **Add New → Project** and import this repository.
+2. Under **Environment Variables**, add the four `NEXT_PUBLIC_FIREBASE_...` values from `.env.local`.
+3. Click **Deploy**.
+4. Back in Firebase, open **Authentication → Settings → Authorized domains** and add your Vercel address (for example `study-dashboard.vercel.app`). Without this, Google sign-in won't work on the live site.
 
-Every push to `main` deploys automatically.
+Every push to `main` deploys automatically. Send the link to your friends and they can make an account.
 
 ## How privacy works
 
-- You never store passwords. Google handles sign-in, Supabase handles sessions.
-- Every table has **row level security**: the database itself only returns rows that belong to the signed-in user, and only while their email is on the allowlist.
-- Sign-ups from emails that aren't on the allowlist are blocked by the database.
-- Uploaded images go into a private storage bucket, in a folder per user, and are shown through links that expire.
-- The publishable key in the website is meant to be public. It can't get past the security rules above. Never put the `service_role` / secret key in this project.
+- You never store passwords yourself. Google sign-in goes through Google, and email passwords are stored and hashed by Firebase.
+- All data lives under `users/{your id}/...` in Firestore. The [security rules](firestore.rules) only let a signed-in user read and write their own branch, so nobody can see anyone else's tasks or courses, and nobody can list other users.
+- Anyone with the link can create an account, but a new account starts empty and can only see itself.
+- Want to see who signed up, or remove someone? Use **Authentication → Users** in the Firebase console.
+
+## Free plan limits
+
+The Spark plan includes 1 GiB of storage, 50,000 reads and 20,000 writes per day for Firestore, which is far more than 10 students need. The app loads your data once when you open it and keeps a local cache, so normal use stays well below the limits. If a limit were ever reached, Firebase stops accepting requests until the next day. It never charges you without billing set up.
+
+## Testing locally without a real project
+
+The [Firebase emulators](https://firebase.google.com/docs/emulator-suite) can stand in for Auth and Firestore:
+
+```bash
+npx firebase-tools emulators:start --only auth,firestore --project demo-study
+```
+
+Then use these values in `.env.local`: any API key and app ID, `NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-study`, and `NEXT_PUBLIC_FIREBASE_EMULATOR=1`.
 
 ## Adding a theme
 
@@ -94,10 +107,10 @@ It then shows up in **Settings → Theme**.
 ## Project layout
 
 ```
-supabase/schema.sql          database tables, security rules and allowlist
-src/proxy.ts                 keeps you signed in and sends signed-out visitors to /login
-src/app/login                Google sign-in page
-src/app/auth/callback        finishes the Google sign-in
+firestore.rules              database security rules (paste into the Firebase console)
+src/lib/backend/firebase.ts  sign-in and database code
+src/lib/backend/demo.ts      demo mode with sample data
+src/app/login                sign-in page (Google or email and password)
 src/app/(app)/page.tsx       dashboard
 src/app/(app)/courses        years, semesters, courses and chapters
 src/app/(app)/settings       theme, course columns, contexts

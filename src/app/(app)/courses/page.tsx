@@ -14,11 +14,11 @@ export default function CoursesPage() {
   const [yearId, setYearId] = useState<string | null>(activeTerm?.year_id ?? years[years.length - 1]?.id ?? null);
   const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
 
-  const newYear = async () => {
+  const newYear = () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
     const start = last ? Number(last[1]) + 1 : new Date().getFullYear();
     const name = window.prompt("Name of the new year", `${start}–${start + 1}`);
-    if (name?.trim()) await addYear(name.trim());
+    if (name?.trim()) addYear(name.trim());
   };
 
   return (
@@ -161,8 +161,8 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
 }
 
 function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }) {
-  const { update, remove, term_courses, setTermCourses } = useData();
-  const selected = new Set(term_courses.filter((tc) => tc.term_id === term.id).map((tc) => tc.course_id));
+  const { update, remove, setTermCourses } = useData();
+  const selected = new Set(term.course_ids ?? []);
   const toggle = (id: string) => {
     const next = new Set(selected);
     if (next.has(id)) next.delete(id);

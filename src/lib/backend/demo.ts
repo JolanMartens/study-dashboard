@@ -1,0 +1,299 @@
+/**
+ * Demo mode: a tiny in-browser stand-in for Firebase so you can try the UI
+ * without an account. Turn it on with NEXT_PUBLIC_DEMO_MODE=1 in .env.local.
+ * Data is kept in localStorage in this browser only. Never used in production.
+ */
+import type { Profile } from "../types";
+import { TABLES, type AppUser, type Backend, type TableName } from "./types";
+
+type Row = Record<string, unknown>;
+type DB = { profile?: Row } & Partial<Record<TableName, Row[]>>;
+const KEY = "study-dashboard-demo";
+const USER_ID = "demo-user";
+
+function load(): DB {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  const db = seed() as DB;
+  save(db);
+  return db;
+}
+function save(db: DB) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch {}
+}
+
+const id = () => crypto.randomUUID();
+
+function seed(): DB {
+  const now = new Date();
+  const y0 = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const yearId = id();
+  const s1 = id();
+  const s2 = id();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const plus = (n: number) => iso(new Date(now.getTime() + n * 86400000));
+
+  const courseDefs: [string, string, string, string, [string, string][]][] = [
+    [
+      "Systeem en netwerkbeheer",
+      "🗂️",
+      "purple",
+      "s1",
+      [
+        ["Linux basis", "ready"],
+        ["Bash scripting", "ready"],
+        ["Windows server and DNS", "ready"],
+        ["Linux server", "ready"],
+        ["Netwerken", "ready"],
+        ["Powershell scripting", "todo"],
+      ],
+    ],
+    [
+      "Complex Digitaal Ontwerp",
+      "⚙️",
+      "blue",
+      "s1",
+      [
+        ["Topic 1: Complex digitaal ontwerp concepten", "todo"],
+        ["Topic 2: Design flow en intro tot VHDL", "todo"],
+        ["Topic 3: Platvormen", "todo"],
+        ["Topic 4: Finite State Machines", "todo"],
+        ["Topic 5: Geheugens", "todo"],
+      ],
+    ],
+    [
+      "Ingenieur en Economie",
+      "💶",
+      "orange",
+      "s1",
+      [
+        ["Analyse van de jaarrekening", "active"],
+        ["Investeringsanalyse", "todo"],
+        ["Kostprijscalculatie: basisbegrippen", "todo"],
+      ],
+    ],
+    [
+      "Transmissie van Digitale Systemen",
+      "📡",
+      "green",
+      "s1",
+      [
+        ["Chapter 1 Introduction to transmission lines", "todo"],
+        ["Chapter 2 The Lossless Transmission Line", "todo"],
+        ["Chapter 3 Smith Diagram", "todo"],
+        ["Chapter 4 Lines with small losses", "todo"],
+        ["Chapter 5 Transients - TDR", "todo"],
+      ],
+    ],
+    [
+      "Warmte en Stromingen",
+      "🔥",
+      "red",
+      "year",
+      [
+        ["Geleiding", "mastered"],
+        ["Convectie", "ready"],
+        ["Straling", "active"],
+        ["Warmtewisselaars", "todo"],
+      ],
+    ],
+  ];
+  const courses: Row[] = [];
+  const chapters: Row[] = [];
+  courseDefs.forEach(([name, icon, color, period, chs], i) => {
+    const cid = id();
+    courses.push({ id: cid, year_id: yearId, name, icon, color, period, note: "", sort: i + 1 });
+    chs.forEach(([title, status], j) => chapters.push({ id: id(), course_id: cid, title, status, sort: j + 1 }));
+  });
+  const personal = id();
+  const chores = id();
+  return {
+    profile: { theme: "light", active_term_id: s1, course_columns: 2 },
+    years: [{ id: yearId, name: `${y0}–${y0 + 1}`, sort: 1 }],
+    terms: [
+      {
+        id: s1,
+        year_id: yearId,
+        name: "Semester 1",
+        kind: "s1",
+        start_date: `${y0}-09-21`,
+        end_date: `${y0}-12-20`,
+        sort: 1,
+      },
+      {
+        id: s2,
+        year_id: yearId,
+        name: "Semester 2",
+        kind: "s2",
+        start_date: `${y0 + 1}-02-09`,
+        end_date: `${y0 + 1}-05-16`,
+        sort: 2,
+      },
+    ],
+    contexts: [
+      { id: personal, name: "Personal", type: "personal", icon: "🏠", color: "orange", sort: 1 },
+      { id: chores, name: "Chores", type: "personal", icon: "🧹", color: "brown", sort: 2 },
+      { id: id(), name: "Lab prep", type: "academic", icon: "🧪", color: "blue", sort: 3 },
+      { id: id(), name: "Bachelor project", type: "project", icon: "🎓", color: "purple", sort: 4 },
+    ],
+    courses,
+    chapters,
+    tasks: [
+      {
+        id: id(),
+        title: "Reserveer boeken toren",
+        status: "todo",
+        context_id: personal,
+        course_id: null,
+        priority: "urgent",
+        due_date: plus(0),
+        sort: 1,
+        completed_at: null,
+        created_at: now.toISOString(),
+      },
+      {
+        id: id(),
+        title: "Cadeau nieuwjaar",
+        status: "active",
+        context_id: personal,
+        course_id: null,
+        priority: "high",
+        due_date: plus(1),
+        sort: 2,
+        completed_at: null,
+        created_at: now.toISOString(),
+      },
+      {
+        id: id(),
+        title: "Project SNB",
+        status: "todo",
+        context_id: null,
+        course_id: courses[0].id,
+        priority: "normal",
+        due_date: plus(9),
+        sort: 3,
+        completed_at: null,
+        created_at: now.toISOString(),
+      },
+      {
+        id: id(),
+        title: "Camera fixen",
+        status: "todo",
+        context_id: chores,
+        course_id: null,
+        priority: "low",
+        due_date: null,
+        sort: 4,
+        completed_at: null,
+        created_at: now.toISOString(),
+      },
+      {
+        id: id(),
+        title: "Labo verslag indienen",
+        status: "done",
+        context_id: null,
+        course_id: courses[1].id,
+        priority: "high",
+        due_date: plus(-2),
+        sort: 5,
+        completed_at: now.toISOString(),
+        created_at: now.toISOString(),
+      },
+    ],
+    widgets: [
+      {
+        id: id(),
+        type: "countdown",
+        config: { useTerm: true, bg: "#ffffff", color: "#111827" },
+        sort: 1,
+      },
+      {
+        id: id(),
+        type: "links",
+        config: {
+          items: [
+            { id: id(), label: "GitLab", url: "https://gitlab.com", icon: "🦊" },
+            { id: id(), label: "Toledo", url: "https://toledo.kuleuven.be", icon: "🎓" },
+            { id: id(), label: "KanbanFlow", url: "https://kanbanflow.com", icon: "📋" },
+          ],
+        },
+        sort: 2,
+      },
+      { id: id(), type: "progress", config: { title: "Progress" }, sort: 3 },
+      {
+        id: id(),
+        type: "checklist",
+        config: {
+          title: "Today",
+          items: [
+            { id: id(), text: "Review chapter 3", done: true },
+            { id: id(), text: "Email lab partner", done: false },
+          ],
+        },
+        sort: 4,
+      },
+    ],
+  };
+}
+
+const DEMO_USER: AppUser = { uid: USER_ID, email: "demo@example.com", name: "Demo user", photoURL: null };
+
+export function createDemoBackend(): Backend {
+  const listeners = new Set<(u: AppUser | null) => void>();
+  const signedIn = () => localStorage.getItem(KEY + "-signed-out") !== "1";
+  const emit = () => listeners.forEach((cb) => cb(signedIn() ? DEMO_USER : null));
+  const signIn = async () => {
+    localStorage.removeItem(KEY + "-signed-out");
+    emit();
+  };
+
+  return {
+    onAuth(cb) {
+      listeners.add(cb);
+      queueMicrotask(() => cb(signedIn() ? DEMO_USER : null));
+      return () => listeners.delete(cb);
+    },
+    signInWithGoogle: signIn,
+    signInWithEmail: signIn,
+    signUpWithEmail: signIn,
+    resetPassword: async () => {},
+    async signOut() {
+      localStorage.removeItem(KEY); // start fresh with sample data next time
+      localStorage.setItem(KEY + "-signed-out", "1");
+      emit();
+    },
+    async loadAll() {
+      const db = load();
+      const tables = {} as Record<TableName, { id: string }[]>;
+      TABLES.forEach((t) => (tables[t] = structuredClone((db[t] ?? []) as { id: string }[])));
+      return { profile: (db.profile as unknown as Profile) ?? null, tables } as Awaited<ReturnType<Backend["loadAll"]>>;
+    },
+    async saveProfile(_uid, patch) {
+      const db = load();
+      db.profile = { ...(db.profile ?? {}), ...patch };
+      save(db);
+    },
+    async write(_uid, ops) {
+      const db = load();
+      for (const op of ops) {
+        const rows = (db[op.table] ??= []);
+        if (op.kind === "set") {
+          const i = rows.findIndex((r) => r.id === op.row.id);
+          if (i >= 0) rows[i] = { ...op.row };
+          else rows.push({ ...op.row });
+        } else if (op.kind === "update") {
+          const i = rows.findIndex((r) => r.id === op.id);
+          if (i < 0) throw new Error("Not found");
+          rows[i] = { ...rows[i], ...op.patch };
+        } else {
+          db[op.table] = rows.filter((r) => r.id !== op.id);
+        }
+      }
+      save(db);
+    },
+  };
+}

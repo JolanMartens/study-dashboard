@@ -1,7 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { BookOpen, LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
@@ -13,28 +14,20 @@ const NAV = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { loading, notAllowed, user, signOut, error, clearError } = useData();
+  const { loading, authReady, user, signOut, error, clearError } = useData();
   const path = usePathname();
+  const router = useRouter();
 
-  if (loading) {
+  useEffect(() => {
+    if (authReady && !user) router.replace("/login");
+  }, [authReady, user, router]);
+
+  if (!authReady || loading || !user) {
     return <div className="flex min-h-screen items-center justify-center text-muted">Loading…</div>;
   }
-  if (notAllowed) {
-    return (
-      <main className="mx-auto max-w-md p-10 text-center">
-        <h1 className="mb-2 text-xl font-semibold">Not invited yet</h1>
-        <p className="mb-6 text-muted">
-          {user?.email} isn&apos;t on the list for this dashboard. Ask the owner to add you.
-        </p>
-        <button className="btn" onClick={signOut}>
-          Sign out
-        </button>
-      </main>
-    );
-  }
 
-  const avatar = user?.user_metadata?.avatar_url as string | undefined;
-  const name = (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
+  const avatar = user.photoURL ?? undefined;
+  const name = user.name ?? user.email ?? "";
 
   return (
     <div className="min-h-screen">

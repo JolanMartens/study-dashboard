@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { BarChart3, CheckSquare, Clock, Image as ImageIcon, Link2, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
-import { supabaseBrowser } from "@/lib/supabase/client";
 import { uid } from "@/lib/dates";
 import type { ChecklistItem, LinkItem, Widget, WidgetConfigs, WidgetType } from "@/lib/types";
 import { SortableList } from "../Sortable";
@@ -118,24 +117,9 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
   }
 }
 
-function useImageSrc(cfg: WidgetConfigs["image"]) {
-  // Uploaded images live in a private bucket, so we ask for a temporary link.
-  const [signed, setSigned] = useState<{ path: string; url: string | null } | null>(null);
-  useEffect(() => {
-    if (!cfg.path) return;
-    const path = cfg.path;
-    supabaseBrowser()
-      .storage.from("images")
-      .createSignedUrl(path, 60 * 60 * 24)
-      .then(({ data }) => setSigned({ path, url: data?.signedUrl ?? null }));
-  }, [cfg.path]);
-  if (cfg.path) return signed?.path === cfg.path ? signed.url : null;
-  return cfg.url ?? null;
-}
-
 function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
   const cfg = widget.config as WidgetConfigs["image"];
-  const src = useImageSrc(cfg);
+  const src = cfg.dataUrl || cfg.url || null;
   if (!src) {
     return (
       <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center text-sm text-muted">
@@ -293,24 +277,42 @@ function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void })
   );
 }
 
+/**
+ * Shrinks a picture in the browser and returns it as a data URL, so it can be
+ * stored right in the database (free plan, no file storage needed).
+ */
+async function shrinkImage(file: File, maxSide = 1000): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  let quality = 0.82;
+  let side = maxSide;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", quality);
+    if (url.length < 600_000) return url; // stays well under Firestore's 1 MB per document
+    quality -= 0.1;
+    side = Math.round(side * 0.8);
+  }
+  throw new Error("That image is too large. Try a smaller one.");
+}
+
 function ImageEditor({ widget }: { widget: Widget }) {
-  const { user } = useData();
   const [cfg, set] = useConfig<"image">(widget);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
   const upload = async (file: File) => {
-    if (!user) return;
-    if (file.size > 5 * 1024 * 1024) return setErr("Please pick an image under 5 MB.");
     setBusy(true);
     setErr(null);
-    const ext = file.name.split(".").pop() || "jpg";
-    const path = `${user.id}/${uid()}.${ext}`;
-    const { error } = await supabaseBrowser().storage.from("images").upload(path, file, { contentType: file.type });
+    try {
+      set({ dataUrl: await shrinkImage(file), url: undefined });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not read that image.");
+    }
     setBusy(false);
-    if (error) return setErr(error.message);
-    if (cfg.path) supabaseBrowser().storage.from("images").remove([cfg.path]);
-    set({ path, url: undefined });
   };
 
   return (
@@ -323,7 +325,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
           onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
         />
       </Field>
-      {busy && <p className="mb-3 text-sm text-muted">Uploading…</p>}
+      {busy && <p className="mb-3 text-sm text-muted">Preparing image…</p>}
       {err && <p className="mb-3 text-sm text-danger">{err}</p>}
       <Field label="…or paste an image link">
         <input
@@ -331,7 +333,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
           placeholder="https://…"
           defaultValue={cfg.url ?? ""}
           onBlur={(e) =>
-            e.target.value !== (cfg.url ?? "") && set({ url: e.target.value || undefined, path: undefined })
+            e.target.value !== (cfg.url ?? "") && set({ url: e.target.value || undefined, dataUrl: undefined })
           }
         />
       </Field>

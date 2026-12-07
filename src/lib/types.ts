@@ -8,7 +8,6 @@ export type WidgetType = "image" | "countdown" | "links" | "progress" | "checkli
 export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
 
 export interface Profile {
-  user_id: string;
   theme: string;
   active_term_id: string | null;
   course_columns: number;
@@ -36,6 +35,8 @@ export interface Term {
   kind: TermKind;
   start_date: string | null;
   end_date: string | null;
+  /** Only for custom periods (e.g. resits): which courses it contains. */
+  course_ids?: string[];
   sort: number;
 }
 
@@ -48,11 +49,6 @@ export interface Course {
   period: Period;
   note: string;
   sort: number;
-}
-
-export interface TermCourse {
-  term_id: string;
-  course_id: string;
 }
 
 export interface Chapter {
@@ -89,7 +85,7 @@ export interface ChecklistItem {
 }
 
 export interface WidgetConfigs {
-  image: { path?: string; url?: string; rotate?: boolean };
+  image: { dataUrl?: string; url?: string; rotate?: boolean };
   countdown: {
     title?: string;
     bg?: string;
