@@ -7,6 +7,7 @@ import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/const
 import type { Chapter, ChapterStatus, Course } from "@/lib/types";
 import { SortableList } from "../Sortable";
 import { InlineEdit, MenuItem, Popover } from "../ui";
+import { Icon } from "../Icon";
 
 export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
   const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
@@ -116,7 +117,7 @@ export function CourseCard({ course }: { course: Course }) {
   return (
     <div className="card p-4">
       <div className="mb-3 flex items-center gap-2 border-b border-line pb-3">
-        <span className="text-lg">{course.icon}</span>
+        <Icon value={course.icon} size={20} />
         <h3 className="min-w-0 flex-1 truncate font-semibold">{course.name}</h3>
         {list.length > 0 && (
           <span className="text-xs text-muted" title="Ready or mastered / total">

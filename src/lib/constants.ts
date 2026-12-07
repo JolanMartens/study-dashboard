@@ -41,49 +41,6 @@ export const PERIODS: { id: Period; label: string; short: string }[] = [
 
 export const TAG_COLORS: TagColor[] = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
 
-export const EMOJI_CHOICES = [
-  "📘",
-  "📗",
-  "📕",
-  "📙",
-  "📓",
-  "🧮",
-  "💻",
-  "🖥️",
-  "🌐",
-  "📡",
-  "🔌",
-  "⚡",
-  "🔥",
-  "💧",
-  "🧪",
-  "🔬",
-  "📐",
-  "📊",
-  "📈",
-  "💶",
-  "🏗️",
-  "⚙️",
-  "🤖",
-  "🧠",
-  "🎓",
-  "📝",
-  "🗂️",
-  "🧾",
-  "🏠",
-  "🧹",
-  "🛒",
-  "🎁",
-  "📷",
-  "🏃",
-  "🎵",
-  "✈️",
-  "❤️",
-  "⭐",
-  "📌",
-  "🚀",
-];
-
 export function tagStyle(color: TagColor) {
   return { background: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-fg)` };
 }

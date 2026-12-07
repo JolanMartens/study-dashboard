@@ -4,10 +4,11 @@ import { useState } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
-import { THEMES } from "@/lib/themes";
+import { FONTS, THEMES } from "@/lib/themes";
 import type { Context, ContextType, TagColor } from "@/lib/types";
 import { SortableList } from "@/components/Sortable";
-import { ColorPicker, EmojiPicker, InlineEdit, Popover, Tag, confirmDelete } from "@/components/ui";
+import { ColorPicker, InlineEdit, Popover, Tag, confirmDelete } from "@/components/ui";
+import { IconPicker } from "@/components/IconPicker";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
@@ -38,6 +39,27 @@ export default function SettingsPage() {
               </span>
             </button>
           ))}
+        </div>
+      </section>
+
+      <section className="mb-10">
+        <h2 className="mb-3 font-semibold">Font</h2>
+        <div className="flex gap-3">
+          {FONTS.map((f) => {
+            const active = (profile?.font ?? "default") === f.id;
+            return (
+              <button
+                key={f.id}
+                onClick={() => setProfile({ font: f.id })}
+                className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+              >
+                <span className="text-2xl" style={{ fontFamily: f.css }}>
+                  {f.sample}
+                </span>
+                <span className="mt-1 text-xs text-muted">{f.name}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
@@ -115,8 +137,8 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
   return (
     <div className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2">
       {handle}
-      <EmojiPicker value={ctx.icon} onChange={(icon) => update("contexts", ctx.id, { icon })} />
-      <div className="min-w-0 flex-1">
+      <IconPicker size="sm" value={ctx.icon} onChange={(icon) => update("contexts", ctx.id, { icon })} />
+      <div className="min-w-0 flex-1 truncate">
         <InlineEdit value={ctx.name} onSave={(name) => update("contexts", ctx.id, { name })} className="text-sm" />
       </div>
       <select
@@ -131,13 +153,11 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         ))}
       </select>
       <Popover
-        width={260}
+        width={250}
         align="right"
         trigger={({ toggle }) => (
-          <button onClick={toggle}>
-            <Tag color={ctx.color}>
-              {ctx.icon} {ctx.name}
-            </Tag>
+          <button onClick={toggle} title="Color" className="flex h-8 items-center rounded-md px-1 hover:bg-hover">
+            <Tag color={ctx.color}>Aa</Tag>
           </button>
         )}
       >

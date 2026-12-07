@@ -7,7 +7,9 @@ import { PERIODS, tagStyle } from "@/lib/constants";
 import type { Course, Period, Term, Year } from "@/lib/types";
 import { ChapterList } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
-import { ColorPicker, EmojiPicker, Field, InlineEdit, Modal, confirmDelete } from "@/components/ui";
+import { ColorPicker, Field, InlineEdit, Modal, confirmDelete } from "@/components/ui";
+import { IconPicker } from "@/components/IconPicker";
+import { Icon } from "@/components/Icon";
 
 export default function CoursesPage() {
   const { years, activeTerm, addYear } = useData();
@@ -137,7 +139,7 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
         <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label="Show chapters">
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
-        <span className="text-lg">{course.icon}</span>
+        <Icon value={course.icon} size={20} />
         <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
         <span className="tag" style={tagStyle(course.color)}>
           {list.length} chapters
@@ -215,7 +217,7 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
           {yearCourses.map((c) => (
             <label key={c.id} className="flex items-center gap-2 py-0.5 text-sm">
               <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
-              {c.icon} {c.name}
+              <Icon value={c.icon} size={14} /> {c.name}
             </label>
           ))}
         </div>
@@ -269,7 +271,7 @@ function CourseModal({
   return (
     <Modal title={course ? "Edit course" : "New course"} onClose={onClose}>
       <div className="mb-3 flex gap-2">
-        <EmojiPicker value={icon} onChange={setIcon} />
+        <IconPicker value={icon} onChange={setIcon} />
         <input
           className="input"
           autoFocus

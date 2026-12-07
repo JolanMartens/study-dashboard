@@ -5,6 +5,7 @@ import { useData } from "@/lib/data";
 import { CONTEXT_TYPES, PRIORITIES, TASK_STATUSES } from "@/lib/constants";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
 import { MenuItem, MenuLabel, Popover, Tag } from "../ui";
+import { Icon } from "../Icon";
 
 export function StatusPicker({ value, onChange }: { value: TaskStatus; onChange: (s: TaskStatus) => void }) {
   const s = TASK_STATUSES.find((x) => x.id === value)!;
@@ -75,7 +76,7 @@ export function ContextLabel({ task }: { task: Pick<Task, "context_id" | "course
     if (c)
       return (
         <Tag color={c.color}>
-          <span>{c.icon}</span>
+          <Icon value={c.icon} size={13} />
           {c.name}
         </Tag>
       );
@@ -85,7 +86,7 @@ export function ContextLabel({ task }: { task: Pick<Task, "context_id" | "course
     if (c)
       return (
         <Tag color={c.color}>
-          <span>{c.icon}</span>
+          <Icon value={c.icon} size={13} />
           {c.name}
         </Tag>
       );
@@ -134,7 +135,7 @@ export function ContextPicker({
                 onClick={() => pick({ course_id: c.id, context_id: null })}
               >
                 <Tag color={c.color}>
-                  {c.icon} {c.name}
+                  <Icon value={c.icon} size={13} /> {c.name}
                 </Tag>
                 {task.course_id === c.id && <Check size={14} className="ml-auto" />}
               </MenuItem>
@@ -152,7 +153,7 @@ export function ContextPicker({
                       onClick={() => pick({ context_id: c.id, course_id: null })}
                     >
                       <Tag color={c.color}>
-                        {c.icon} {c.name}
+                        <Icon value={c.icon} size={13} /> {c.name}
                       </Tag>
                       {task.context_id === c.id && <Check size={14} className="ml-auto" />}
                     </MenuItem>

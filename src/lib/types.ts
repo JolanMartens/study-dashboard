@@ -9,6 +9,7 @@ export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue"
 
 export interface Profile {
   theme: string;
+  font?: string;
   active_term_id: string | null;
   course_columns: number;
 }
@@ -72,6 +73,8 @@ export interface Task {
   created_at: string;
 }
 
+export type LinkAlign = "fill" | "left" | "center" | "right";
+
 export interface LinkItem {
   id: string;
   label: string;
@@ -94,7 +97,7 @@ export interface WidgetConfigs {
     start?: string;
     end?: string;
   };
-  links: { title?: string; items?: LinkItem[] };
+  links: { title?: string; items?: LinkItem[]; align?: LinkAlign };
   progress: { title?: string };
   checklist: { title?: string; items?: ChecklistItem[] };
 }

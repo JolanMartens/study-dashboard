@@ -1,11 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { EMOJI_CHOICES, TAG_COLORS, tagStyle } from "@/lib/constants";
+import { TAG_COLORS, tagStyle } from "@/lib/constants";
 import type { TagColor } from "@/lib/types";
 
-/** A small floating panel that closes when you click outside it or press Escape. */
+/**
+ * A small floating panel that closes when you click outside it or press Escape.
+ * It is drawn on top of everything (so modals and cards can't cut it off) and
+ * opens upward when there isn't room below.
+ */
 export function Popover({
   trigger,
   children,
@@ -20,35 +25,78 @@ export function Popover({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; maxHeight: number } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const place = () => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = Math.min(width, vw - 16);
+    let left = align === "right" ? r.right - w : r.left;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    const below = vh - r.bottom - 8;
+    const above = r.top - 8;
+    if (below >= 320 || below >= above) setPos({ left, top: r.bottom + 4, maxHeight: below - 4 });
+    else setPos({ left, bottom: vh - r.top + 4, maxHeight: above - 4 });
+  };
 
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const onMove = () => place();
     document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", onMove);
+    window.addEventListener("scroll", onMove, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", onMove);
+      window.removeEventListener("scroll", onMove, true);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const toggle = () => {
+    if (!open) place();
+    setOpen((o) => !o);
+  };
 
   return (
     <div ref={ref} className={`relative ${className}`}>
-      {trigger({ open, toggle: () => setOpen((o) => !o) })}
-      {open && (
-        <div
-          className={`absolute z-40 mt-1 rounded-lg border border-line bg-surface p-1 shadow-lg ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-          style={{ width }}
-        >
-          {children(() => setOpen(false))}
-        </div>
-      )}
+      {/* toggle only reads the ref when clicked, not while rendering */}
+      {/* eslint-disable-next-line react-hooks/refs */}
+      {trigger({ open, toggle })}
+      {open &&
+        pos &&
+        createPortal(
+          <div
+            ref={panel}
+            className="fixed z-[60] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
+            style={{
+              left: pos.left,
+              top: pos.top,
+              bottom: pos.bottom,
+              width: Math.min(width, window.innerWidth - 16),
+              maxHeight: pos.maxHeight,
+            }}
+          >
+            {children(() => setOpen(false))}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -152,51 +200,6 @@ export function ColorPicker({ value, onChange }: { value: TagColor; onChange: (c
         </button>
       ))}
     </div>
-  );
-}
-
-export function EmojiPicker({ value, onChange }: { value: string; onChange: (e: string) => void }) {
-  return (
-    <Popover
-      width={280}
-      trigger={({ toggle }) => (
-        <button type="button" className="btn h-9 w-12 justify-center text-lg" onClick={toggle} title="Pick an icon">
-          {value || "📌"}
-        </button>
-      )}
-    >
-      {(close) => (
-        <div className="p-1">
-          <div className="grid grid-cols-8 gap-1">
-            {EMOJI_CHOICES.map((e) => (
-              <button
-                key={e}
-                type="button"
-                className="rounded p-1 text-lg hover:bg-hover"
-                onClick={() => {
-                  onChange(e);
-                  close();
-                }}
-              >
-                {e}
-              </button>
-            ))}
-          </div>
-          <input
-            className="input mt-2"
-            placeholder="Or paste any emoji"
-            maxLength={8}
-            onKeyDown={(ev) => {
-              if (ev.key === "Enter") {
-                const v = (ev.target as HTMLInputElement).value.trim();
-                if (v) onChange(v);
-                close();
-              }
-            }}
-          />
-        </div>
-      )}
-    </Popover>
   );
 }
 

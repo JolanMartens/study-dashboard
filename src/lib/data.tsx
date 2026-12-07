@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getBackend, type AppUser, type Row, type TableName, type WriteOp } from "./backend";
-import { applyTheme } from "./themes";
+import { applyFont, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
 import type { Chapter, Context, Course, Profile, Task, Term, Widget, WidgetConfigs, WidgetType, Year } from "./types";
 
@@ -138,6 +138,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const p = { ...DEFAULT_PROFILE, ...prof };
         setProfileState(p);
         applyTheme(p.theme);
+        applyFont(p.font ?? "default");
       } catch (e) {
         setError(`Could not load your data: ${errMsg(e)}`);
       }
@@ -279,6 +280,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     (patch: Partial<Profile>) => {
       setProfileState((p) => ({ ...(p ?? DEFAULT_PROFILE), ...patch }));
       if (patch.theme) applyTheme(patch.theme);
+      if (patch.font) applyFont(patch.font);
       if (user) {
         getBackend()
           .saveProfile(user.uid, patch)

@@ -4,9 +4,11 @@ import { useState } from "react";
 import { BarChart3, CheckSquare, Clock, Image as ImageIcon, Link2, Plus, Settings2, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
-import type { ChecklistItem, LinkItem, Widget, WidgetConfigs, WidgetType } from "@/lib/types";
+import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType } from "@/lib/types";
 import { SortableList } from "../Sortable";
-import { EmojiPicker, Field, MenuItem, Modal, Popover } from "../ui";
+import { Field, MenuItem, Modal, Popover } from "../ui";
+import { IconPicker } from "../IconPicker";
+import { Icon } from "../Icon";
 import { CountdownView } from "./Countdown";
 import { ProgressChart } from "./ProgressChart";
 
@@ -163,6 +165,7 @@ function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => voi
 function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
   const cfg = widget.config as WidgetConfigs["links"];
   const items = cfg.items ?? [];
+  const align = cfg.align ?? "fill";
   return (
     <div className="card p-3">
       {cfg.title && <h3 className="mb-2 px-1 text-sm font-semibold">{cfg.title}</h3>}
@@ -171,11 +174,24 @@ function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
           <Link2 size={15} className="mr-1 inline" /> Add your first link
         </button>
       ) : (
-        <div className="flex flex-col items-start gap-1.5">
+        <div className="flex flex-wrap gap-1.5" style={{ justifyContent: JUSTIFY[align] }}>
           {items.map((l) => (
-            <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="btn py-1 text-sm">
-              <span>{l.icon}</span>
-              {l.label}
+            <a
+              key={l.id}
+              href={l.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              title={l.url}
+              className="btn min-w-0 justify-center py-1.5 text-sm"
+              style={{
+                // At most 3 per row; long labels take more room and wrap to their own row.
+                minWidth: "calc((100% - 3 * 6px) / 4 + 1px)",
+                maxWidth: "100%",
+                flexGrow: align === "fill" ? 1 : 0,
+              }}
+            >
+              <Icon value={l.icon} size={15} />
+              <span className="truncate">{l.label}</span>
             </a>
           ))}
         </div>
@@ -183,6 +199,14 @@ function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
     </div>
   );
 }
+
+const JUSTIFY: Record<LinkAlign, string> = { fill: "flex-start", left: "flex-start", center: "center", right: "flex-end" };
+const ALIGN_LABELS: { id: LinkAlign; label: string }[] = [
+  { id: "fill", label: "Fill" },
+  { id: "left", label: "Left" },
+  { id: "center", label: "Center" },
+  { id: "right", label: "Right" },
+];
 
 function ProgressWidget({ widget }: { widget: Widget }) {
   const { activeTerm, coursesForTerm, chapters } = useData();
@@ -283,17 +307,21 @@ function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void })
  */
 async function shrinkImage(file: File, maxSide = 1000): Promise<string> {
   const bitmap = await createImageBitmap(file);
-  let quality = 0.82;
+  // PNG, WebP and GIF can be see-through. Keep that by saving as WebP (or PNG where
+  // the browser can't make WebP). Photos (JPEG) stay JPEG, which is smaller.
+  const transparent = /png|webp|gif|svg/.test(file.type);
+  let quality = 0.85;
   let side = maxSide;
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const scale = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", quality);
+    let url = transparent ? canvas.toDataURL("image/webp", quality) : canvas.toDataURL("image/jpeg", quality);
+    if (transparent && !url.startsWith("data:image/webp")) url = canvas.toDataURL("image/png");
     if (url.length < 600_000) return url; // stays well under Firestore's 1 MB per document
-    quality -= 0.1;
+    quality = Math.max(0.5, quality - 0.1);
     side = Math.round(side * 0.8);
   }
   throw new Error("That image is too large. Try a smaller one.");
@@ -439,6 +467,21 @@ function LinksEditor({ widget }: { widget: Widget }) {
       <Field label="Title (optional)">
         <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
       </Field>
+      <span className="mb-1 block text-xs font-medium text-muted">Button layout</span>
+      <div className="mb-3 flex gap-1">
+        {ALIGN_LABELS.map((a) => (
+          <button
+            key={a.id}
+            type="button"
+            onClick={() => set({ align: a.id })}
+            className={`rounded-md border px-3 py-1 text-sm ${
+              (cfg.align ?? "fill") === a.id ? "border-accent bg-hover font-medium" : "border-line"
+            }`}
+          >
+            {a.label}
+          </button>
+        ))}
+      </div>
       <span className="mb-1 block text-xs font-medium text-muted">Links</span>
       <SortableList
         items={items}
@@ -447,7 +490,7 @@ function LinksEditor({ widget }: { widget: Widget }) {
         renderItem={(l, handle) => (
           <div className="flex items-center gap-2">
             {handle}
-            <EmojiPicker value={l.icon} onChange={(icon) => patch(l.id, { icon })} />
+            <IconPicker size="sm" value={l.icon} onChange={(icon) => patch(l.id, { icon })} />
             <input
               className="input w-28"
               placeholder="Label"

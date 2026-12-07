@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CHAPTER_STATUSES } from "@/lib/constants";
 import type { Chapter, ChapterStatus, Course } from "@/lib/types";
+import { Icon } from "../Icon";
 
 // Stacked from the bottom: what's furthest along sits at the base.
 const STACK: ChapterStatus[] = ["mastered", "ready", "active", "todo"];
@@ -57,7 +58,8 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
             {rows.map((r) => (
               <tr key={r.course.id} className="border-t border-line">
                 <td className="max-w-[120px] truncate py-1">
-                  {r.course.icon} {r.course.name}
+                  <Icon value={r.course.icon} size={13} className="mr-1 align-[-2px]" />
+                  {r.course.name}
                 </td>
                 {[...STACK].reverse().map((s) => (
                   <td key={s} className="py-1 text-right tabular-nums">
@@ -95,7 +97,8 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
                   {active && (
                     <div className="pointer-events-none absolute bottom-full z-20 mb-1 w-44 rounded-md border border-line bg-surface p-2 text-xs shadow-lg">
                       <div className="mb-1 font-medium">
-                        {r.course.icon} {r.course.name}
+                        <Icon value={r.course.icon} size={13} className="mr-1 align-[-2px]" />
+                        {r.course.name}
                       </div>
                       {[...STACK].reverse().map((s) => (
                         <div key={s} className="flex items-center gap-1.5">
@@ -113,7 +116,7 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
           <div className="mt-1 flex justify-around gap-2">
             {rows.map((r) => (
               <div key={r.course.id} className="max-w-[36px] flex-1 text-center text-base" title={r.course.name}>
-                {r.course.icon}
+                <Icon value={r.course.icon} size={16} />
               </div>
             ))}
           </div>

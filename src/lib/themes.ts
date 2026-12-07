@@ -16,7 +16,26 @@ export function applyTheme(id: string) {
   } catch {}
 }
 
+export const FONTS = [
+  {
+    id: "default",
+    name: "Default",
+    sample: "Ag",
+    css: "ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
+  },
+  { id: "serif", name: "Serif", sample: "Ag", css: "Lyon-Text, Georgia, ui-serif, serif" },
+  { id: "mono", name: "Mono", sample: "Ag", css: "iawriter-mono, Nitti, Menlo, Courier, monospace" },
+] as const;
+
+export function applyFont(id: string) {
+  const font = FONTS.find((f) => f.id === id) ?? FONTS[0];
+  document.documentElement.dataset.font = font.id;
+  try {
+    localStorage.setItem("font", font.id);
+  } catch {}
+}
+
 // Runs before the page paints so there is no flash of the wrong theme.
 export const themeBootScript = `(function(){try{var t=localStorage.getItem("theme")||"light";var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, t.mode])),
-)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];}catch(e){}})();`;
+)};if(!m[t])t="light";document.documentElement.dataset.theme=t;document.documentElement.dataset.mode=m[t];var f=localStorage.getItem("font");if(f==="serif"||f==="mono")document.documentElement.dataset.font=f;}catch(e){}})();`;
