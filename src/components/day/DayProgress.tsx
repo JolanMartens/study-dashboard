@@ -23,7 +23,15 @@ export interface ProgressItem {
 }
 
 /** Today's progress in one of a few styles. Kept low so it doesn't take over the page. */
-export function DayProgress({ items, style }: { items: ProgressItem[]; style: ProgressStyle }) {
+export function DayProgress({
+  items,
+  style,
+  grass = "green",
+}: {
+  items: ProgressItem[];
+  style: ProgressStyle;
+  grass?: "green" | "theme";
+}) {
   const total = items.length;
   const done = items.filter((i) => i.done).length;
   const p = total ? done / total : 0;
@@ -42,7 +50,7 @@ export function DayProgress({ items, style }: { items: ProgressItem[]; style: Pr
         {style === "segments" && <Segments items={items} all={all} />}
         {style === "liquid" && <Liquid p={p} />}
         {style === "stack" && <Stack items={items} />}
-        {style === "bunny" && <BunnyBar p={p} total={total} done={done} />}
+        {style === "bunny" && <BunnyBar p={p} total={total} done={done} grass={grass} />}
       </div>
       <span className="shrink-0 text-sm font-semibold tabular-nums">
         {done}
@@ -146,10 +154,10 @@ function useSteady(target: number) {
   return { shown, moving: Math.abs(shown - target) > 0.0005, forward: target > shown };
 }
 
-function BunnyBar({ p, total, done }: { p: number; total: number; done: number }) {
+function BunnyBar({ p, total, done, grass }: { p: number; total: number; done: number; grass: "green" | "theme" }) {
   const { shown, moving, forward } = useSteady(p);
   const free = total === 0 || (done === total && !moving);
-  if (free) return <Meadow />;
+  if (free) return <Meadow grass={grass} />;
   return (
     <div className="relative h-7">
       <div className="absolute inset-x-0 bottom-0 h-2.5 overflow-hidden rounded-full bg-hover">
@@ -175,7 +183,7 @@ function BunnyBar({ p, total, done }: { p: number; total: number; done: number }
 }
 
 /** Nothing (left) to do: the bunny wanders around a bit of grass, with long pauses. */
-function Meadow() {
+function Meadow({ grass }: { grass: "green" | "theme" }) {
   const [spot, setSpot] = useState({ x: 50, face: 1, hopping: false });
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -204,7 +212,9 @@ function Meadow() {
   }, []);
   return (
     <div className="relative h-7">
-      <div className="dp-grass absolute inset-x-0 bottom-0 h-2.5 rounded-full" />
+      <div
+        className={`dp-grass ${grass === "theme" ? "dp-grass-theme" : ""} absolute inset-x-0 bottom-0 h-2.5 rounded-full`}
+      />
       <div
         className="absolute bottom-1.5 transition-[left] duration-[1400ms] ease-in-out"
         style={{ left: `calc(${spot.x}% - 13px)` }}

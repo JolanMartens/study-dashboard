@@ -21,7 +21,7 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, isRestDay, planDays, restWeekdays } from "@/lib/plan";
 import type { Exam, TagColor } from "@/lib/types";
-import { ColorPicker, Field, Modal, Popover } from "@/components/ui";
+import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { CalendarGrid, DayModal, isWeekBlock } from "@/components/planner/PlanGrid";
 
@@ -400,7 +400,9 @@ function PlanSettings() {
     >
       {() => (
         <div className="p-2">
-          <div className="mb-1 text-xs font-medium text-muted">Split each day into</div>
+          <SettingTitle help="The rows of your study plan. Each part of the day gets its own row in every day.">
+            Split each day into
+          </SettingTitle>
           <div className="mb-3 flex flex-col gap-1">
             {SLOT_PRESETS.map((p) => {
               const active = p.slots.join() === slots.join();
@@ -416,7 +418,12 @@ function PlanSettings() {
               );
             })}
           </div>
-          <div className="mb-1 text-xs font-medium text-muted">Or name them yourself (up to 4)</div>
+          <SettingTitle
+            help="Rename the parts, or add your own (up to 4)."
+            more="Removing a part moves its blocks to the last part, so nothing gets lost."
+          >
+            Or name them yourself
+          </SettingTitle>
           <div className="mb-3 flex flex-col gap-1">
             {slots.map((s, i) => (
               <div key={i} className="flex gap-1">
@@ -445,15 +452,23 @@ function PlanSettings() {
               </button>
             )}
           </div>
-          <Field label="Plan starts on">
+          <SettingTitle help="The first day shown in your plan. Auto-fill starts planning from here.">
+            Plan starts on
+          </SettingTitle>
+          <div className="mb-3">
             <input
               type="date"
               className="input py-1 text-sm"
               value={profile?.plan_from || todayISO()}
               onChange={(e) => setProfile({ plan_from: e.target.value || null })}
             />
-          </Field>
-          <div className="mb-1 text-xs font-medium text-muted">Rest days (no studying, Auto-fill skips them)</div>
+          </div>
+          <SettingTitle
+            help="Days of the week you don't study. Auto-fill skips them."
+            more="To block out a single day, like a birthday, open that day in the plan and mark it as a rest day."
+          >
+            Rest days
+          </SettingTitle>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
               const rest = restWeekdays(profile);
@@ -470,10 +485,17 @@ function PlanSettings() {
               );
             })}
           </div>
-          <p className="mt-1 text-xs text-muted">Block out a single day from its day view.</p>
 
-          <div className="mt-4 mb-1 text-xs font-medium text-muted">Look</div>
-          <div className="mb-1 text-sm">Exam day color</div>
+          <div className="mt-4 mb-2 border-t border-line pt-3 text-xs font-semibold tracking-wide text-muted uppercase">
+            Look
+          </div>
+          <SettingTitle
+            className="mb-1 text-sm"
+            help="The color that marks exam days in your plan."
+            more="Theme uses your theme's accent color, so it changes when you switch themes."
+          >
+            Exam day color
+          </SettingTitle>
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <button
               type="button"
@@ -498,10 +520,27 @@ function PlanSettings() {
             label="Hide Saturday and Sunday"
             k="plan_hide_weekends"
             def={false}
-            hint="Unless something is planned then"
+            hint="A weekend day still shows when something is planned on it."
           />
 
-          <div className="mt-4 mb-1 text-xs font-medium text-muted">What can I plan?</div>
+          <div className="mt-4 mb-2 border-t border-line pt-3 text-xs font-semibold tracking-wide text-muted uppercase">
+            Planning
+          </div>
+          <SettingTitle
+            help="What you drag into your study plan."
+            more={
+              <>
+                <b>Chapters:</b> ticking one off moves its chapter one status forward.
+                <br />
+                <b>Lessons:</b> ticking one off moves it to Done, then Reviewed.
+                <br />
+                <b>Both:</b> plan either by hand. Auto-fill and the panic meter use chapters, or lessons for a course
+                without chapters.
+              </>
+            }
+          >
+            What can I plan?
+          </SettingTitle>
           <div className="mb-1 grid grid-cols-3 gap-1">
             {(
               [
@@ -524,16 +563,12 @@ function PlanSettings() {
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted">
-            {profile?.plan_what === "both"
-              ? "Plan either by hand. Auto-fill and the panic meter use chapters, or lessons for a course without chapters."
-              : profile?.plan_what === "lessons"
-                ? "You plan lessons. Ticking one off moves it to Done, then Reviewed."
-                : "You plan chapters. Ticking one off moves its chapter one status forward."}
-          </p>
 
-          <div className="mt-4 mb-1 text-xs font-medium text-muted">Auto-fill</div>
-          <PlanToggle label="Keep the day before an exam for reviewing" k="plan_review_day" />
+          <PlanToggle
+            label="Auto-fill: keep a review day"
+            k="plan_review_day"
+            hint="Auto-fill leaves the day before each exam free, so you can go over everything once more."
+          />
         </div>
       )}
     </Popover>
@@ -545,12 +580,10 @@ function PlanToggle({ label, k, def = true, hint }: { label: string; k: PlanFlag
   const { profile, setProfile } = useData();
   const on = profile?.[k] ?? def;
   return (
-    <label className="flex cursor-pointer items-start gap-2 py-1 text-sm">
-      <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setProfile({ [k]: e.target.checked })} />
-      <span>
-        {label}
-        {hint && <span className="block text-xs text-muted">{hint}</span>}
-      </span>
+    <label className="flex cursor-pointer items-center gap-2 py-1 text-sm">
+      <input type="checkbox" checked={on} onChange={(e) => setProfile({ [k]: e.target.checked })} />
+      <span>{label}</span>
+      {hint && <Help>{hint}</Help>}
     </label>
   );
 }

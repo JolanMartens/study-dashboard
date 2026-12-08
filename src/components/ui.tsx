@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus, X } from "lucide-react";
+import { CircleHelp, Plus, X } from "lucide-react";
 import { TAG_COLORS, isCustomColor, tagStyle, tagBg, tagFg } from "@/lib/constants";
 import type { TagColor } from "@/lib/types";
 
@@ -52,6 +52,8 @@ export function Popover({
     if (!open) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
+      // A help bubble opened from inside this panel lives elsewhere in the page; clicking it keeps us open.
+      if ((t as Element).closest?.("[data-keep-popover]")) return;
       if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -326,5 +328,117 @@ export function InlineEdit({
         if (e.key === "Escape") setEditing(false);
       }}
     />
+  );
+}
+
+/**
+ * A small circled "?" that opens a short explanation. Keeps settings tidy: the title and the
+ * control stay visible, the words live in here. Pass `more` for extra detail under the summary.
+ */
+export function Help({
+  children,
+  more,
+  label = "What does this do?",
+}: {
+  children: React.ReactNode;
+  more?: React.ReactNode;
+  label?: string;
+}) {
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const W = 260;
+
+  useEffect(() => {
+    if (!pos) return;
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!btn.current?.contains(t) && !panel.current?.contains(t)) setPos(null);
+    };
+    // Window capture runs before the document listeners of a surrounding popover, so Escape only closes this.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopImmediatePropagation();
+        e.stopPropagation();
+        setPos(null);
+      }
+    };
+    const close = () => setPos(null);
+    document.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", close, true);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", close, true);
+    };
+  }, [pos]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (pos) return setPos(null);
+    const r = btn.current?.getBoundingClientRect();
+    if (!r) return;
+    const vw = window.innerWidth;
+    const w = Math.min(W, vw - 16);
+    const left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, vw - w - 8));
+    if (window.innerHeight - r.bottom > 200) setPos({ left, top: r.bottom + 6 });
+    else setPos({ left, bottom: window.innerHeight - r.top + 6 });
+  };
+
+  return (
+    <>
+      <button
+        ref={btn}
+        type="button"
+        onClick={toggle}
+        aria-label={label}
+        aria-expanded={!!pos}
+        title={label}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full align-middle transition-colors hover:text-text ${pos ? "text-accent" : "text-muted/70"}`}
+      >
+        <CircleHelp size={14} />
+      </button>
+      {pos &&
+        createPortal(
+          <div
+            ref={panel}
+            data-keep-popover
+            role="tooltip"
+            className="fixed z-[70] rounded-lg border border-line bg-surface p-3 text-left text-sm font-normal text-text normal-case shadow-lg"
+            style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.min(W, window.innerWidth - 16) }}
+          >
+            <div>{children}</div>
+            {more && <div className="mt-2 border-t border-line pt-2 text-xs leading-relaxed text-muted">{more}</div>}
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
+/** A setting's name with its help "?" next to it. */
+export function SettingTitle({
+  children,
+  help,
+  more,
+  icon,
+  className = "mb-1 text-xs font-medium text-muted",
+}: {
+  children: React.ReactNode;
+  help?: React.ReactNode;
+  more?: React.ReactNode;
+  icon?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex items-center gap-1 ${className}`}>
+      {icon}
+      <span>{children}</span>
+      {help && <Help more={more}>{help}</Help>}
+    </div>
   );
 }

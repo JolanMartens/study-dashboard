@@ -9,7 +9,7 @@ import { todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, addDays } from "@/lib/plan";
 import { tagBg, tagFg } from "@/lib/constants";
 import type { PlanBlock, Task } from "@/lib/types";
-import { Popover } from "@/components/ui";
+import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import {
@@ -152,7 +152,11 @@ function Today() {
       </div>
 
       <div className="card mb-6 px-4 py-3">
-        <DayProgress items={progressItems} style={profile?.day_progress ?? "segments"} />
+        <DayProgress
+          items={progressItems}
+          style={profile?.day_progress ?? "segments"}
+          grass={profile?.day_grass === "theme" ? "theme" : "green"}
+        />
         <div className="mt-1.5 text-xs text-muted">
           {all.length === 0
             ? "Nothing planned yet. Add something below or plan ahead in the Planner."
@@ -415,55 +419,84 @@ function DaySettings() {
       )}
     >
       {() => (
-        <div className="p-3 text-sm">
-          <div className="mb-1 text-xs font-medium text-muted">Tasks with a due date</div>
-          <div className="mb-1 flex flex-wrap gap-1">
-            {choice("Don't show", ahead < 0, () => setProfile({ day_tasks: -1 }))}
-            {choice("On the day", ahead === 0, () => setProfile({ day_tasks: 0 }))}
-            {[1, 2, 3, 7].map((n) =>
-              choice(`${n} ${n === 1 ? "day" : "days"} before`, ahead === n, () => setProfile({ day_tasks: n })),
-            )}
+        <div className="flex flex-col gap-4 p-3 text-sm">
+          <div>
+            <SettingTitle
+              help="When a task with a due date shows up on Today."
+              more="Overdue tasks stay on Today until you tick them off, whatever you pick here."
+            >
+              Tasks with a due date
+            </SettingTitle>
+            <div className="flex flex-wrap gap-1">
+              {choice("Don't show", ahead < 0, () => setProfile({ day_tasks: -1 }))}
+              {choice("On the day", ahead === 0, () => setProfile({ day_tasks: 0 }))}
+              {[1, 2, 3, 7].map((n) =>
+                choice(`${n} ${n === 1 ? "day" : "days"} before`, ahead === n, () => setProfile({ day_tasks: n })),
+              )}
+            </div>
           </div>
-          <p className="mb-3 text-xs text-muted">Overdue tasks stay on Today until you tick them off.</p>
 
-          <label className="flex items-start gap-2 py-1">
+          <label className="flex items-center gap-2">
             <input
               type="checkbox"
-              className="mt-0.5"
               checked={!!profile?.day_rollover}
               onChange={(e) => setProfile({ day_rollover: e.target.checked })}
             />
-            <span>
-              Move unfinished planned blocks to today
-              <span className="block text-xs text-muted">From the week planner, up to two weeks back</span>
-            </span>
+            <span>Carry over unfinished blocks</span>
+            <Help more="Only blocks from the week planner, up to two weeks back. Exam plan blocks stay on their own day.">
+              Blocks you planned on an earlier day but didn&apos;t tick off move to today.
+            </Help>
           </label>
 
-          <div className="mt-3 mb-1 flex items-center gap-1 text-xs font-medium text-muted">
-            <Activity size={12} /> Progress style
-          </div>
-          <div className="mb-1 flex flex-wrap gap-1">
-            {PROGRESS_STYLES.map((st) =>
-              choice(st.label, (profile?.day_progress ?? "segments") === st.id, () =>
-                setProfile({ day_progress: st.id }),
-              ),
+          <div>
+            <SettingTitle
+              icon={<Activity size={12} />}
+              help="How the progress bar at the top of Today looks."
+              more="Course colors splits the bar by course. With Bunny, a little bunny pulls the bar along as you tick things off, and hops around in the grass when you're done."
+            >
+              Progress style
+            </SettingTitle>
+            <div className="flex flex-wrap gap-1">
+              {PROGRESS_STYLES.map((st) =>
+                choice(st.label, (profile?.day_progress ?? "segments") === st.id, () =>
+                  setProfile({ day_progress: st.id }),
+                ),
+              )}
+            </div>
+            {profile?.day_progress === "bunny" && (
+              <div className="mt-2 flex items-center gap-2">
+                <SettingTitle className="text-xs text-muted" help="The color of the grass the bunny hops in.">
+                  Grass
+                </SettingTitle>
+                <div className="flex gap-1">
+                  {choice("Green", profile?.day_grass !== "theme", () => setProfile({ day_grass: "green" }))}
+                  {choice("Theme color", profile?.day_grass === "theme", () => setProfile({ day_grass: "theme" }))}
+                </div>
+              </div>
             )}
           </div>
 
-          <div className="mt-3 mb-1 flex items-center gap-1 text-xs font-medium text-muted">
-            <CalendarRange size={12} /> Sidebar
+          <div>
+            <SettingTitle
+              icon={<CalendarRange size={12} />}
+              help="Which widgets show next to My Day."
+              more={
+                <>
+                  With its own widgets, use &quot;Add widget&quot; in the My Day sidebar. Day parts and rest days are
+                  shared with Plan settings on the Exams page.
+                </>
+              }
+            >
+              Sidebar
+            </SettingTitle>
+            <div className="flex flex-wrap gap-1">
+              {choice("Same as dashboard", (profile?.day_sidebar ?? "dashboard") === "dashboard", () =>
+                setProfile({ day_sidebar: "dashboard" }),
+              )}
+              {choice("Its own widgets", profile?.day_sidebar === "own", () => setProfile({ day_sidebar: "own" }))}
+              {choice("None", profile?.day_sidebar === "none", () => setProfile({ day_sidebar: "none" }))}
+            </div>
           </div>
-          <div className="flex flex-wrap gap-1">
-            {choice("Same as dashboard", (profile?.day_sidebar ?? "dashboard") === "dashboard", () =>
-              setProfile({ day_sidebar: "dashboard" }),
-            )}
-            {choice("Its own widgets", profile?.day_sidebar === "own", () => setProfile({ day_sidebar: "own" }))}
-            {choice("None", profile?.day_sidebar === "none", () => setProfile({ day_sidebar: "none" }))}
-          </div>
-          <p className="mt-1 text-xs text-muted">
-            With its own widgets, use &quot;Add widget&quot; in the My Day sidebar. Day parts and rest days are shared
-            with Plan settings on the Exams page.
-          </p>
         </div>
       )}
     </Popover>
