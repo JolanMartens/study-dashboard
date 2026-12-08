@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getBackend } from "@/lib/backend";
 import { useData } from "@/lib/data";
@@ -37,6 +38,7 @@ export function LoginForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
     if (authReady && user) router.replace("/");
@@ -59,7 +61,10 @@ export function LoginForm() {
     e.preventDefault();
     const b = getBackend();
     if (mode === "signin") run(() => b.signInWithEmail(email.trim(), password));
-    if (mode === "signup") run(() => b.signUpWithEmail(name.trim(), email.trim(), password));
+    if (mode === "signup") {
+      if (!agreed) return setError("Please accept the privacy policy to create an account.");
+      run(() => b.signUpWithEmail(name.trim(), email.trim(), password));
+    }
     if (mode === "reset")
       run(async () => {
         await b.resetPassword(email.trim());
@@ -124,12 +129,38 @@ export function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         )}
+        {mode === "signup" && (
+          <label className="flex items-start gap-2 text-sm text-muted">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              required
+            />
+            <span>
+              I agree to the{" "}
+              <Link href="/privacypolicy" target="_blank" className="text-accent underline">
+                privacy policy
+              </Link>
+              .
+            </span>
+          </label>
+        )}
         {error && <p className="text-sm text-danger">{error}</p>}
         {info && <p className="text-sm text-muted">{info}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary justify-center py-2">
           {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
         </button>
       </form>
+
+      <p className="mt-6 text-center text-xs text-muted">
+        By continuing (also with Google) you agree to the{" "}
+        <Link href="/privacypolicy" className="underline hover:text-text">
+          privacy policy
+        </Link>
+        . No ads, no tracking.
+      </p>
 
       <div className="mt-4 flex justify-between text-xs text-muted">
         {mode === "signin" ? (

@@ -1,7 +1,11 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import {
+  EmailAuthProvider,
   GoogleAuthProvider,
   connectAuthEmulator,
+  deleteUser,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
   createUserWithEmailAndPassword,
   getAuth,
   onAuthStateChanged,
@@ -166,6 +170,38 @@ export function createFirebaseBackend(): Backend {
     async getPublicProfiles(uids: string[]) {
       const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
       return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
+    },
+
+    reauthKind() {
+      const u = auth.currentUser;
+      if (!u) return "none";
+      return u.providerData.some((p) => p.providerId === "google.com") ? "google" : "password";
+    },
+
+    async deleteAccount(uid, { password, sharedCodes }) {
+      const u = auth.currentUser;
+      if (!u || u.uid !== uid) throw new Error("Not signed in.");
+      // Firebase only deletes a login that signed in recently, so confirm it's you first.
+      if (u.providerData.some((p) => p.providerId === "google.com")) {
+        await reauthenticateWithPopup(u, new GoogleAuthProvider());
+      } else {
+        if (!password) throw new Error("Enter your password to confirm.");
+        await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email ?? "", password));
+      }
+      // Then remove the data (while the rules still let you), and finally the login.
+      for (const t of TABLES) {
+        const snap = await getDocs(collection(db, "users", uid, t)).catch(() => null);
+        if (!snap) continue;
+        for (let i = 0; i < snap.docs.length; i += 450) {
+          const batch = writeBatch(db);
+          snap.docs.slice(i, i + 450).forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
+      }
+      await Promise.all(sharedCodes.map((c) => deleteDoc(doc(db, "shared", c)).catch(() => {})));
+      await deleteDoc(doc(db, "public_profiles", uid)).catch(() => {});
+      await deleteDoc(userDoc(uid));
+      await deleteUser(u);
     },
   };
 }

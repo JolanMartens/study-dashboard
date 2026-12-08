@@ -3,7 +3,17 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BookOpen, CalendarCheck, LayoutDashboard, LogOut, Search, Settings, Users } from "lucide-react";
+import {
+  BarChart3,
+  BookOpen,
+  CalendarCheck,
+  LayoutDashboard,
+  LogOut,
+  Search,
+  ShieldCheck,
+  Settings,
+  Users,
+} from "lucide-react";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider } from "./focus/TimerProvider";
 import { FocusLayer } from "./focus/FocusMode";
@@ -22,7 +32,7 @@ const NAV = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { loading, authReady, user, signOut, error, clearError } = useData();
+  const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
   const path = usePathname();
   const router = useRouter();
 
@@ -91,6 +101,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 {() => (
                   <>
                     <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
+                    <MenuItem onClick={() => router.push("/privacypolicy")}>
+                      <ShieldCheck size={14} /> Privacy policy
+                    </MenuItem>
                     <MenuItem onClick={signOut}>
                       <LogOut size={14} /> Sign out
                     </MenuItem>
@@ -100,6 +113,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
+        {profile && !profile.privacy_accepted_at && (
+          <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
+            <ShieldCheck size={16} className="text-accent" />
+            <span className="flex-1">
+              Study Dashboard now has a{" "}
+              <Link href="/privacypolicy" className="text-accent underline">
+                privacy policy
+              </Link>{" "}
+              explaining what is stored and your rights. Please read it.
+            </span>
+            <button
+              className="btn btn-primary py-1"
+              onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
+            >
+              OK, I agree
+            </button>
+          </div>
+        )}
         {error && (
           <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
             <span>{error}</span>

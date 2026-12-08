@@ -89,6 +89,13 @@ Open http://localhost:3000 and sign in with Google, or create an account with em
 
 Every push to `main` deploys automatically. Send the link to your friends and they can make an account.
 
+## Privacy and GDPR
+
+- A privacy policy lives at `/privacypolicy` and is linked from the sign-in page, the account menu and Settings. Set `NEXT_PUBLIC_PRIVACY_OWNER` (your name) and `NEXT_PUBLIC_PRIVACY_CONTACT` (an email address for privacy requests) in Vercel so the page shows who runs the app. The text is a template that matches how the app works; it isn't legal advice.
+- New accounts accept the policy when signing up (the time is saved on the account). Existing accounts see a one-time notice.
+- Settings > Privacy & your data has **Download my data** (everything as a JSON file) and **Delete my account** (removes all data, the Social summary, shared courses and the login).
+- No analytics, ads or tracking cookies, so no cookie banner is needed. YouTube embeds use youtube-nocookie.com.
+
 ## How privacy works
 
 - You never store passwords yourself. Google sign-in goes through Google, and email passwords are stored and hashed by Firebase.

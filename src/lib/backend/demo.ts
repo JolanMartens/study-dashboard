@@ -472,6 +472,12 @@ export function createDemoBackend(): Backend {
     signInWithEmail: signIn,
     signUpWithEmail: signIn,
     resetPassword: async () => {},
+    reauthKind: () => "none" as const,
+    async deleteAccount() {
+      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY]) localStorage.removeItem(k);
+      localStorage.setItem(KEY + "-signed-out", "1");
+      emit();
+    },
     async signOut() {
       localStorage.removeItem(KEY); // start fresh with sample data next time
       localStorage.setItem(KEY + "-signed-out", "1");

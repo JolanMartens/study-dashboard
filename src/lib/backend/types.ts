@@ -84,4 +84,12 @@ export interface Backend {
   /** null removes your public profile (stops sharing). */
   savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
+
+  /** How the signed-in user proves it's them again before deleting the account. */
+  reauthKind(): "google" | "password" | "none";
+  /**
+   * Deletes everything: all your data, your public profile, courses you shared, and the login itself.
+   * `password` is needed for email accounts (Firebase asks you to sign in again before deleting).
+   */
+  deleteAccount(uid: string, opts: { password?: string; sharedCodes: string[] }): Promise<void>;
 }

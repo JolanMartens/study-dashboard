@@ -100,6 +100,8 @@ interface DataApi extends State {
   ) => { added: string[]; skipped: string[] };
   addFriend: (code: string) => Promise<PublicProfile | null>;
   removeFriend: (uid: string) => void;
+  exportData: () => Record<string, unknown>;
+  deleteAccount: (password?: string) => Promise<void>;
 }
 
 /** The next due date for a recurring task. */
@@ -190,6 +192,8 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
   const month = now.getMonth();
   const profile = {
     ...DEFAULT_PROFILE,
+    // New accounts agreed to the privacy policy when signing up.
+    privacy_accepted_at: new Date().toISOString(),
     active_term_id: month >= 1 && month <= 6 ? s2 : s1,
   };
   return { profile, ops };
@@ -200,6 +204,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [profile, setProfileState] = useState<Profile | null>(null);
+  const profileRef = useRef(profile);
+  useEffect(() => {
+    profileRef.current = profile;
+  }, [profile]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const stateRef = useRef(state);
@@ -540,7 +548,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         .filter((c) => c.course_id === courseId)
         .sort(bySort)
         .map((c) => c.title);
-      return getBackend().shareCourse({
+      const code = await getBackend().shareCourse({
         owner: user.uid,
         ownerName: user.name ?? user.email ?? "A friend",
         name: course.name,
@@ -549,6 +557,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         chapters,
         created_at: new Date().toISOString(),
       });
+      setProfile({ shared_codes: [...(profileRef.current?.shared_codes ?? []), code] });
+      return code;
+    },
+    [user, setProfile],
+  );
+
+  /** Everything stored for this account, as one JSON file (GDPR: right of access / portability). */
+  const exportData = useCallback(() => {
+    const s = stateRef.current;
+    return {
+      exported_at: new Date().toISOString(),
+      account: { uid: user?.uid, email: user?.email, name: user?.name },
+      profile: profileRef.current,
+      ...s,
+    };
+  }, [user]);
+
+  const deleteAccount = useCallback(
+    async (password?: string) => {
+      if (!user) return;
+      await getBackend().deleteAccount(user.uid, {
+        password,
+        sharedCodes: profileRef.current?.shared_codes ?? [],
+      });
+      setState(EMPTY);
+      setProfileState(null);
     },
     [user],
   );
@@ -757,6 +791,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     shareCourse,
     importSharedCourse,
     importCourses,
+    exportData,
+    deleteAccount,
     addFriend,
     removeFriend,
   };

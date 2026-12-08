@@ -53,6 +53,10 @@ export interface Profile {
   plan_slots?: string[];
   plan_from?: string | null;
   plan_weekends?: boolean;
+  /** When this account accepted the privacy policy (GDPR record of consent). */
+  privacy_accepted_at?: string;
+  /** Codes of courses you shared, so deleting your account can remove them too. */
+  shared_codes?: string[];
 }
 
 export interface Context {

@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Check, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Check, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
+import { getBackend } from "@/lib/backend";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
 import type { Context, ContextType, TagColor } from "@/lib/types";
 import { SortableList } from "@/components/Sortable";
-import { ColorPicker, InlineEdit, Popover, Tag, confirmDelete } from "@/components/ui";
+import { ColorPicker, Field, InlineEdit, Modal, Popover, Tag, confirmDelete } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 
@@ -89,6 +91,8 @@ export default function SettingsPage() {
       <LayoutSection />
 
       <ContextsSection />
+
+      <PrivacySection />
     </div>
   );
 }
@@ -287,6 +291,106 @@ function LayoutSection() {
           ))}
         </div>
       </div>
+    </section>
+  );
+}
+
+function PrivacySection() {
+  const { exportData, deleteAccount, user } = useData();
+  const [confirming, setConfirming] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const kind = getBackend().reauthKind();
+
+  const download = () => {
+    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `study-dashboard-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const remove = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await deleteAccount(kind === "password" ? password : undefined);
+    } catch (e) {
+      const code = (e as { code?: string })?.code ?? "";
+      setErr(
+        code === "auth/invalid-credential" || code === "auth/wrong-password"
+          ? "That password isn't right."
+          : code === "auth/popup-closed-by-user"
+            ? "The Google window was closed. Try again to confirm it's you."
+            : e instanceof Error
+              ? e.message
+              : "Something went wrong.",
+      );
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-10 border-t border-line pt-8">
+      <h2 className="mb-1 font-semibold">Privacy &amp; your data</h2>
+      <p className="mb-4 text-sm text-muted">
+        Read how your data is handled in the{" "}
+        <Link href="/privacypolicy" className="text-accent underline">
+          privacy policy
+        </Link>
+        . You can take all your data with you or delete your account at any time.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button className="btn" onClick={download}>
+          <Download size={14} /> Download my data
+        </button>
+        <button className="btn text-danger" onClick={() => setConfirming(true)}>
+          <Trash2 size={14} /> Delete my account
+        </button>
+      </div>
+      {confirming && (
+        <Modal title="Delete your account?" onClose={() => !busy && setConfirming(false)} width={440}>
+          <p className="mb-3 text-sm">
+            This permanently deletes your account ({user?.email}) and everything in it: tasks, courses, chapters, notes,
+            exams, your plan, widgets, photos, study time, your Social summary and courses you shared. It can&apos;t be
+            undone.
+          </p>
+          <p className="mb-3 text-sm text-muted">Tip: download your data first if you want to keep a copy.</p>
+          <Field label='Type "delete" to confirm'>
+            <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
+          </Field>
+          {kind === "password" && (
+            <Field label="Your password">
+              <input
+                className="input"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </Field>
+          )}
+          {kind === "google" && (
+            <p className="mb-3 text-xs text-muted">A Google window will ask you to confirm it&apos;s you.</p>
+          )}
+          {err && <p className="mb-2 text-sm text-danger">{err}</p>}
+          <div className="flex justify-end gap-2">
+            <button className="btn" onClick={() => setConfirming(false)} disabled={busy}>
+              Cancel
+            </button>
+            <button
+              className="btn btn-primary !bg-[var(--danger)]"
+              disabled={busy || typed.trim().toLowerCase() !== "delete" || (kind === "password" && !password)}
+              onClick={remove}
+            >
+              {busy ? "Deleting…" : "Delete everything"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </section>
   );
 }

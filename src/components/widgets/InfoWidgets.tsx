@@ -777,8 +777,8 @@ function toEmbedUrl(raw: string) {
     return s;
   }
   if (url.hostname.includes("youtube.com") && url.searchParams.get("v"))
-    return `https://www.youtube.com/embed/${url.searchParams.get("v")}`;
-  if (url.hostname === "youtu.be") return `https://www.youtube.com/embed${url.pathname}`;
+    return `https://www.youtube-nocookie.com/embed/${url.searchParams.get("v")}`;
+  if (url.hostname === "youtu.be") return `https://www.youtube-nocookie.com/embed${url.pathname}`;
   if (url.hostname === "open.spotify.com" && !url.pathname.startsWith("/embed"))
     return `https://open.spotify.com/embed${url.pathname}`;
   return url.toString();
