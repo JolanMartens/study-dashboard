@@ -246,7 +246,7 @@ html[data-density="compact"] .card.p-4 {
     linear-gradient(#8fd17a, #5fae55);
 }
 .dp-bunny-hop .dp-bunny-body {
-  animation: dp-hop 0.7s ease-in-out 2;
+  animation: dp-hop 0.35s ease-in-out infinite;
 }
 @keyframes dp-hop {
   50% {

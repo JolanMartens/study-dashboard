@@ -115,6 +115,8 @@ function Stack({ items }: { items: ProgressItem[] }) {
 
 /** Bar share per second the bunny pulls: the same pace for a small step or a big one. */
 const PULL_SPEED = 0.07;
+/** Going back (after unticking something) is quicker: the bunny hops back and the bar follows. */
+const BACK_SPEED = PULL_SPEED * 4;
 
 /** Moves towards `target` at a steady speed; `moving` is true on the way. */
 function useSteady(target: number) {
@@ -133,7 +135,7 @@ function useSteady(target: number) {
       const dt = (now - last) / 1000;
       last = now;
       const d = target - cur.current;
-      const step = PULL_SPEED * dt;
+      const step = (d < 0 ? BACK_SPEED : PULL_SPEED) * dt;
       cur.current = Math.abs(d) <= step ? target : cur.current + Math.sign(d) * step;
       setShown(cur.current);
       if (cur.current !== target) raf = requestAnimationFrame(tick);
@@ -164,8 +166,8 @@ function BunnyBar({ p, total, done }: { p: number; total: number; done: number }
             strokeLinecap="round"
           />
         </svg>
-        <div className="ml-2.5">
-          <Bunny state={moving && forward ? "pull" : "idle"} />
+        <div className="ml-2.5" style={{ transform: moving && !forward ? "scaleX(-1)" : undefined }}>
+          <Bunny state={moving ? (forward ? "pull" : "hop") : "idle"} />
         </div>
       </div>
     </div>
