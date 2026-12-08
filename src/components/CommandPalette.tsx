@@ -21,6 +21,7 @@ import {
   Users,
   Eye,
   LayoutGrid,
+  Sun,
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { THEMES } from "@/lib/themes";
@@ -100,6 +101,13 @@ function Palette_({ onClose }: { onClose: () => void }) {
         label: "Timetable",
         icon: <CalendarDays size={15} />,
         run: () => go("/timetable"),
+      },
+      {
+        id: "nav-/day",
+        group: "Go to",
+        label: "My Day",
+        icon: <Sun size={15} />,
+        run: () => go("/day"),
       },
       {
         id: "nav-/exams",

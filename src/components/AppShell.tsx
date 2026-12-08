@@ -11,6 +11,7 @@ import {
   CalendarCheck,
   CalendarDays,
   LayoutDashboard,
+  Sun,
   LogOut,
   Search,
   ShieldCheck,
@@ -29,6 +30,7 @@ import { Popover, MenuItem } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/day", label: "My Day", icon: Sun },
   { href: "/courses", label: "Courses", icon: BookOpen },
   { href: "/timetable", label: "Timetable", icon: CalendarDays },
   { href: "/exams", label: "Exams", icon: CalendarCheck },

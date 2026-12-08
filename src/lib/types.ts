@@ -31,7 +31,7 @@ export type WidgetType =
   | "panic";
 
 /** Where a widget sits on the dashboard. */
-export type WidgetZone = "right" | "left" | "top" | "bottom";
+export type WidgetZone = "right" | "left" | "top" | "bottom" | "day";
 export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
 export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
@@ -72,6 +72,17 @@ export interface Profile {
   plan_dim_done?: boolean;
   /** What the exam planner works with. Default: chapters. */
   plan_what?: "chapters" | "lessons" | "both";
+  /** My Day: show tasks this many days before they're due (-1 = never). Default 1. */
+  day_tasks?: number;
+  /** My Day: move unfinished week planner blocks from earlier days to today. */
+  day_rollover?: boolean;
+  day_clouds?: boolean;
+  /** My Day: the whole mountain scene, or a thin strip. */
+  day_view?: "mountain" | "strip";
+  /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
+  day_sidebar?: "dashboard" | "own" | "none";
+  /** Week planner: week or month view. */
+  week_view?: "week" | "month";
   /** New and untouched courses show lessons too. */
   lessons_default?: boolean;
   /** Add lessons from your timetable automatically. */
@@ -348,6 +359,8 @@ export interface PlanBlock {
   chapter_id: string | null;
   /** Set when the block is about a lesson instead of a chapter. */
   lesson_id?: string | null;
+  /** "week" for the week planner (My Day); missing for the exam planner. */
+  plan?: "week";
   kind: "study" | "review" | "custom";
   text?: string;
   done: boolean;

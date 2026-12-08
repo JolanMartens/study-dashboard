@@ -256,6 +256,7 @@ const ZONE_LABEL: Record<WidgetZone, string> = {
   left: "Left sidebar",
   top: "Top bar",
   bottom: "Bottom bar",
+  day: "My Day sidebar",
 };
 
 /** The zone a widget really shows in: zones that are turned off fall back to the right sidebar. */
@@ -266,6 +267,7 @@ export function useZoneOf() {
     if (z === "left" && !profile?.left_bar) return "right";
     if (z === "top" && !profile?.top_bar) return "right";
     if (z === "bottom" && !profile?.bottom_bar) return "right";
+    // My Day widgets only show on My Day (and stay hidden while it uses another sidebar).
     return z;
   };
 }
@@ -364,7 +366,7 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
           {items.map((w) => (
             <SortableWidget key={w.id} widget={w} bar={bar} />
           ))}
-          {items.length === 0 && zone !== "right" && (
+          {items.length === 0 && zone !== "right" && zone !== "day" && (
             <div className="flex min-h-20 flex-1 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-muted">
               {ZONE_LABEL[zone]}: drag widgets here or add one
             </div>
@@ -467,6 +469,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     ...(profile?.left_bar ? (["left"] as const) : []),
     ...(profile?.top_bar ? (["top"] as const) : []),
     ...(profile?.bottom_bar ? (["bottom"] as const) : []),
+    ...(profile?.day_sidebar === "own" ? (["day"] as const) : []),
   ];
 
   // Drag the corner to resize. Double-click it to go back to the natural size.
