@@ -76,9 +76,8 @@ export interface Profile {
   day_tasks?: number;
   /** My Day: move unfinished week planner blocks from earlier days to today. */
   day_rollover?: boolean;
-  day_clouds?: boolean;
-  /** My Day: the whole mountain scene, or a thin strip. */
-  day_view?: "mountain" | "strip";
+  /** My Day: how today's progress is drawn. Default: segments. */
+  day_progress?: "simple" | "segments" | "liquid" | "stack" | "bunny";
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
   day_sidebar?: "dashboard" | "own" | "none";
   /** Week planner: week or month view. */

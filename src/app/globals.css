@@ -171,166 +171,168 @@ html[data-density="compact"] .card.p-4 {
   display: inline;
 }
 
-/* My Day mountain: small looping animations. Off for people who prefer less motion. */
-.mtn .mtn-anim {
-  transform-box: fill-box;
-  transform-origin: center;
+/* My Day progress styles */
+.dp-pop {
+  animation: dp-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.mtn-drift {
-  animation: mtn-drift linear infinite;
-}
-@keyframes mtn-drift {
-  from {
-    transform: translateX(0);
+@keyframes dp-pop {
+  0% {
+    transform: scaleY(0.4);
   }
-  to {
-    transform: translateX(560px);
-  }
-}
-.mtn-bob {
-  animation: mtn-bob 0.45s ease-in-out infinite;
-}
-@keyframes mtn-bob {
-  50% {
-    transform: translateY(-1.5px);
-  }
-}
-.mtn-twinkle {
-  animation: mtn-twinkle 3s ease-in-out infinite;
-}
-@keyframes mtn-twinkle {
-  50% {
-    opacity: 0.3;
-  }
-}
-.mtn-flag {
-  transform-origin: left center;
-  animation: mtn-flag 1.6s ease-in-out infinite;
-}
-@keyframes mtn-flag {
-  50% {
-    transform: scaleX(0.8) skewY(4deg);
-  }
-}
-.mtn-smoke {
-  animation: mtn-smoke 3s ease-out infinite;
-}
-@keyframes mtn-smoke {
-  from {
-    transform: translate(0, 0) scale(0.6);
-    opacity: 0.8;
-  }
-  to {
-    transform: translate(4px, -14px) scale(1.6);
-    opacity: 0;
-  }
-}
-.mtn-drop {
-  animation: mtn-drop 1.1s ease-in infinite;
-}
-@keyframes mtn-drop {
-  from {
-    transform: translate(0, 0);
-    opacity: 1;
-  }
-  to {
-    transform: translate(var(--dx, 0), 11px);
-    opacity: 0;
-  }
-}
-.mtn-hop {
-  animation: mtn-hop 4s ease-in-out infinite;
-}
-@keyframes mtn-hop {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  10% {
-    transform: translate(6px, -6px);
-  }
-  20% {
-    transform: translate(12px, 0);
-  }
-  30% {
-    transform: translate(18px, -6px);
-  }
-  40%,
   60% {
-    transform: translate(24px, 0) scaleX(1);
+    transform: scaleY(1.7);
   }
-  62% {
-    transform: translate(24px, 0) scaleX(-1);
-  }
-  80% {
-    transform: translate(10px, -5px) scaleX(-1);
-  }
-  98% {
-    transform: translate(0, 0) scaleX(-1);
+  100% {
+    transform: scaleY(1);
   }
 }
-.mtn-walk {
-  animation: mtn-walk 9s ease-in-out infinite;
+.dp-shine {
+  overflow: hidden;
+  border-radius: 9999px;
 }
-@keyframes mtn-walk {
+.dp-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.6) 50%, transparent 70%);
+  transform: translateX(-100%);
+  animation: dp-shine 2.4s ease-in-out infinite;
+}
+@keyframes dp-shine {
+  60%,
+  100% {
+    transform: translateX(100%);
+  }
+}
+.dp-grow {
+  transform-origin: left;
+  animation: dp-grow 0.5s ease-out;
+}
+@keyframes dp-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.dp-wave {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='16'%3E%3Cpath d='M0 4 Q10 0 20 4 T40 4 V0 H0 Z' fill='white' fill-opacity='0.35'/%3E%3C/svg%3E");
+  background-repeat: repeat-x;
+  background-size: 40px 16px;
+  animation: dp-wave 2.2s linear infinite;
+}
+@keyframes dp-wave {
+  to {
+    background-position-x: 40px;
+  }
+}
+.dp-bubbles {
+  background-image:
+    radial-gradient(circle at 20% 70%, rgb(255 255 255 / 0.35) 0 1.5px, transparent 2px),
+    radial-gradient(circle at 60% 40%, rgb(255 255 255 / 0.3) 0 1px, transparent 1.5px),
+    radial-gradient(circle at 85% 75%, rgb(255 255 255 / 0.3) 0 1.2px, transparent 1.8px);
+  background-size: 46px 16px;
+  animation: dp-bubbles 3s linear infinite;
+}
+@keyframes dp-bubbles {
+  to {
+    background-position-y: -16px;
+  }
+}
+.dp-liquid {
+  box-shadow: inset 0 -3px 4px rgb(0 0 0 / 0.08);
+}
+.dp-grass {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / 0.18) 5px 6px),
+    linear-gradient(#8fd17a, #5fae55);
+}
+.dp-roam {
+  animation: dp-roam 9s ease-in-out infinite;
+}
+@keyframes dp-roam {
   0%,
   100% {
-    transform: translateX(0) scaleX(1);
+    left: 0;
+    transform: scaleX(1);
   }
   45% {
-    transform: translateX(22px) scaleX(1);
+    left: calc(100% - 26px);
+    transform: scaleX(1);
   }
   50% {
-    transform: translateX(22px) scaleX(-1);
+    left: calc(100% - 26px);
+    transform: scaleX(-1);
   }
   95% {
-    transform: translateX(0) scaleX(-1);
+    left: 0;
+    transform: scaleX(-1);
   }
 }
-.mtn-graze {
-  animation: mtn-graze 5s ease-in-out infinite;
+.dp-bunny-hop .dp-bunny-body {
+  animation: dp-hop 0.55s ease-in-out infinite;
 }
-@keyframes mtn-graze {
-  40%,
-  60% {
-    transform: rotate(6deg);
+@keyframes dp-hop {
+  50% {
+    transform: translateY(-5px);
   }
 }
-.mtn-heart {
-  animation: mtn-heart 1.8s ease-out infinite;
+.dp-bunny-idle .dp-bunny-ears {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: dp-ears 3.5s ease-in-out infinite;
 }
-@keyframes mtn-heart {
-  from {
-    transform: translateY(0) scale(0.6);
-    opacity: 0;
+@keyframes dp-ears {
+  0%,
+  85%,
+  100% {
+    transform: rotate(0);
   }
-  30% {
-    opacity: 1;
+  90% {
+    transform: rotate(-10deg);
   }
+}
+.dp-bunny-pull .dp-bunny-body {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: dp-pull 0.28s ease-in-out infinite;
+}
+@keyframes dp-pull {
+  0%,
+  100% {
+    transform: rotate(10deg) translateX(0);
+  }
+  50% {
+    transform: rotate(14deg) translateX(1.5px);
+  }
+}
+.dp-bunny-pull .dp-bunny-leg,
+.dp-bunny-pull .dp-bunny-paw {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dp-legs 0.14s linear infinite alternate;
+}
+@keyframes dp-legs {
   to {
-    transform: translateY(-10px) scale(1.1);
-    opacity: 0;
+    transform: translateX(-2px);
   }
 }
-.mtn-birds {
-  animation: mtn-birds 40s linear infinite;
+.dp-sprite {
+  animation-name: dp-sprite;
+  animation-iteration-count: infinite;
 }
-@keyframes mtn-birds {
-  from {
-    transform: translateX(-40px);
-  }
+@keyframes dp-sprite {
   to {
-    transform: translateX(460px);
+    background-position-x: var(--dp-end);
   }
-}
-.mtn-shimmer {
-  animation: mtn-twinkle 4s ease-in-out infinite;
-}
-[data-mode="dark"] .mtn {
-  filter: brightness(0.88) saturate(0.95);
 }
 @media (prefers-reduced-motion: reduce) {
-  .mtn .mtn-anim {
+  .dp-pop,
+  .dp-grow,
+  .dp-shine::after,
+  .dp-wave,
+  .dp-bubbles,
+  .dp-roam,
+  .dp-sprite,
+  .dp-bunny * {
     animation: none !important;
   }
 }

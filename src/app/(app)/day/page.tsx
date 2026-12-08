@@ -3,18 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import {
-  ArrowRight,
-  CalendarRange,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Maximize2,
-  Minimize2,
-  Mountain as MountainIcon,
-  Settings2,
-  Trash2,
-} from "lucide-react";
+import { ArrowRight, CalendarRange, Check, ChevronLeft, ChevronRight, Activity, Settings2, Trash2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, addDays } from "@/lib/plan";
@@ -22,7 +11,7 @@ import { tagBg, tagFg } from "@/lib/constants";
 import type { PlanBlock, Task } from "@/lib/types";
 import { Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { Mountain, MountainStrip } from "@/components/day/Mountain";
+import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import {
   AddBlock,
   CalendarGrid,
@@ -90,9 +79,8 @@ export default function MyDayPage() {
 type Item = { kind: "block"; block: PlanBlock; source: "planned" | "exam" } | { kind: "task"; task: Task };
 
 function Today() {
-  const { blocks, tasks, profile, update } = useData();
+  const { blocks, tasks, courses, profile, update } = useData();
   const [date, setDate] = useState(todayISO);
-  const [whole, setWhole] = useState(false);
   const today = todayISO();
   const ahead = profile?.day_tasks ?? 1;
 
@@ -134,6 +122,16 @@ function Today() {
   const all = groups.flatMap((g) => g.items);
   const isDone = (i: Item) => (i.kind === "block" ? i.block.done : i.task.status === "done");
   const done = all.filter(isDone).length;
+  const progressItems: ProgressItem[] = all.map((i) => {
+    const courseId = i.kind === "block" ? i.block.course_id : i.task.course_id;
+    const course = courses.find((c) => c.id === courseId);
+    return {
+      id: i.kind === "block" ? i.block.id : i.task.id,
+      done: isDone(i),
+      color: course?.color ?? null,
+      label: course?.name,
+    };
+  });
 
   return (
     <div>
@@ -153,30 +151,14 @@ function Today() {
         <span className="ml-auto text-sm text-muted">{date === today && longDay(date)}</span>
       </div>
 
-      <div className="card mb-6 p-3">
-        {profile?.day_view === "strip" ? (
-          <MountainStrip done={done} total={all.length} />
-        ) : (
-          <div className="relative">
-            <Mountain day={date} done={done} total={all.length} clouds={profile?.day_clouds !== false} whole={whole} />
-            <button
-              className="absolute top-2 right-2 rounded-md bg-surface/80 p-1 text-muted backdrop-blur hover:text-text"
-              onClick={() => setWhole((w) => !w)}
-              title={whole ? "Follow the climber" : "See the whole mountain"}
-            >
-              {whole ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-            </button>
-          </div>
-        )}
-        <div className="mt-2 flex items-center gap-2 px-1 text-sm">
-          <span className="font-medium">
-            {all.length === 0
-              ? "Nothing planned yet"
-              : done === all.length
-                ? "All done. Enjoy the view."
-                : `${done} of ${all.length} done`}
-          </span>
-          {all.length > 0 && done < all.length && <span className="text-muted">· {all.length - done} to go</span>}
+      <div className="card mb-6 px-4 py-3">
+        <DayProgress items={progressItems} style={profile?.day_progress ?? "segments"} />
+        <div className="mt-1.5 text-xs text-muted">
+          {all.length === 0
+            ? "Nothing planned yet. Add something below or plan ahead in the Planner."
+            : done === all.length
+              ? "All done for today. Nice work."
+              : `${all.length - done} to go`}
         </div>
       </div>
 
@@ -458,20 +440,15 @@ function DaySettings() {
           </label>
 
           <div className="mt-3 mb-1 flex items-center gap-1 text-xs font-medium text-muted">
-            <MountainIcon size={12} /> Progress
+            <Activity size={12} /> Progress style
           </div>
-          <div className="mb-1 flex gap-1">
-            {choice("Mountain", profile?.day_view !== "strip", () => setProfile({ day_view: "mountain" }))}
-            {choice("Thin strip", profile?.day_view === "strip", () => setProfile({ day_view: "strip" }))}
+          <div className="mb-1 flex flex-wrap gap-1">
+            {PROGRESS_STYLES.map((st) =>
+              choice(st.label, (profile?.day_progress ?? "segments") === st.id, () =>
+                setProfile({ day_progress: st.id }),
+              ),
+            )}
           </div>
-          <label className="flex items-center gap-2 py-1">
-            <input
-              type="checkbox"
-              checked={profile?.day_clouds !== false}
-              onChange={(e) => setProfile({ day_clouds: e.target.checked })}
-            />
-            Drifting clouds
-          </label>
 
           <div className="mt-3 mb-1 flex items-center gap-1 text-xs font-medium text-muted">
             <CalendarRange size={12} /> Sidebar
