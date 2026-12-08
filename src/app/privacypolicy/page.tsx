@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
+import { StackedLogo } from "@/components/Logo";
 
 export const metadata: Metadata = {
-  title: "Privacy policy · Study Dashboard",
+  title: "Privacy policy · studydough",
 };
 
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
-const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs this Study Dashboard";
+const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
 const UPDATED = "8 December 2026";
 
@@ -27,14 +27,14 @@ export default function PrivacyPolicyPage() {
   return (
     <div className="min-h-screen bg-bg">
       <div className="mx-auto max-w-2xl px-5 py-10 leading-relaxed [&_li]:mb-1 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
-        <Link href="/" className="mb-8 flex items-center gap-2 font-semibold">
-          <Logo size={24} /> Study Dashboard
+        <Link href="/" className="mb-8 inline-flex" aria-label="studydough home">
+          <StackedLogo width={150} />
         </Link>
         <h1 className="page-title mb-1 text-3xl font-bold">Privacy policy</h1>
         <p className="text-sm text-muted">Last updated: {UPDATED}</p>
 
         <p>
-          Study Dashboard is a small, non-commercial study planner used by a group of friends. This page explains what
+          studydough is a small, non-commercial study planner used by a group of friends. This page explains what
           personal data it stores, why, who helps process it, and what your rights are under the General Data Protection
           Regulation (GDPR). In short: your data is only used to run the app for you. There are no ads, no analytics and
           no selling of data.
@@ -163,10 +163,10 @@ export default function PrivacyPolicyPage() {
 
         <H>7. Cookies and local storage</H>
         <p>
-          Study Dashboard uses no advertising, analytics or tracking cookies, so there is no cookie banner. It only
-          stores what is strictly needed for the app to work, in your browser&apos;s local storage: your sign-in session
-          (kept by Firebase), an offline copy of your data so the app loads fast, and preferences such as your theme and
-          focus timer state. Embedded content you add yourself may set its own cookies.
+          studydough uses no advertising, analytics or tracking cookies, so there is no cookie banner. It only stores
+          what is strictly needed for the app to work, in your browser&apos;s local storage: your sign-in session (kept
+          by Firebase), an offline copy of your data so the app loads fast, and preferences such as your theme and focus
+          timer state. Embedded content you add yourself may set its own cookies.
         </p>
 
         <H>8. Security</H>
@@ -177,7 +177,7 @@ export default function PrivacyPolicyPage() {
         </p>
 
         <H>9. Children</H>
-        <p>Study Dashboard is meant for students and isn&apos;t intended for children under 13.</p>
+        <p>studydough is meant for students and isn&apos;t intended for children under 13.</p>
 
         <H>10. Changes</H>
         <p>

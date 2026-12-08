@@ -1,4 +1,6 @@
-# 📚 Study Dashboard
+<p align="center"><img src="public/brand/stacked-light.png" alt="studydough" width="240"></p>
+
+# studydough
 
 A website version of my Notion study dashboard: tasks, courses with chapters and a sidebar of widgets you can customize. Friends sign in with Google or with an email and password. Each person only sees their own data.
 

@@ -1,28 +1,35 @@
-/** The app icon: an open book with a check mark, on the accent-to-purple gradient. Same drawing as src/app/icon.svg. */
+/* eslint-disable @next/next/no-img-element */
+/*
+ * studydough brand. Files live in public/brand/:
+ *   wordmark-light/-dark  horizontal "studydough" (dark letters for light themes, cream letters for dark themes)
+ *   stacked-light/-dark   the scoop above the word (sign-in and privacy pages)
+ *   mark                  the cookie-dough scoop on its own
+ * The right version is picked by CSS (see .brand-on-light / .brand-on-dark in globals.css).
+ */
+
+/** The cookie-dough scoop on its own. */
 export function Logo({ size = 24 }: { size?: number }) {
+  return <img src="/brand/mark.png" alt="" width={size} height={Math.round(size * 0.8)} className="shrink-0" />;
+}
+
+/** The horizontal "studydough" wordmark. */
+export function Wordmark({ height = 24 }: { height?: number }) {
+  const width = Math.round((height * 512) / 112);
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden className="shrink-0">
-      <defs>
-        <linearGradient id="logo-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#4F7CFF" />
-          <stop offset="1" stopColor="#9B5CFF" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="15" fill="url(#logo-g)" />
-      <path
-        d="M32 21c-4.5-3.2-10.3-4.2-16-3v26c5.7-1.2 11.5-.2 16 3 4.5-3.2 10.3-4.2 16-3V18c-5.7-1.2-11.5-.2-16 3z"
-        fill="#fff"
-        fillOpacity=".95"
-      />
-      <path d="M32 21v26" stroke="#7A6BFF" strokeWidth="2" />
-      <path
-        d="M37.5 33.5l3.5 3.5 6.5-7.5"
-        fill="none"
-        stroke="#22C55E"
-        strokeWidth="4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <span className="inline-flex shrink-0" style={{ height }}>
+      <img src="/brand/wordmark-light.png" alt="studydough" width={width} height={height} className="brand-on-light" />
+      <img src="/brand/wordmark-dark.png" alt="studydough" width={width} height={height} className="brand-on-dark" />
+    </span>
+  );
+}
+
+/** The scoop above the word, for the sign-in and privacy pages. */
+export function StackedLogo({ width = 200 }: { width?: number }) {
+  const height = Math.round((width * 398) / 640);
+  return (
+    <span className="inline-flex shrink-0" style={{ width, height }}>
+      <img src="/brand/stacked-light.png" alt="studydough" width={width} height={height} className="brand-on-light" />
+      <img src="/brand/stacked-dark.png" alt="studydough" width={width} height={height} className="brand-on-dark" />
+    </span>
   );
 }

@@ -155,3 +155,14 @@ html[data-density="compact"] .card.p-4 {
     margin: 12mm;
   }
 }
+
+/* studydough logo: dark letters on light themes, cream letters on dark themes */
+.brand-on-dark {
+  display: none;
+}
+[data-mode="dark"] .brand-on-light {
+  display: none;
+}
+[data-mode="dark"] .brand-on-dark {
+  display: inline;
+}

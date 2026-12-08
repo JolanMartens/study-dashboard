@@ -17,7 +17,7 @@ import {
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider } from "./focus/TimerProvider";
 import { FocusLayer } from "./focus/FocusMode";
-import { Logo } from "./Logo";
+import { Logo, Wordmark } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
@@ -53,8 +53,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
           <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
             <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
-              <Logo size={22} />
-              <span className="hidden md:inline">Study Dashboard</span>
+              <span className="hidden sm:inline-flex">
+                <Wordmark height={24} />
+              </span>
+              <span className="sm:hidden">
+                <Logo size={26} />
+              </span>
             </Link>
             <nav className="flex gap-1">
               {NAV.map(({ href, label, icon: Icon }) => {
@@ -117,7 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
             <ShieldCheck size={16} className="text-accent" />
             <span className="flex-1">
-              Study Dashboard now has a{" "}
+              studydough now has a{" "}
               <Link href="/privacypolicy" className="text-accent underline">
                 privacy policy
               </Link>{" "}

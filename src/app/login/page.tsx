@@ -1,3 +1,4 @@
+import { StackedLogo } from "@/components/Logo";
 import { LoginForm } from "./LoginForm";
 
 export default function LoginPage() {
@@ -5,8 +6,9 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="card w-full max-w-sm p-8">
         <div className="mb-6 text-center">
-          <div className="mb-2 text-4xl">📚</div>
-          <h1 className="mb-1 text-2xl font-bold">Study Dashboard</h1>
+          <h1 className="mb-2 flex justify-center">
+            <StackedLogo width={190} />
+          </h1>
           <p className="text-sm text-muted">Tasks, courses and progress in one place.</p>
         </div>
         <LoginForm />

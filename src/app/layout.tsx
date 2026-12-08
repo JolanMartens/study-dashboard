@@ -6,7 +6,7 @@ import { SetupNotice } from "@/components/SetupNotice";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Study Dashboard",
+  title: "studydough",
   description: "Tasks, courses and progress in one place",
 };
 
