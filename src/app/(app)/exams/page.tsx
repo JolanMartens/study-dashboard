@@ -1,6 +1,6 @@
 "use client";
 
-import { tagBg, tagFg } from "@/lib/constants";
+import { isCustomColor, tagBg, tagFg } from "@/lib/constants";
 import { useState } from "react";
 import {
   DndContext,
@@ -35,8 +35,8 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, isRestDay, planDays, restWeekdays } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
-import type { Chapter, Course, Exam, PlanBlock } from "@/lib/types";
-import { Field, Modal, Popover } from "@/components/ui";
+import type { Chapter, Course, Exam, PlanBlock, TagColor } from "@/lib/types";
+import { ColorPicker, Field, Modal, Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 
@@ -430,8 +430,26 @@ function PlanSettings() {
           <p className="mt-1 text-xs text-muted">Block out a single day from its day view.</p>
 
           <div className="mt-4 mb-1 text-xs font-medium text-muted">Look</div>
-          <PlanToggle label="Exam days: red background" k="plan_exam_fill" />
-          <PlanToggle label="Exam days: red border" k="plan_exam_border" />
+          <div className="mb-1 text-sm">Exam day color</div>
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setProfile({ plan_exam_color: null })}
+              title="Theme color"
+              className={`h-6 rounded-full border-2 px-2 text-xs ${
+                !profile?.plan_exam_color ? "border-accent" : "border-transparent"
+              } bg-accent text-accent-fg`}
+            >
+              Theme
+            </button>
+            <ColorPicker
+              round
+              value={profile?.plan_exam_color ?? ("" as TagColor)}
+              onChange={(c) => setProfile({ plan_exam_color: c })}
+            />
+          </div>
+          <PlanToggle label="Exam days: colored background" k="plan_exam_fill" />
+          <PlanToggle label="Exam days: colored border" k="plan_exam_border" />
           <PlanToggle label="Fade blocks you ticked off" k="plan_dim_done" />
           <PlanToggle
             label="Hide Saturday and Sunday"
@@ -469,22 +487,26 @@ function PlanToggle({ label, k, def = true, hint }: { label: string; k: PlanFlag
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** The exam's course icon in the course color, on a small light badge so it reads on the red label. */
+/** The exam's course icon in the course color. */
 function ExamIcon({ courseId, size }: { courseId: string | null; size: number }) {
   const { courses } = useData();
   const c = courses.find((x) => x.id === courseId);
   return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-[4px] bg-surface"
-      style={{ width: size + 5, height: size + 5 }}
-    >
-      {c ? (
-        <Icon value={c.icon} size={size} color={tagFg(c.color)} />
-      ) : (
-        <CalendarClock size={size} style={{ color: "var(--st-todo-fg)" }} />
-      )}
+    <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size + 2, height: size + 2 }}>
+      {c ? <Icon value={c.icon} size={size} color={tagFg(c.color)} /> : <CalendarClock size={size} />}
     </span>
   );
+}
+
+/** Colors for exam days: the theme accent unless you picked one in Plan settings. */
+function examColors(c: TagColor | null | undefined) {
+  const solid = !c ? "var(--accent)" : isCustomColor(c) ? c : tagFg(c);
+  return {
+    solid,
+    on: c ? "#fff" : "var(--accent-fg)",
+    soft: `color-mix(in srgb, ${solid} 14%, var(--surface))`,
+    text: `color-mix(in srgb, ${solid} 75%, var(--text))`,
+  };
 }
 
 function mondayOf(iso: string) {
@@ -567,6 +589,7 @@ function DayCell({
   const d = new Date(date + "T12:00");
   const showMonth = d.getDate() === 1 || firstOfRow;
   const examDay = dayExams.length > 0;
+  const ex = examColors(profile?.plan_exam_color);
   return (
     <div
       className={`relative flex min-h-32 flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
@@ -575,8 +598,8 @@ function DayCell({
       style={
         examDay && (profile?.plan_exam_fill !== false || profile?.plan_exam_border !== false)
           ? {
-              background: profile?.plan_exam_fill !== false ? "var(--st-todo-bg)" : undefined,
-              boxShadow: profile?.plan_exam_border !== false ? "inset 0 0 0 2px var(--st-todo)" : undefined,
+              background: profile?.plan_exam_fill !== false ? ex.soft : undefined,
+              boxShadow: profile?.plan_exam_border !== false ? `inset 0 0 0 2px ${ex.solid}` : undefined,
             }
           : rest
             ? {
@@ -610,8 +633,8 @@ function DayCell({
         <button
           key={e.id}
           onClick={onOpen}
-          className="mx-1.5 mt-1 flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold text-white"
-          style={{ background: "var(--st-todo)" }}
+          className="mx-1.5 mt-1 flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold"
+          style={{ background: ex.solid, color: ex.on }}
           title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
         >
           <ExamIcon courseId={e.course_id} size={11} />
@@ -670,6 +693,7 @@ function DayModal({
 }) {
   const { exams, blocks, courses, profile, setProfile } = useData();
   const dayExams = exams.filter((e) => e.date === date);
+  const ex = examColors(profile?.plan_exam_color);
   const weekdayRest = restWeekdays(profile).includes(new Date(date + "T12:00").getDay());
   const dateRest = !!profile?.plan_rest_dates?.includes(date);
   const toggleRest = () => {
@@ -711,7 +735,7 @@ function DayModal({
           <div
             key={e.id}
             className="mb-3 flex items-center gap-3 rounded-lg px-3 py-2"
-            style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+            style={{ background: ex.soft, color: ex.text }}
           >
             <ExamIcon courseId={e.course_id} size={18} />
             <div className="min-w-0 flex-1">

@@ -69,6 +69,8 @@ export interface Profile {
   plan_review_day?: boolean;
   plan_hide_weekends?: boolean;
   plan_dim_done?: boolean;
+  /** Exam day color; null means the theme accent. */
+  plan_exam_color?: TagColor | null;
   /** Show your upcoming exam dates to friends on the Social tab. */
   share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */

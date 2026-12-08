@@ -261,7 +261,8 @@ function CourseModal({
   period?: Period;
   onClose: () => void;
 }) {
-  const { insert, update, remove, courses } = useData();
+  const { insert, update, remove, courses, chapters } = useData();
+  const existing = course ? chapters.filter((ch) => ch.course_id === course.id) : [];
   const [name, setName] = useState(course?.name ?? "");
   const [icon, setIcon] = useState(course?.icon ?? "📘");
   const [color, setColor] = useState(course?.color ?? "blue");
@@ -269,9 +270,27 @@ function CourseModal({
   const [note, setNote] = useState(course?.note ?? "");
   const [chaptersText, setChaptersText] = useState("");
 
+  const addChapters = (courseId: string, start: number) =>
+    chaptersText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .forEach((title, i) =>
+        insert("chapters", {
+          course_id: courseId,
+          title,
+          status: "todo",
+          sort: start + i + 1,
+        }),
+      );
+
   const save = () => {
     if (!name.trim()) return;
     if (course) {
+      addChapters(
+        course.id,
+        existing.reduce((m, ch) => Math.max(m, ch.sort ?? 0), 0),
+      );
       update("courses", course.id, {
         name: name.trim(),
         icon,
@@ -289,18 +308,7 @@ function CourseModal({
         note,
         sort: nextSort(courses),
       });
-      chaptersText
-        .split("\n")
-        .map((l) => l.trim())
-        .filter(Boolean)
-        .forEach((title, i) =>
-          insert("chapters", {
-            course_id: c.id,
-            title,
-            status: "todo",
-            sort: i + 1,
-          }),
-        );
+      addChapters(c.id, 0);
     }
     onClose();
   };
@@ -335,16 +343,24 @@ function CourseModal({
       <Field label="Color">
         <ColorPicker value={color} onChange={setColor} />
       </Field>
-      {!course && (
-        <Field label="Chapters (one per line, optional)">
-          <textarea
-            className="input min-h-[100px] text-sm"
-            placeholder={"Chapter 1: Introduction\nChapter 2: …"}
-            value={chaptersText}
-            onChange={(e) => setChaptersText(e.target.value)}
-          />
-        </Field>
-      )}
+      <Field
+        label={
+          course
+            ? `Add chapters (one per line, added after the ${existing.length} you have)`
+            : "Chapters (one per line, optional)"
+        }
+      >
+        <textarea
+          className="input min-h-[100px] text-sm"
+          placeholder={
+            course
+              ? `Chapter ${existing.length + 1}: …\nChapter ${existing.length + 2}: …`
+              : "Chapter 1: Introduction\nChapter 2: …"
+          }
+          value={chaptersText}
+          onChange={(e) => setChaptersText(e.target.value)}
+        />
+      </Field>
       <Field label="Note">
         <textarea className="input min-h-[70px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
