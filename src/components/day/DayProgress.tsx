@@ -22,24 +22,6 @@ export interface ProgressItem {
   label?: string;
 }
 
-/** True for a moment after `value` goes up (to play a small "pull" or "pop"). */
-function useBump(value: number, ms = 900) {
-  const [bump, setBump] = useState(false);
-  const prev = useRef(value);
-  useEffect(() => {
-    const up = value > prev.current;
-    prev.current = value;
-    if (!up) return;
-    const on = setTimeout(() => setBump(true), 0);
-    const off = setTimeout(() => setBump(false), ms);
-    return () => {
-      clearTimeout(on);
-      clearTimeout(off);
-    };
-  }, [value, ms]);
-  return bump;
-}
-
 /** Today's progress in one of a few styles. Kept low so it doesn't take over the page. */
 export function DayProgress({ items, style }: { items: ProgressItem[]; style: ProgressStyle }) {
   const total = items.length;
@@ -131,36 +113,51 @@ function Stack({ items }: { items: ProgressItem[] }) {
   );
 }
 
+/** Bar share per second the bunny pulls: the same pace for a small step or a big one. */
+const PULL_SPEED = 0.07;
+
+/** Moves towards `target` at a steady speed; `moving` is true on the way. */
+function useSteady(target: number) {
+  const [shown, setShown] = useState(target);
+  const cur = useRef(target);
+  useEffect(() => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      cur.current = target;
+      const t = setTimeout(() => setShown(target), 0);
+      return () => clearTimeout(t);
+    }
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      const d = target - cur.current;
+      const step = PULL_SPEED * dt;
+      cur.current = Math.abs(d) <= step ? target : cur.current + Math.sign(d) * step;
+      setShown(cur.current);
+      if (cur.current !== target) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [target]);
+  return { shown, moving: Math.abs(shown - target) > 0.0005, forward: target > shown };
+}
+
 function BunnyBar({ p, total, done }: { p: number; total: number; done: number }) {
-  const pulling = useBump(done, 1100);
-  const free = total === 0 || done === total;
-  if (free) {
-    // Nothing (left) to do: a little field to hop around in.
-    return (
-      <div className="relative h-7">
-        <div className="dp-grass absolute inset-x-0 bottom-0 h-2.5 rounded-full" />
-        <div className="dp-roam absolute bottom-1.5 left-0">
-          <Bunny state="hop" />
-        </div>
-      </div>
-    );
-  }
+  const { shown, moving, forward } = useSteady(p);
+  const free = total === 0 || (done === total && !moving);
+  if (free) return <Meadow />;
   return (
     <div className="relative h-7">
       <div className="absolute inset-x-0 bottom-0 h-2.5 overflow-hidden rounded-full bg-hover">
-        <div
-          className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-out"
-          style={{ width: `${p * 100}%` }}
-        />
+        <div className="h-full rounded-full bg-accent" style={{ width: `${shown * 100}%` }} />
       </div>
       {/* The bunny walks just ahead of the bar with a rope to its end. */}
-      <div
-        className="absolute bottom-1.5 transition-[left] duration-1000 ease-out"
-        style={{ left: `calc(${Math.min(p, 0.94) * 100}% - 2px)` }}
-      >
+      <div className="absolute bottom-1.5" style={{ left: `calc(${Math.min(shown, 0.94) * 100}% - 2px)` }}>
         <svg width="14" height="12" className="absolute -left-1 bottom-0 overflow-visible" aria-hidden>
           <path
-            d={pulling ? "M0 11 L13 5" : "M0 11 Q7 12 13 6"}
+            d={moving && forward ? "M0 11 L13 5" : "M0 11 Q7 12 13 6"}
             stroke="var(--muted)"
             strokeWidth="1.2"
             fill="none"
@@ -168,7 +165,50 @@ function BunnyBar({ p, total, done }: { p: number; total: number; done: number }
           />
         </svg>
         <div className="ml-2.5">
-          <Bunny state={pulling ? "pull" : "idle"} />
+          <Bunny state={moving && forward ? "pull" : "idle"} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Nothing (left) to do: the bunny wanders around a bit of grass, with long pauses. */
+function Meadow() {
+  const [spot, setSpot] = useState({ x: 50, face: 1, hopping: false });
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    let alive = true;
+    const next = () => {
+      t = setTimeout(
+        () => {
+          if (!alive) return;
+          setSpot((s) => {
+            // A small hop left or right, staying near the middle.
+            let dx = (Math.random() < 0.5 ? -1 : 1) * (4 + Math.random() * 6);
+            if (s.x + dx < 30 || s.x + dx > 70) dx = -dx;
+            return { x: s.x + dx, face: dx > 0 ? 1 : -1, hopping: true };
+          });
+          setTimeout(() => alive && setSpot((s) => ({ ...s, hopping: false })), 1400);
+          next();
+        },
+        3500 + Math.random() * 3500,
+      );
+    };
+    next();
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, []);
+  return (
+    <div className="relative h-7">
+      <div className="dp-grass absolute inset-x-0 bottom-0 h-2.5 rounded-full" />
+      <div
+        className="absolute bottom-1.5 transition-[left] duration-[1400ms] ease-in-out"
+        style={{ left: `calc(${spot.x}% - 13px)` }}
+      >
+        <div style={{ transform: `scaleX(${spot.face})` }}>
+          <Bunny state={spot.hopping ? "hop" : "idle"} />
         </div>
       </div>
     </div>

@@ -245,34 +245,12 @@ html[data-density="compact"] .card.p-4 {
     repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / 0.18) 5px 6px),
     linear-gradient(#8fd17a, #5fae55);
 }
-.dp-roam {
-  animation: dp-roam 9s ease-in-out infinite;
-}
-@keyframes dp-roam {
-  0%,
-  100% {
-    left: 0;
-    transform: scaleX(1);
-  }
-  45% {
-    left: calc(100% - 26px);
-    transform: scaleX(1);
-  }
-  50% {
-    left: calc(100% - 26px);
-    transform: scaleX(-1);
-  }
-  95% {
-    left: 0;
-    transform: scaleX(-1);
-  }
-}
 .dp-bunny-hop .dp-bunny-body {
-  animation: dp-hop 0.55s ease-in-out infinite;
+  animation: dp-hop 0.7s ease-in-out 2;
 }
 @keyframes dp-hop {
   50% {
-    transform: translateY(-5px);
+    transform: translateY(-4px);
   }
 }
 .dp-bunny-idle .dp-bunny-ears {
@@ -330,7 +308,6 @@ html[data-density="compact"] .card.p-4 {
   .dp-shine::after,
   .dp-wave,
   .dp-bubbles,
-  .dp-roam,
   .dp-sprite,
   .dp-bunny * {
     animation: none !important;
