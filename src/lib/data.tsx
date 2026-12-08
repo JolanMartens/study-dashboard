@@ -613,7 +613,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           }
           const next = NEXT_LESSON_STATUS[ls.status];
           update("blocks", block.id, { done: true, prev_status: ls.status });
-          update("lessons", ls.id, { status: next });
+          update("lessons", ls.id, { status: next, status_at: new Date().toISOString() });
           return next === "reviewed" ? "mastered" : "ready";
         }
         update("blocks", block.id, { done: false, prev_status: null });

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { useData } from "@/lib/data";
+import { tracksLessons } from "@/lib/lessons";
 import { COURSE_LAYOUTS, LAYOUT_CLASS, courseLayoutOf } from "@/components/courses/layouts";
 import { TasksTable, DueSoon } from "@/components/tasks/TasksTable";
 import { CourseCard } from "@/components/courses/CourseCard";
@@ -16,6 +17,8 @@ export default function DashboardPage() {
   const courses = coursesForTerm(activeTerm);
   const layout = courseLayoutOf(profile);
   const allCollapsed = courses.length > 0 && courses.every((c) => c.collapsed);
+  const anyLessons = courses.some((c) => tracksLessons(c, profile));
+  const courseTab = profile?.course_tab === "lessons" ? "lessons" : "chapters";
 
   return (
     <WidgetBoard>
@@ -59,6 +62,30 @@ export default function DashboardPage() {
                     {allCollapsed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />}
                   </button>
                   <span className="mx-1 h-4 w-px bg-line" />
+                  {anyLessons && (
+                    <>
+                      <div
+                        className="flex rounded-md bg-hover p-0.5 text-xs font-medium"
+                        role="group"
+                        aria-label="Open courses on"
+                        title="What every course card opens on. Saved to your account."
+                      >
+                        {(["chapters", "lessons"] as const).map((t) => (
+                          <button
+                            key={t}
+                            aria-pressed={courseTab === t}
+                            onClick={() => setProfile({ course_tab: t })}
+                            className={`rounded px-2 py-1 capitalize ${
+                              courseTab === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                            }`}
+                          >
+                            {t}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="mx-1 h-4 w-px bg-line" />
+                    </>
+                  )}
                   {COURSE_LAYOUTS.map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}

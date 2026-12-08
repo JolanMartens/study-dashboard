@@ -10,7 +10,7 @@ import { SortableList } from "../Sortable";
 import { InlineEdit, MenuItem, Popover } from "../ui";
 import { Icon } from "../Icon";
 import { BehindBadge, LessonList } from "./Lessons";
-import { tracksLessons } from "@/lib/lessons";
+import { tracksLessons, useCourseTab } from "@/lib/lessons";
 
 export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
   const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
@@ -144,7 +144,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
   const { chapters, lessons, update, profile } = useData();
   const [showNote, setShowNote] = useState(false);
   const withLessons = tracksLessons(course, profile);
-  const [tab, setTab] = useState<"chapters" | "lessons">("chapters");
+  const [tab, setTab] = useCourseTab(profile);
   const showing = withLessons ? tab : "chapters";
   const lessonList = withLessons ? lessons.filter((l) => l.course_id === course.id) : [];
   const lessonsDone = lessonList.filter((l) => l.status !== "todo").length;
@@ -222,7 +222,7 @@ export function ChapterLessonTabs({
 }) {
   const { profile } = useData();
   const withLessons = tracksLessons(course, profile);
-  const [own, setOwn] = useState<"chapters" | "lessons">("chapters");
+  const [own, setOwn] = useCourseTab(profile);
   const tab = controlled ?? own;
   const setTab = onTab ?? setOwn;
   const showing = withLessons ? tab : "chapters";

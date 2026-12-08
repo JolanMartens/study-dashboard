@@ -5,98 +5,115 @@ import Link from "next/link";
 import { CalendarClock, Check, Flame, RotateCcw } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { addDays, isRestDay, DEFAULT_SLOTS, studyItems } from "@/lib/plan";
+import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import type { Chapter, Exam, Lesson, PlanBlock, Profile, Widget, WidgetConfigs } from "@/lib/types";
+import type { Chapter, Exam, Lesson, Profile, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { Icon } from "../Icon";
+import { isItemDone, useDayItems, type DayItem } from "../day/useDayItems";
+import { blockLabel } from "../planner/PlanGrid";
 import { useWidgetConfig } from "./FocusWidgets";
 
 // =====================================================================
-// Today's plan: the exam planner blocks for today
+// Today's plan: the same list as My Day (planned, exam plan and due soon)
 // =====================================================================
 
 export function TodayPlanWidget({ widget }: { widget: Widget }) {
-  const { blocks, courses, chapters, lessons, profile, toggleBlockDone } = useData();
+  const { profile } = useData();
   const cfg = widget.config as WidgetConfigs["todayplan"];
-  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
   const today = todayISO();
-  const days = cfg.showTomorrow ? [today, addDays(today, 1)] : [today];
-
-  const row = (b: PlanBlock) => {
-    const course = courses.find((c) => c.id === b.course_id);
-    const chapter = chapters.find((c) => c.id === b.chapter_id);
-    const lesson = lessons.find((l) => l.id === b.lesson_id);
-    const label = b.kind === "custom" ? b.text : (chapter?.title ?? lesson?.title ?? "Whole course");
-    return (
-      <div key={b.id} className="flex items-start gap-2 py-1 text-sm">
-        <button
-          onClick={(e) => {
-            const next = toggleBlockDone(b);
-            if (next === "ready" || next === "mastered") {
-              const r = e.currentTarget.getBoundingClientRect();
-              confetti({ x: r.left + 8, y: r.top + 8 }, next === "mastered" ? "big" : "small");
-            }
-          }}
-          className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border border-line"
-          style={b.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined}
-          aria-pressed={b.done}
-          title={b.done ? "Mark as not done" : "Done (moves the chapter forward)"}
-        >
-          {b.done && <Check size={11} strokeWidth={3} />}
-        </button>
-        <div className={`min-w-0 flex-1 ${b.done ? "text-muted line-through" : ""}`}>
-          <div className="truncate">
-            {b.kind === "review" && <RotateCcw size={11} className="mr-1 inline align-[-1px] text-muted" />}
-            {b.kind === "review" ? "Review: " : ""}
-            {label}
-          </div>
-          {course && b.kind !== "custom" && (
-            <div className="flex items-center gap-1 truncate text-xs text-muted">
-              <Icon value={course.icon} size={11} /> {course.name}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-semibold">{cfg.title || "Today's plan"}</h3>
-        <Link href="/exams" className="text-xs text-muted hover:text-text">
-          Open planner
+        <Link href="/day" className="text-xs text-muted hover:text-text">
+          Open My Day
         </Link>
       </div>
-      {days.map((d, di) => {
-        const list = blocks.filter((b) => b.date === d);
-        return (
-          <div key={d} className={di ? "mt-3 border-t border-line pt-2" : ""}>
-            {cfg.showTomorrow && <div className="mb-1 text-xs font-medium text-muted">{di ? "Tomorrow" : "Today"}</div>}
-            {list.length === 0 ? (
-              <p className="py-1 text-sm text-muted">
-                {isRestDay(d, profile) ? "Rest day. Enjoy it." : "Nothing planned."}
-              </p>
-            ) : (
-              slots.map((name, s) => {
-                const here = list.filter((b) => Math.min(b.slot, slots.length - 1) === s);
-                if (!here.length) return null;
-                return (
-                  <div key={s}>
-                    {slots.length > 1 && (
-                      <div className="mt-1 text-[10px] font-medium uppercase tracking-wide text-muted">{name}</div>
-                    )}
-                    {here.map(row)}
-                  </div>
-                );
-              })
-            )}
+      <PlanDay date={today} heading={cfg.showTomorrow ? "Today" : null} restDay={isRestDay(today, profile)} />
+      {cfg.showTomorrow && (
+        <div className="mt-3 border-t border-line pt-2">
+          <PlanDay date={addDays(today, 1)} heading="Tomorrow" restDay={isRestDay(addDays(today, 1), profile)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PlanDay({ date, heading, restDay }: { date: string; heading: string | null; restDay: boolean }) {
+  const { all } = useDayItems(date);
+  const done = all.filter(isItemDone).length;
+  return (
+    <div>
+      {(heading || all.length > 0) && (
+        <div className="mb-1 flex items-center text-xs font-medium text-muted">
+          {heading ?? `${done} of ${all.length} done`}
+          {heading && all.length > 0 && (
+            <span className="ml-auto tabular-nums">
+              {done}/{all.length}
+            </span>
+          )}
+        </div>
+      )}
+      {all.length === 0 ? (
+        <p className="py-1 text-sm text-muted">{restDay ? "Rest day. Enjoy it." : "Nothing planned."}</p>
+      ) : (
+        all.map((it) => <PlanItem key={it.kind === "block" ? it.block.id : it.task.id} item={it} />)
+      )}
+    </div>
+  );
+}
+
+function PlanItem({ item }: { item: DayItem }) {
+  const { courses, chapters, lessons, toggleBlockDone, setTaskStatus } = useData();
+  const done = isItemDone(item);
+  const courseId = item.kind === "block" ? item.block.course_id : item.task.course_id;
+  const course = courses.find((c) => c.id === courseId);
+  let label: React.ReactNode;
+  if (item.kind === "task") label = item.task.title;
+  else {
+    const b = item.block;
+    label = (
+      <>
+        {b.kind === "review" && <RotateCcw size={11} className="mr-1 inline align-[-1px] text-muted" />}
+        {b.kind === "review" ? "Review: " : ""}
+        {blockLabel(
+          b,
+          course,
+          chapters.find((c) => c.id === b.chapter_id),
+          lessons.find((l) => l.id === b.lesson_id),
+        )}
+      </>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2 py-1 text-sm">
+      <button
+        onClick={(e) => {
+          if (item.kind === "task") return setTaskStatus(item.task, done ? "todo" : "done");
+          const next = toggleBlockDone(item.block);
+          if (next === "ready" || next === "mastered") {
+            const r = e.currentTarget.getBoundingClientRect();
+            confetti({ x: r.left + 8, y: r.top + 8 }, next === "mastered" ? "big" : "small");
+          }
+        }}
+        className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-line"
+        style={done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined}
+        aria-pressed={done}
+        title={done ? "Mark as not done" : "Mark as done"}
+      >
+        {done && <Check size={11} strokeWidth={3} />}
+      </button>
+      <div className={`min-w-0 flex-1 ${done ? "text-muted line-through" : ""}`}>
+        <div className="truncate">{label}</div>
+        {course && !(item.kind === "block" && item.block.kind === "custom") && (
+          <div className="flex items-center gap-1 truncate text-xs text-muted">
+            <Icon value={course.icon} size={11} /> {course.name}
           </div>
-        );
-      })}
+        )}
+      </div>
     </div>
   );
 }

@@ -223,7 +223,7 @@ const WIDGET_TYPES: {
     type: "todayplan",
     label: "Today's plan",
     icon: ListTodo,
-    hint: "What your exam plan says for today",
+    hint: "Your My Day list for today",
   },
   {
     type: "exams",
@@ -789,12 +789,17 @@ const ALIGN_LABELS: { id: LinkAlign; label: string }[] = [
 ];
 
 function ProgressWidget({ widget }: { widget: Widget }) {
-  const { activeTerm, coursesForTerm, chapters } = useData();
+  const { activeTerm, coursesForTerm, chapters, lessons } = useData();
   const cfg = widget.config as WidgetConfigs["progress"];
   return (
     <div className="card p-4">
       <h3 className="mb-2 text-sm font-semibold">{cfg.title || "Progress"}</h3>
-      <ProgressChart courses={coursesForTerm(activeTerm)} chapters={chapters} />
+      <ProgressChart
+        courses={coursesForTerm(activeTerm)}
+        chapters={chapters}
+        lessons={lessons}
+        show={cfg.show ?? "chapters"}
+      />
     </div>
   );
 }
@@ -862,6 +867,7 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "links":
       return <LinksEditor widget={widget} />;
     case "progress":
+      return <ProgressEditor widget={widget} onDone={onDone} />;
     case "checklist":
     case "weekly":
     case "notes":
@@ -901,6 +907,37 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "classes":
       return <TodayPlanEditor widget={widget} def="Today's classes" />;
   }
+}
+
+function ProgressEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {
+  const [cfg, set] = useConfig<"progress">(widget);
+  const show = cfg.show ?? "chapters";
+  return (
+    <div>
+      <TitleEditor widget={widget} onDone={onDone} />
+      <Field label="Show">
+        <div className="grid grid-cols-3 gap-1">
+          {(
+            [
+              ["chapters", "Chapters"],
+              ["lessons", "Lessons"],
+              ["both", "Side by side"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => set({ show: id })}
+              aria-pressed={show === id}
+              className={`h-8 rounded-md border text-xs ${show === id ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Field>
+    </div>
+  );
 }
 
 function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {

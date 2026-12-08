@@ -315,6 +315,20 @@ html[data-density="compact"] .card.p-4 {
     transform: translateX(-2px);
   }
 }
+/* The long dog leans back from its back paws while pulling, instead of tipping its rear up */
+.dp-dog.dp-bunny-pull .dp-bunny-body {
+  transform-origin: left bottom;
+  animation-name: dp-dog-pull;
+}
+@keyframes dp-dog-pull {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(-5deg) translateX(0.8px);
+  }
+}
 /* Dog and piggy tails wag while idle and pulling */
 .dp-bunny-idle .dp-tail,
 .dp-bunny-pull .dp-tail {

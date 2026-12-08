@@ -8,11 +8,11 @@ import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, addDays } from "@/lib/plan";
 import { tagBg, tagFg } from "@/lib/constants";
-import type { PlanBlock, Task } from "@/lib/types";
 import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import { ANIMALS } from "@/components/day/Bunny";
+import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
 import {
   AddBlock,
   CalendarGrid,
@@ -77,10 +77,10 @@ export default function MyDayPage() {
 // Today: one checklist from the week planner, the exam planner and tasks
 // ---------------------------------------------------------------------
 
-type Item = { kind: "block"; block: PlanBlock; source: "planned" | "exam" } | { kind: "task"; task: Task };
+type Item = DayItem;
 
 function Today() {
-  const { blocks, tasks, courses, profile, update } = useData();
+  const { blocks, courses, profile, update } = useData();
   const [date, setDate] = useState(todayISO);
   const today = todayISO();
   const ahead = profile?.day_tasks ?? 1;
@@ -96,32 +96,8 @@ function Today() {
       .forEach((b) => update("blocks", b.id, { date: today }));
   }, [profile?.day_rollover, blocks, today, update]);
 
-  const groups = useMemo(() => {
-    const onDay = blocks.filter((b) => b.date === date).sort((a, b) => a.slot - b.slot || a.sort - b.sort);
-    const planned: Item[] = onDay.filter(isWeekBlock).map((b) => ({ kind: "block", block: b, source: "planned" }));
-    const exam: Item[] = onDay.filter((b) => !isWeekBlock(b)).map((b) => ({ kind: "block", block: b, source: "exam" }));
-    const due: Item[] =
-      ahead < 0
-        ? []
-        : tasks
-            .filter((t) => t.due_date && t.due_date <= addDays(date, ahead))
-            // Done tasks stay on the day they were finished, open ones until they're done.
-            .filter((t) =>
-              t.status === "done"
-                ? !!t.completed_at && todayISO(new Date(t.completed_at)) === date
-                : date === today || t.due_date! >= date,
-            )
-            .sort((a, b) => a.due_date!.localeCompare(b.due_date!))
-            .map((t) => ({ kind: "task", task: t }));
-    return [
-      { id: "planned", label: "Planned", hint: "From your week planner and added here", items: planned },
-      { id: "exam", label: "Exam plan", hint: "From the study plan on the Exams page", items: exam },
-      { id: "due", label: "Due soon", hint: "Tasks and to-dos with a due date", items: due },
-    ];
-  }, [blocks, tasks, date, ahead, today]);
-
-  const all = groups.flatMap((g) => g.items);
-  const isDone = (i: Item) => (i.kind === "block" ? i.block.done : i.task.status === "done");
+  const { groups, all } = useDayItems(date);
+  const isDone = isItemDone;
   const done = all.filter(isDone).length;
   const progressItems: ProgressItem[] = all.map((i) => {
     const courseId = i.kind === "block" ? i.block.course_id : i.task.course_id;

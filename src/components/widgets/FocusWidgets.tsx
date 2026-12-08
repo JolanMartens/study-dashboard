@@ -287,14 +287,31 @@ const METRICS: { id: GoalMetric; label: string; unit: string; def: number }[] = 
     unit: "chapters",
     def: 1,
   },
+  { id: "lessons_up", label: "Lessons moved forward", unit: "lessons", def: 2 },
+  { id: "study_up", label: "Chapters and lessons moved forward", unit: "steps", def: 3 },
+  { id: "myday_done", label: "My Day items ticked off", unit: "items", def: 5 },
+  { id: "anything_done", label: "Anything finished (tasks, chapters, lessons)", unit: "things", def: 5 },
 ];
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function useGoalValue(metric: GoalMetric) {
-  const { sessions, tasks, chapters } = useData();
+  const { sessions, tasks, chapters, lessons, blocks } = useData();
   return useCallback(
-    (date: string) => {
+    (date: string): number => {
+      const on = (at?: string | null) => !!at && todayISO(new Date(at)) === date;
+      const tasksDone = () => tasks.filter((t) => on(t.completed_at)).length;
+      const chaptersUp = () => chapters.filter((c) => c.status !== "todo" && on(c.status_at)).length;
+      const lessonsUp = () => lessons.filter((l) => l.status !== "todo" && on(l.status_at)).length;
       switch (metric) {
+        case "lessons_up":
+          return lessonsUp();
+        case "study_up":
+          return chaptersUp() + lessonsUp();
+        case "anything_done":
+          return tasksDone() + chaptersUp() + lessonsUp();
+        case "myday_done":
+          // Planned and exam plan blocks ticked off on that day, plus tasks you finished that day.
+          return blocks.filter((b) => b.date === date && b.done).length + tasksDone();
         case "focus_minutes":
           return minutesOn(sessions, date);
         case "pomodoros":
@@ -308,9 +325,11 @@ function useGoalValue(metric: GoalMetric) {
           return chapters.filter(
             (c) => c.status === "mastered" && c.status_at && todayISO(new Date(c.status_at)) === date,
           ).length;
+        default:
+          return 0;
       }
     },
-    [metric, sessions, tasks, chapters],
+    [metric, sessions, tasks, chapters, lessons, blocks],
   );
 }
 

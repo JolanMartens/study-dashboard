@@ -40,7 +40,7 @@ function Dachshund({ state }: { state: BunnyState }) {
       width="30"
       height="22"
       viewBox="0 0 30 22"
-      className={`block overflow-visible dp-bunny dp-bunny-${state}`}
+      className={`block overflow-visible dp-bunny dp-dog dp-bunny-${state}`}
       aria-hidden
     >
       <ellipse cx="14" cy="21" rx="11" ry="1.3" fill="#000" opacity="0.12" />

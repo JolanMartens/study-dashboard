@@ -21,13 +21,14 @@ interface Recap {
   sessions: number;
   chapters: number;
   mastered: number;
+  lessons: number;
   tasks: number;
   top: { course: Course | null; minutes: number }[];
   bestDay: number;
 }
 
 function useRecap(from: Date): Recap {
-  const { sessions, chapters, tasks, courses } = useData();
+  const { sessions, chapters, lessons, tasks, courses } = useData();
   return useMemo(() => {
     const days = Array.from({ length: 7 }, (_, i) => todayISO(new Date(from.getTime() + i * DAY + 3600000)));
     const prevFrom = todayISO(new Date(from.getTime() - 7 * DAY + 3600000));
@@ -61,11 +62,12 @@ function useRecap(from: Date): Recap {
       sessions: inWeek.length,
       chapters: done.length,
       mastered: done.filter((c) => c.status === "mastered").length,
+      lessons: lessons.filter((l) => l.status !== "todo" && inRange(l.status_at)).length,
       tasks: tasks.filter((t) => inRange(t.completed_at)).length,
       top,
       bestDay: minutes ? perDay.indexOf(Math.max(...perDay)) : -1,
     };
-  }, [from, sessions, chapters, tasks, courses]);
+  }, [from, sessions, chapters, lessons, tasks, courses]);
 }
 
 function recapText(r: Recap) {
@@ -75,6 +77,7 @@ function recapText(r: Recap) {
     `📚 ${r.chapters} ${r.chapters === 1 ? "chapter" : "chapters"} ready${r.mastered ? ` (${r.mastered} mastered)` : ""}`,
     `✅ ${r.tasks} ${r.tasks === 1 ? "task" : "tasks"} done`,
   ];
+  if (r.lessons) lines.splice(3, 0, `🎓 ${r.lessons} ${r.lessons === 1 ? "lesson" : "lessons"} caught up on`);
   if (r.top[0]?.course) lines.push(`🏆 Most time on ${r.top[0].course.name}`);
   return lines.join("\n");
 }
@@ -310,6 +313,11 @@ export function WeekRecap() {
               </div>
             ))}
           </div>
+          {r.lessons > 0 && (
+            <p className="mt-2 text-xs text-muted">
+              Plus {r.lessons} {r.lessons === 1 ? "lesson" : "lessons"} done or reviewed.
+            </p>
+          )}
         </div>
         <div>
           <div className="flex h-32 items-end gap-2" role="img" aria-label="Study time per day">

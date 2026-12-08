@@ -80,6 +80,8 @@ export interface Profile {
   day_progress?: "simple" | "segments" | "liquid" | "stack" | "bunny";
   /** Color of the bunny's meadow: plain green or the theme accent. */
   day_grass?: "green" | "theme" | null;
+  /** Which list course cards open on: chapters (exam time) or lessons (during the year). */
+  course_tab?: "chapters" | "lessons" | null;
   /** Which animal pulls the bar in the "Animal" progress style. */
   day_animal?: "bunny" | "dachshund" | "piggy" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
@@ -194,6 +196,8 @@ export interface Lesson {
   chapter_ids?: string[];
   /** Added from the timetable. */
   auto?: boolean;
+  /** When the status last moved forward (for the daily goal widget). */
+  status_at?: string;
   sort: number;
 }
 
@@ -239,7 +243,16 @@ export interface StoredImage {
   sort: number;
 }
 
-export type GoalMetric = "focus_minutes" | "pomodoros" | "tasks_done" | "chapters_up" | "chapters_mastered";
+export type GoalMetric =
+  | "focus_minutes"
+  | "pomodoros"
+  | "tasks_done"
+  | "chapters_up"
+  | "chapters_mastered"
+  | "lessons_up"
+  | "study_up"
+  | "myday_done"
+  | "anything_done";
 
 export type LinkAlign = "fill" | "left" | "center" | "right";
 
@@ -282,7 +295,7 @@ export interface WidgetConfigs {
     end?: string;
   };
   links: { title?: string; items?: LinkItem[]; align?: LinkAlign };
-  progress: { title?: string };
+  progress: { title?: string; show?: "chapters" | "lessons" | "both" };
   checklist: { title?: string; items?: ChecklistItem[] };
   pomodoro: { focus?: number; short?: number; long?: number; rounds?: number; sound?: boolean };
   streak: { title?: string; minMinutes?: number; countTasks?: boolean };

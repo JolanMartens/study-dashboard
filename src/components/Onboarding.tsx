@@ -63,6 +63,11 @@ const STEPS: { target: string; title: string; text: string }[] = [
     text: "Tasks at the top, your course cards with chapters below, and widgets on the side.",
   },
   {
+    target: "nav-/day",
+    title: "My Day",
+    text: "One checklist for today: what you planned, your exam plan and tasks that are due. Plan your week in the Planner tab.",
+  },
+  {
     target: "add-widget",
     title: "Widgets",
     text: "Add a focus timer, habits, today's plan and more. Drag a widget by its grip to move it, or its corner to resize.",

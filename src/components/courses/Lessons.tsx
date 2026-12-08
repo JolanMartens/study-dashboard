@@ -179,7 +179,13 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
         trigger={({ toggle }) => (
           <button
             title="Click: next status · Right-click: choose"
-            onClick={() => update("lessons", lesson.id, { status: NEXT_LESSON_STATUS[lesson.status] })}
+            onClick={() => {
+              const next = NEXT_LESSON_STATUS[lesson.status];
+              update("lessons", lesson.id, {
+                status: next,
+                ...(next !== "todo" && { status_at: new Date().toISOString() }),
+              });
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               toggle();
@@ -195,7 +201,10 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
               key={s.id}
               active={s.id === lesson.status}
               onClick={() => {
-                update("lessons", lesson.id, { status: s.id });
+                update("lessons", lesson.id, {
+                  status: s.id,
+                  ...(s.id !== "todo" && { status_at: new Date().toISOString() }),
+                });
                 close();
               }}
             >
