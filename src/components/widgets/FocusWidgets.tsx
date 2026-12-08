@@ -6,11 +6,11 @@ import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer } from "../focus/TimerP
 import { ModeSwitch, TimerButtons } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
-import { TAG_COLORS } from "@/lib/constants";
+import { tagFg } from "@/lib/constants";
 import { dayISO, formatMinutes, minutesOn, streak, weekStart } from "@/lib/stats";
-import type { GoalMetric, TagColor, Widget, WidgetConfigs } from "@/lib/types";
+import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
-import { Field } from "../ui";
+import { ColorPicker, Field } from "../ui";
 
 export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
   const { update } = useData();
@@ -255,7 +255,7 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
                   className="h-full rounded-full"
                   style={{
                     width: `${(r.minutes / max) * 100}%`,
-                    background: r.course ? `var(--tag-${r.course.color}-fg)` : "var(--muted)",
+                    background: r.course ? tagFg(r.course.color) : "var(--muted)",
                   }}
                 />
               </div>
@@ -341,7 +341,7 @@ export function GoalWidget({ widget }: { widget: Widget }) {
   const cfg = widget.config as WidgetConfigs["goal"];
   const metric = METRICS.find((m) => m.id === (cfg.metric ?? "focus_minutes"))!;
   const target = cfg.target ?? metric.def;
-  const color = `var(--tag-${cfg.color ?? "green"}-fg)`;
+  const color = tagFg(cfg.color ?? "green");
   const days = cfg.days ?? [0, 1, 2, 3, 4, 5, 6];
   const valueOn = useGoalValue(metric.id);
   const today = todayISO();
@@ -452,18 +452,7 @@ export function GoalEditor({ widget }: { widget: Widget }) {
         </div>
       </Field>
       <Field label="Ring color">
-        <div className="flex flex-wrap gap-1.5">
-          {TAG_COLORS.map((c: TagColor) => (
-            <button
-              key={c}
-              type="button"
-              title={c}
-              onClick={() => set({ color: c })}
-              className={`h-6 w-6 rounded-full border-2 ${(cfg.color ?? "green") === c ? "border-text" : "border-transparent"}`}
-              style={{ background: `var(--tag-${c}-fg)` }}
-            />
-          ))}
-        </div>
+        <ColorPicker round value={cfg.color ?? "green"} onChange={(c) => set({ color: c })} />
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.showWeek !== false} onChange={(e) => set({ showWeek: e.target.checked })} />

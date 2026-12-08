@@ -5,7 +5,7 @@ import { BookOpen, Check, ChevronDown, ChevronRight, Minus, Plus, Trash2 } from 
 import { todayISO, uid } from "@/lib/dates";
 import { dayISO } from "@/lib/stats";
 import type { Book, Habit, TagColor, Widget } from "@/lib/types";
-import { TAG_COLORS } from "@/lib/constants";
+import { TAG_COLORS, tagBg, tagFg } from "@/lib/constants";
 import { ColorPicker, Field, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
@@ -92,7 +92,7 @@ export function HabitsWidget({ widget, onEdit }: { widget: Widget; onEdit: () =>
                             today && !done ? "ring-1 ring-[var(--muted)]" : ""
                           }`}
                           style={{
-                            background: done ? `var(--tag-${h.color}-fg)` : "var(--hover)",
+                            background: done ? tagFg(h.color) : "var(--hover)",
                           }}
                         >
                           {done && <Check size={12} strokeWidth={3} className="text-[var(--surface)]" />}
@@ -201,7 +201,7 @@ function ColorDot({ value, onChange }: { value: TagColor; onChange: (c: TagColor
           onClick={toggle}
           title="Color"
           className="h-6 w-6 shrink-0 rounded-full border border-line"
-          style={{ background: `var(--tag-${value}-fg)` }}
+          style={{ background: tagFg(value) }}
         />
       )}
     >
@@ -253,8 +253,8 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
               <div
                 className="flex h-14 w-10 shrink-0 items-end rounded-sm rounded-r-md p-1 text-[9px] font-semibold leading-tight shadow-sm"
                 style={{
-                  background: `var(--tag-${b.color}-bg)`,
-                  color: `var(--tag-${b.color}-fg)`,
+                  background: tagBg(b.color),
+                  color: tagFg(b.color),
                 }}
                 aria-hidden
               >
@@ -270,7 +270,7 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
                     className="h-full rounded-full"
                     style={{
                       width: `${pct}%`,
-                      background: `var(--tag-${b.color}-fg)`,
+                      background: tagFg(b.color),
                     }}
                   />
                 </div>

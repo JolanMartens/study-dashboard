@@ -34,7 +34,9 @@ export type WidgetZone = "right" | "left" | "top" | "bottom";
 export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
 export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
-export type TagColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+export type NamedColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink" | "red";
+/** One of the theme's named colors, or your own color as "#rrggbb". */
+export type TagColor = NamedColor | `#${string}`;
 
 export interface Profile {
   theme: string;

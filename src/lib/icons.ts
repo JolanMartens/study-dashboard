@@ -1,29 +1,37 @@
+import { isCustomColor } from "@/lib/constants";
 import type { TagColor } from "./types";
 
 /*
  * An icon is stored as one string:
  *   "📘"                          an emoji
- *   "lucide:graduation-cap:blue"  an icon from the icon library, with a color
+ *   "lucide:graduation-cap:blue"  an icon from the Lucide library, with a color
+ *   "tabler:lungs:#7b1e3a"        an icon from the Tabler library, with a color (named or "#rrggbb")
  *   "img:data:image/png;base64,…" an uploaded picture
  */
+export type IconSet = "lucide" | "tabler";
+export type IconColor = TagColor | "default";
 export type ParsedIcon =
   | { kind: "emoji"; value: string }
-  | { kind: "lucide"; name: string; color: TagColor | "default" }
+  | { kind: "lucide"; name: string; color: IconColor }
+  | { kind: "tabler"; name: string; color: IconColor }
   | { kind: "image"; src: string };
 
 export function parseIcon(v: string | null | undefined): ParsedIcon {
   if (!v) return { kind: "emoji", value: "" };
   if (v.startsWith("img:")) return { kind: "image", src: v.slice(4) };
-  if (v.startsWith("lucide:")) {
-    const [, name, color] = v.split(":");
-    return { kind: "lucide", name, color: (color as TagColor) || "default" };
+  if (v.startsWith("lucide:") || v.startsWith("tabler:")) {
+    const [set, name, color] = v.split(":");
+    return { kind: set as "lucide", name, color: (color as TagColor) || "default" } as ParsedIcon;
   }
   return { kind: "emoji", value: v };
 }
 
-export const lucideIcon = (name: string, color: TagColor | "default") => `lucide:${name}:${color}`;
+export const libIcon = (set: IconSet, name: string, color: IconColor) => `${set}:${name}:${color}`;
+export const lucideIcon = (name: string, color: IconColor) => libIcon("lucide", name, color);
 
-export const iconColor = (c: TagColor | "default") => (c === "default" ? "var(--muted)" : `var(--tag-${c}-fg)`);
+/** Icons in your own color use it as is; named colors follow the theme. */
+export const iconColor = (c: IconColor) =>
+  c === "default" ? "var(--muted)" : isCustomColor(c) ? c : `var(--tag-${c}-fg)`;
 
 export const toPascal = (kebab: string) =>
   kebab

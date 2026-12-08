@@ -1,5 +1,6 @@
 "use client";
 
+import { tagBg, tagFg } from "@/lib/constants";
 import { useEffect, useMemo, useState } from "react";
 import {
   CalendarSync,
@@ -159,7 +160,7 @@ export default function TimetablePage() {
                         key={e.id}
                         onClick={() => setShowing(e)}
                         className="truncate rounded px-1.5 py-0.5 text-left text-xs"
-                        style={{ background: `var(--tag-${e.color}-bg)`, color: `var(--tag-${e.color}-fg)` }}
+                        style={{ background: tagBg(e.color), color: tagFg(e.color) }}
                       >
                         {e.title}
                       </button>
@@ -270,9 +271,9 @@ function DayColumn({
               height,
               left: `calc(${(col / cols) * 100}% + 2px)`,
               width: `calc(${100 / cols}% - 4px)`,
-              background: `var(--tag-${e.color}-bg)`,
-              color: `var(--tag-${e.color}-fg)`,
-              borderColor: `var(--tag-${e.color}-fg)`,
+              background: tagBg(e.color),
+              color: tagFg(e.color),
+              borderColor: tagFg(e.color),
             }}
             title={`${e.title}\n${hhmm(e.start)}–${hhmm(e.end)}${e.location ? "\n" + e.location : ""}`}
           >
@@ -511,7 +512,7 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
         <ul className="mb-4 divide-y divide-line rounded-md border border-line">
           {feeds.map((f) => (
             <li key={f.id} className="flex items-center gap-2 px-3 py-2 text-sm">
-              <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: `var(--tag-${f.color}-fg)` }} />
+              <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: tagFg(f.color) }} />
               <span className={`min-w-0 flex-1 truncate ${f.hidden ? "text-muted line-through" : ""}`} title={f.url}>
                 {f.name}
               </span>

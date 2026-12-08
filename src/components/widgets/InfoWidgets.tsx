@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, LocateFixed, Search, Shuffle, Tra
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { shrinkImage } from "@/lib/image";
-import { PRIORITIES, PRIORITY_RANK } from "@/lib/constants";
+import { PRIORITIES, PRIORITY_RANK, tagFg } from "@/lib/constants";
 import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
@@ -218,7 +218,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                             key={t.id}
                             className="h-3 w-3 rounded-full ring-2 ring-[var(--surface)]"
                             style={{
-                              background: `var(--tag-${p.color === "gray" ? "gray" : p.color}-fg)`,
+                              background: tagFg(p.color === "gray" ? "gray" : p.color),
                             }}
                           />
                         );
@@ -248,10 +248,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                       const p = PRIORITIES.find((x) => x.id === t.priority)!;
                       return (
                         <div key={t.id} className="flex items-center gap-1.5 py-0.5">
-                          <span
-                            className="h-2 w-2 shrink-0 rounded-full"
-                            style={{ background: `var(--tag-${p.color}-fg)` }}
-                          />
+                          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tagFg(p.color) }} />
                           <span className={`truncate ${t.status === "done" ? "line-through opacity-60" : ""}`}>
                             {t.title}
                           </span>

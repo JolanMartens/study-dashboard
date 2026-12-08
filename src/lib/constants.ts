@@ -1,4 +1,4 @@
-import type { ChapterStatus, ContextType, Period, Priority, TagColor, TaskStatus } from "./types";
+import type { ChapterStatus, ContextType, Period, Priority, NamedColor, TagColor, TaskStatus } from "./types";
 
 export const TASK_STATUSES: { id: TaskStatus; label: string; color: TagColor }[] = [
   { id: "todo", label: "To-do", color: "gray" },
@@ -39,10 +39,25 @@ export const PERIODS: { id: Period; label: string; short: string }[] = [
   { id: "year", label: "Whole year", short: "Year" },
 ];
 
-export const TAG_COLORS: TagColor[] = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+export const TAG_COLORS: NamedColor[] = ["gray", "brown", "orange", "yellow", "green", "blue", "purple", "pink", "red"];
+
+export const isCustomColor = (c: string | null | undefined): c is `#${string}` => !!c && c.startsWith("#");
+
+/**
+ * Soft background and text color for a tag color. Named colors come from the theme;
+ * your own colors are mixed with the theme's card and text colors so they stay readable in dark themes too.
+ */
+export function tagBg(c: TagColor | null | undefined) {
+  if (isCustomColor(c)) return `color-mix(in srgb, ${c} 20%, var(--surface))`;
+  return `var(--tag-${c || "gray"}-bg)`;
+}
+export function tagFg(c: TagColor | null | undefined) {
+  if (isCustomColor(c)) return `color-mix(in srgb, ${c} 78%, var(--text))`;
+  return `var(--tag-${c || "gray"}-fg)`;
+}
 
 export function tagStyle(color: TagColor) {
-  return { background: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-fg)` };
+  return { background: tagBg(color), color: tagFg(color) };
 }
 export function chapterStyle(status: ChapterStatus) {
   return { background: `var(--st-${status}-bg)`, color: `var(--st-${status}-fg)` };

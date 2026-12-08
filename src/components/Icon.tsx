@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { iconColor, parseIcon, toPascal } from "@/lib/icons";
+import { TABLER_CHUNKS, type TablerNode } from "@/lib/tabler/loaders";
 
 type Library = Record<string, LucideIcon>;
 let library: Library | null = null;
@@ -27,6 +28,68 @@ export function useIconLibrary(enabled = true) {
   return lib;
 }
 
+// Tabler icons are split in chunks by first letter; each chunk loads once, when an icon needs it.
+type Chunk = Record<string, TablerNode[]>;
+const chunks: Record<string, Chunk> = {};
+const chunkLoads: Record<string, Promise<Chunk>> = {};
+const chunkKey = (name: string) => (/^[a-z]/.test(name) ? name[0] : "0");
+export function loadTablerChunk(name: string) {
+  const k = chunkKey(name);
+  chunkLoads[k] ??= (TABLER_CHUNKS[k]?.() ?? Promise.resolve({ default: {} })).then((m) => (chunks[k] = m.default));
+  return chunkLoads[k];
+}
+export function useTablerIcon(name: string | null) {
+  const k = name ? chunkKey(name) : "";
+  const [chunk, setChunk] = useState<Chunk | null>(name ? (chunks[k] ?? null) : null);
+  useEffect(() => {
+    if (!name || chunk) return;
+    let alive = true;
+    loadTablerChunk(name).then((c) => alive && setChunk(c));
+    return () => {
+      alive = false;
+    };
+  }, [name, chunk]);
+  return name ? ((chunk ?? chunks[k] ?? null)?.[name] ?? null) : null;
+}
+
+/** Draws a Tabler icon (outline style, like Lucide). */
+export function TablerSvg({
+  nodes,
+  size,
+  color,
+  className = "",
+}: {
+  nodes: TablerNode[];
+  size: number;
+  color: string;
+  className?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={`user-icon ${className}`}
+      aria-hidden
+    >
+      {nodes.map(([tag, attrs], i) => {
+        const Tag = tag as "path";
+        return <Tag key={i} {...attrs} />;
+      })}
+    </svg>
+  );
+}
+
+function TablerIcon({ name, size, color }: { name: string; size: number; color: string }) {
+  const nodes = useTablerIcon(name);
+  return nodes ? <TablerSvg nodes={nodes} size={size} color={color} /> : null;
+}
+
 /** Shows an emoji, a library icon or an uploaded picture, all at the same size. */
 export function Icon({ value, size = 16, className = "" }: { value: string; size?: number; className?: string }) {
   const icon = parseIcon(value);
@@ -42,6 +105,13 @@ export function Icon({ value, size = 16, className = "" }: { value: string; size
         style={box}
         className={`inline-block shrink-0 rounded-[3px] object-contain ${className}`}
       />
+    );
+  }
+  if (icon.kind === "tabler") {
+    return (
+      <span style={box} className={`inline-flex shrink-0 items-center justify-center ${className}`}>
+        <TablerIcon name={icon.name} size={size} color={iconColor(icon.color)} />
+      </span>
     );
   }
   if (icon.kind === "lucide") {

@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Search, Upload } from "lucide-react";
-import { TAG_COLORS } from "@/lib/constants";
-import { iconColor, lucideIcon, parseIcon, toPascal } from "@/lib/icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Search, Upload } from "lucide-react";
+import { TAG_COLORS, isCustomColor } from "@/lib/constants";
+import { iconColor, libIcon, parseIcon, toPascal, type IconColor, type IconSet } from "@/lib/icons";
 import type { TagColor } from "@/lib/types";
-import { Icon, useIconLibrary } from "./Icon";
+import { Icon, TablerSvg, loadTablerChunk, useIconLibrary, useTablerIcon } from "./Icon";
 import { Popover } from "./ui";
 
 const EMOJI_GROUPS: { name: string; list: string[] }[] = [
@@ -90,6 +90,22 @@ const EMOJI_GROUPS: { name: string; list: string[] }[] = [
     ],
   },
   {
+    name: "Body & health",
+    list: "🫁 🫀 🧠 🦷 🦴 👁️ 👂 👃 👅 🦵 🦶 💪 🩺 💊 💉 🩸 🩹 🩻 🩼 🧬 🦠 🏥 ⚕️ 🧑‍⚕️ 🧑‍🔬 😷 🤒 🧘 🥗 💤".split(" "),
+  },
+  {
+    name: "Math & money",
+    list: "➕ ➖ ✖️ ➗ 🟰 ♾️ 💯 🔢 📈 📉 📊 💰 💶 💵 💳 🏦 🪙 📐 📏 🧮 ⚖️ 🗳️ 🏛️ 📜 🧾".split(" "),
+  },
+  {
+    name: "Languages & arts",
+    list: "🗣️ 💬 🔤 🔠 🈯 🇧🇪 🇳🇱 🇫🇷 🇩🇪 🇬🇧 🇪🇸 🇮🇹 🇨🇳 🇯🇵 🎭 🎨 🖌️ 🎼 🎹 🎻 🎺 🥁 🎬 📸 📰 ✍️ 🖋️ 📯".split(" "),
+  },
+  {
+    name: "Nature & earth",
+    list: "🌍 🌎 🌏 🗺️ 🧭 🌋 🏔️ 🌊 🌦️ ☀️ 🌙 🪐 ☄️ 🌳 🌵 🍀 🌸 🐝 🦋 🐟 🐸 🦖 🪨 💎 🧊 🌪️".split(" "),
+  },
+  {
     name: "Life",
     list: [
       "🏠",
@@ -171,9 +187,55 @@ const EMOJI_GROUPS: { name: string; list: string[] }[] = [
 
 type Tab = "emoji" | "icons" | "upload";
 
+// ---------------------------------------------------------------------
+// Recently used (kept in this browser)
+// ---------------------------------------------------------------------
+
+const RECENT_KEY = "recent-icons";
+function readRecent(): string[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+function remember(v: string) {
+  if (v.startsWith("img:")) return; // pictures are big; they stay out of the list
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([v, ...readRecent().filter((x) => x !== v)].slice(0, 18)));
+  } catch {}
+}
+
+function RecentRow({ onPick }: { onPick: (v: string) => void }) {
+  const [recent, setRecent] = useState<string[]>([]);
+  useEffect(() => {
+    const t = setTimeout(() => setRecent(readRecent()), 0);
+    return () => clearTimeout(t);
+  }, []);
+  if (!recent.length) return null;
+  return (
+    <div className="mb-2 px-1">
+      <div className="mb-1 text-xs font-medium text-muted">Recently used</div>
+      <div className="grid grid-cols-9 gap-0.5">
+        {recent.map((v) => (
+          <button
+            key={v}
+            type="button"
+            className="flex h-8 items-center justify-center rounded hover:bg-hover"
+            onClick={() => onPick(v)}
+            title="Use again"
+          >
+            <Icon value={v} size={18} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /**
- * Notion-style icon picker: emoji, a searchable icon library with colors, or your own picture.
- * The chosen icon is saved as one string (see src/lib/icons.ts).
+ * Notion-style icon picker: emoji, two searchable icon libraries (Lucide and Tabler) with colors,
+ * or your own picture. The chosen icon is saved as one string (see src/lib/icons.ts).
  */
 export function IconPicker({
   value,
@@ -187,7 +249,7 @@ export function IconPicker({
   const current = parseIcon(value);
   return (
     <Popover
-      width={340}
+      width={360}
       trigger={({ toggle }) => (
         <button
           type="button"
@@ -203,9 +265,10 @@ export function IconPicker({
     >
       {(close) => (
         <PickerPanel
-          initialTab={current.kind === "lucide" ? "icons" : current.kind === "image" ? "upload" : "emoji"}
-          initialColor={current.kind === "lucide" ? current.color : "default"}
+          initialTab={current.kind === "emoji" ? "emoji" : current.kind === "image" ? "upload" : "icons"}
+          initialColor={current.kind === "lucide" || current.kind === "tabler" ? current.color : "default"}
           onPick={(v) => {
+            remember(v);
             onChange(v);
             close();
           }}
@@ -221,7 +284,7 @@ function PickerPanel({
   onPick,
 }: {
   initialTab: Tab;
-  initialColor: TagColor | "default";
+  initialColor: IconColor;
   onPick: (v: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -241,6 +304,7 @@ function PickerPanel({
           </button>
         ))}
       </div>
+      {tab !== "upload" && <RecentRow onPick={onPick} />}
       {tab === "emoji" && <EmojiTab onPick={onPick} />}
       {tab === "icons" && <IconsTab initialColor={initialColor} onPick={onPick} />}
       {tab === "upload" && <UploadTab onPick={onPick} />}
@@ -248,12 +312,41 @@ function PickerPanel({
   );
 }
 
+/** Small buttons that jump to a section. */
+function SectionChips({ names, active, onPick }: { names: string[]; active: string; onPick: (n: string) => void }) {
+  return (
+    <div className="mb-2 flex gap-1 overflow-x-auto px-1 pb-1">
+      {names.map((n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onPick(n)}
+          className={`shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${
+            active === n ? "border-accent bg-hover text-text" : "border-line text-muted hover:text-text"
+          }`}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function EmojiTab({ onPick }: { onPick: (v: string) => void }) {
+  const [active, setActive] = useState(EMOJI_GROUPS[0].name);
+  const scroller = useRef<HTMLDivElement>(null);
+  const jump = (name: string) => {
+    setActive(name);
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-group="${name}"]`);
+    if (el && scroller.current)
+      scroller.current.scrollTo({ top: el.offsetTop - scroller.current.offsetTop, behavior: "smooth" });
+  };
   return (
     <div>
-      <div className="max-h-64 overflow-y-auto px-1">
+      <SectionChips names={EMOJI_GROUPS.map((g) => g.name)} active={active} onPick={jump} />
+      <div ref={scroller} className="relative max-h-60 overflow-y-auto px-1">
         {EMOJI_GROUPS.map((g) => (
-          <div key={g.name} className="mb-2">
+          <div key={g.name} className="mb-2" data-group={g.name}>
             <div className="mb-1 text-xs font-medium text-muted">{g.name}</div>
             <div className="grid grid-cols-9 gap-0.5">
               {g.list.map((e) => (
@@ -285,48 +378,150 @@ function EmojiTab({ onPick }: { onPick: (v: string) => void }) {
   );
 }
 
-type Tags = Record<string, string[]>;
-let tagsCache: Tags | null = null;
+// ---------------------------------------------------------------------
+// Icon libraries: Lucide (search words from icon-tags.json) and Tabler (src/lib/tabler)
+// ---------------------------------------------------------------------
 
-function IconsTab({ initialColor, onPick }: { initialColor: TagColor | "default"; onPick: (v: string) => void }) {
+type Tags = Record<string, string[]>;
+interface TablerMeta {
+  categories: string[];
+  icons: [string, number, string][];
+}
+let tagsCache: Tags | null = null;
+let tablerMetaCache: TablerMeta | null = null;
+
+/** Handy picks for school subjects, shown first. Names that don't exist are skipped. */
+const STUDY_PICKS: [IconSet, string][] = [
+  ["lucide", "book-open"],
+  ["lucide", "graduation-cap"],
+  ["lucide", "notebook-pen"],
+  ["lucide", "library"],
+  ["lucide", "pencil-ruler"],
+  ["lucide", "calculator"],
+  ["lucide", "sigma"],
+  ["lucide", "pi"],
+  ["tabler", "math-function"],
+  ["tabler", "math-integral"],
+  ["lucide", "chart-line"],
+  ["lucide", "flask-conical"],
+  ["lucide", "atom"],
+  ["lucide", "dna"],
+  ["lucide", "microscope"],
+  ["lucide", "telescope"],
+  ["lucide", "magnet"],
+  ["lucide", "zap"],
+  ["tabler", "lungs"],
+  ["lucide", "brain"],
+  ["lucide", "heart-pulse"],
+  ["lucide", "stethoscope"],
+  ["lucide", "bone"],
+  ["lucide", "pill"],
+  ["lucide", "syringe"],
+  ["tabler", "dental"],
+  ["tabler", "virus"],
+  ["tabler", "first-aid-kit"],
+  ["lucide", "leaf"],
+  ["lucide", "sprout"],
+  ["lucide", "globe"],
+  ["lucide", "mountain"],
+  ["lucide", "languages"],
+  ["lucide", "book-a"],
+  ["lucide", "landmark"],
+  ["lucide", "scale"],
+  ["lucide", "gavel"],
+  ["lucide", "briefcase"],
+  ["lucide", "piggy-bank"],
+  ["lucide", "code"],
+  ["lucide", "terminal"],
+  ["lucide", "cpu"],
+  ["lucide", "server"],
+  ["lucide", "network"],
+  ["lucide", "database"],
+  ["lucide", "radio-tower"],
+  ["lucide", "cog"],
+  ["lucide", "wrench"],
+  ["tabler", "building-factory"],
+  ["lucide", "palette"],
+  ["tabler", "music"],
+  ["lucide", "camera"],
+  ["lucide", "theater"],
+  ["lucide", "dumbbell"],
+  ["lucide", "trophy"],
+  ["lucide", "users"],
+  ["tabler", "ear"],
+];
+const PICKS = "Study picks";
+
+function IconsTab({ initialColor, onPick }: { initialColor: IconColor; onPick: (v: string) => void }) {
   const lib = useIconLibrary();
   const [tags, setTags] = useState<Tags | null>(tagsCache);
+  const [tabler, setTabler] = useState<TablerMeta | null>(tablerMetaCache);
   const [query, setQuery] = useState("");
-  const [color, setColor] = useState<TagColor | "default">(initialColor);
+  const [color, setColor] = useState<IconColor>(initialColor);
+  const [section, setSection] = useState(PICKS);
 
   useEffect(() => {
-    if (tags) return;
-    import("@/lib/icon-tags.json").then((m) => {
-      tagsCache = m.default as Tags;
-      setTags(tagsCache);
-    });
-  }, [tags]);
+    if (!tags)
+      import("@/lib/icon-tags.json").then((m) => {
+        tagsCache = m.default as Tags;
+        setTags(tagsCache);
+      });
+    if (!tabler)
+      import("@/lib/tabler/meta.json").then((m) => {
+        tablerMetaCache = m.default as unknown as TablerMeta;
+        setTabler(tablerMetaCache);
+      });
+  }, [tags, tabler]);
 
-  const results = useMemo(() => {
-    if (!tags) return [];
+  const results = useMemo((): [IconSet, string][] => {
+    if (!tags || !tabler) return [];
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    const names = Object.keys(tags);
-    if (!words.length) return names.slice(0, 120);
-    const scored: [string, number][] = [];
-    for (const name of names) {
+    if (!words.length) {
+      if (section === PICKS) return STUDY_PICKS.filter(([set, n]) => (set === "lucide" ? !!tags[n] : true));
+      const ci = tabler.categories.indexOf(section);
+      return tabler.icons.filter((i) => i[1] === ci).map((i) => ["tabler", i[0]] as [IconSet, string]);
+    }
+    const score = (name: string, words2: string[], tagText: string) => {
       const hay = name.replace(/-/g, " ");
-      let score = 0;
-      for (const w of words) {
-        if (hay.startsWith(w)) score += 3;
-        else if (hay.includes(w)) score += 2;
-        else if (tags[name].some((t) => t.includes(w))) score += 1;
-        else {
-          score = -1;
-          break;
-        }
+      let sc = 0;
+      for (const w of words2) {
+        if (hay.startsWith(w)) sc += 3;
+        else if (hay.includes(w)) sc += 2;
+        else if (tagText.includes(w)) sc += 1;
+        else return -1;
       }
-      if (score > 0) scored.push([name, score]);
+      return sc;
+    };
+    const scored: [IconSet, string, number][] = [];
+    for (const name of Object.keys(tags)) {
+      const sc = score(name, words, tags[name].join(" "));
+      if (sc > 0) scored.push(["lucide", name, sc + 0.5]); // Lucide first when both match
+    }
+    const lucideNames = new Set(Object.keys(tags));
+    for (const [name, , t] of tabler.icons) {
+      if (lucideNames.has(name)) continue; // same icon in both libraries: show it once
+      const sc = score(name, words, t);
+      if (sc > 0) scored.push(["tabler", name, sc]);
     }
     return scored
-      .sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)
-      .slice(0, 120)
-      .map(([n]) => n);
-  }, [tags, query]);
+      .sort((a, b) => b[2] - a[2] || a[1].length - b[1].length)
+      .slice(0, 180)
+      .map(([set, n]) => [set, n]);
+  }, [tags, tabler, query, section]);
+
+  // Preload the Tabler chunks of what's on screen, so the grid fills at once.
+  const [, setLoaded] = useState(0);
+  useEffect(() => {
+    const first = new Set(results.filter(([set]) => set === "tabler").map(([, n]) => n));
+    let alive = true;
+    Promise.all([...first].map((n) => loadTablerChunk(n))).then(() => alive && setLoaded((x) => x + 1));
+    return () => {
+      alive = false;
+    };
+  }, [results]);
+
+  const sections = tabler ? [PICKS, ...tabler.categories] : [PICKS];
+  const shown = iconColor(color);
 
   return (
     <div>
@@ -335,46 +530,88 @@ function IconsTab({ initialColor, onPick }: { initialColor: TagColor | "default"
         <input
           autoFocus
           className="input pl-8"
-          placeholder="Search icons, e.g. book, network, flask"
+          placeholder="Search 6,000+ icons, e.g. lungs, network, flask"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="mb-2 flex flex-wrap gap-1 px-0.5">
-        {(["default", ...TAG_COLORS] as (TagColor | "default")[]).map((c) => (
-          <button
-            key={c}
-            type="button"
-            title={c}
-            onClick={() => setColor(c)}
-            className={`h-5 w-5 rounded-full border-2 ${color === c ? "border-text" : "border-transparent"}`}
-            style={{ background: iconColor(c) }}
-          />
-        ))}
+      <div className="mb-2 px-0.5">
+        <IconColorRow value={color} onChange={setColor} />
       </div>
+      {!query.trim() && <SectionChips names={sections} active={section} onPick={setSection} />}
       <div className="grid max-h-56 grid-cols-9 gap-0.5 overflow-y-auto">
-        {!lib || !tags ? (
+        {!lib || !tags || !tabler ? (
           <p className="col-span-9 py-6 text-center text-sm text-muted">Loading icons…</p>
         ) : results.length === 0 ? (
           <p className="col-span-9 py-6 text-center text-sm text-muted">No icons found.</p>
         ) : (
-          results.map((name) => {
-            const Cmp = lib[toPascal(name)];
-            if (!Cmp) return null;
-            return (
-              <button
-                key={name}
-                type="button"
-                title={name}
-                className="flex h-8 items-center justify-center rounded hover:bg-hover"
-                onClick={() => onPick(lucideIcon(name, color))}
-              >
-                <Cmp size={18} color={iconColor(color)} className="user-icon" />
-              </button>
-            );
-          })
+          results.map(([set, name]) => (
+            <IconCell
+              key={set + name}
+              set={set}
+              name={name}
+              color={shown}
+              onClick={() => onPick(libIcon(set, name, color))}
+            />
+          ))
         )}
       </div>
+    </div>
+  );
+}
+
+function IconCell({ set, name, color, onClick }: { set: IconSet; name: string; color: string; onClick: () => void }) {
+  const lib = useIconLibrary(set === "lucide");
+  const nodes = useTablerIcon(set === "tabler" ? name : null);
+  const Cmp = set === "lucide" ? lib?.[toPascal(name)] : null;
+  if (set === "lucide" && lib && !Cmp) return null;
+  return (
+    <button
+      type="button"
+      title={name.replace(/-/g, " ")}
+      className="flex h-8 items-center justify-center rounded hover:bg-hover"
+      onClick={onClick}
+    >
+      {Cmp ? (
+        <Cmp size={18} color={color} className="user-icon" />
+      ) : nodes ? (
+        <TablerSvg nodes={nodes} size={18} color={color} />
+      ) : null}
+    </button>
+  );
+}
+
+/** Default, the theme's named colors, and your own color. */
+function IconColorRow({ value, onChange }: { value: IconColor; onChange: (c: IconColor) => void }) {
+  const custom = isCustomColor(value) ? value : null;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {(["default", ...TAG_COLORS] as IconColor[]).map((c) => (
+        <button
+          key={c}
+          type="button"
+          title={c}
+          onClick={() => onChange(c)}
+          className={`h-5 w-5 rounded-full border-2 ${value === c ? "border-text" : "border-transparent"}`}
+          style={{ background: iconColor(c) }}
+        />
+      ))}
+      <label
+        title="Pick your own color"
+        className={`relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-2 ${
+          custom ? "border-text" : "border-dashed border-line"
+        }`}
+        style={custom ? { background: custom } : undefined}
+      >
+        {!custom && <Plus size={11} className="text-muted" />}
+        <input
+          type="color"
+          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          value={custom ?? "#888888"}
+          onChange={(e) => onChange(e.target.value as TagColor)}
+          aria-label="Pick your own icon color"
+        />
+      </label>
     </div>
   );
 }

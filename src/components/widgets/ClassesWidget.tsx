@@ -1,5 +1,6 @@
 "use client";
 
+import { tagBg, tagFg } from "@/lib/constants";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
@@ -45,8 +46,8 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
                       key={e.id}
                       className={`flex gap-2 rounded-md py-1 pr-1 pl-2 text-sm ${past ? "opacity-50" : ""}`}
                       style={{
-                        borderLeft: `3px solid var(--tag-${e.color}-fg)`,
-                        background: on ? `var(--tag-${e.color}-bg)` : undefined,
+                        borderLeft: `3px solid ${tagFg(e.color)}`,
+                        background: on ? tagBg(e.color) : undefined,
                       }}
                     >
                       <span className="w-11 shrink-0 text-xs leading-5 text-muted tabular-nums">{hhmm(e.start)}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import { tagBg, tagFg } from "@/lib/constants";
 import { useState } from "react";
 import {
   DndContext,
@@ -709,7 +710,7 @@ function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
           {blockLabel(block, course, chapter)}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="tag" style={{ background: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-fg)` }}>
+          <span className="tag" style={{ background: tagBg(color), color: tagFg(color) }}>
             {block.kind === "review" ? (
               <>
                 <RotateCcw size={11} /> Review
@@ -783,8 +784,8 @@ function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boo
       {...listeners}
       style={{
         transform: CSS.Translate.toString(transform),
-        background: `var(--tag-${color}-bg)`,
-        color: `var(--tag-${color}-fg)`,
+        background: tagBg(color),
+        color: tagFg(color),
         zIndex: isDragging ? 20 : undefined,
       }}
       className={`group/chip relative flex cursor-grab touch-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
