@@ -12,6 +12,7 @@ import {
 import {
   SortableContext,
   arrayMove,
+  rectSortingStrategy,
   sortableKeyboardCoordinates,
   useSortable,
   verticalListSortingStrategy,
@@ -19,13 +20,15 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 
-/** A vertical list you can reorder by dragging the grip handle. */
+/** A vertical list (or a grid, with `grid`) you can reorder by dragging the grip handle. */
 export function SortableList<T extends { id: string }>({
   items,
   onReorder,
   renderItem,
   className = "",
+  grid = false,
 }: {
+  grid?: boolean;
   items: T[];
   onReorder: (ids: string[]) => void;
   renderItem: (item: T, handle: React.ReactNode) => React.ReactNode;
@@ -48,7 +51,10 @@ export function SortableList<T extends { id: string }>({
 
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-      <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        items={items.map((i) => i.id)}
+        strategy={grid ? rectSortingStrategy : verticalListSortingStrategy}
+      >
         <div className={className}>
           {items.map((item) => (
             <SortableRow key={item.id} id={item.id}>
@@ -78,7 +84,7 @@ function SortableRow({ id, children }: { id: string; children: (handle: React.Re
     <div
       ref={setNodeRef}
       style={{
-        transform: CSS.Transform.toString(transform),
+        transform: CSS.Translate.toString(transform),
         transition,
         zIndex: isDragging ? 10 : undefined,
       }}

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
 import { minutesOn, streak, weekMinutes } from "./stats";
+import { NEXT_CHAPTER_STATUS } from "./constants";
 import type { ParsedCourse } from "./importText";
 import { applyDensity, applyFont, applyIconWeight, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
@@ -16,6 +17,7 @@ import type {
   StoredImage,
   Exam,
   PlanBlock,
+  ChapterStatus,
   Task,
   Term,
   Widget,
@@ -101,6 +103,12 @@ interface DataApi extends State {
   addFriend: (code: string) => Promise<PublicProfile | null>;
   removeFriend: (uid: string) => void;
   exportData: () => Record<string, unknown>;
+  /** Ticks a plan block on or off. Ticking moves its chapter one status forward; un-ticking puts it back. */
+  toggleBlockDone: (block: PlanBlock) => ChapterStatus | null;
+  /** Shares your exam days (not the plan) under a code. */
+  shareExams: () => Promise<string>;
+  /** Adds exams from a code; returns how many were added. */
+  importSharedExams: (code: string) => Promise<number>;
   deleteAccount: (password?: string) => Promise<void>;
 }
 
@@ -563,6 +571,83 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [user, setProfile],
   );
 
+  const toggleBlockDone = useCallback(
+    (block: PlanBlock): ChapterStatus | null => {
+      const ch = block.chapter_id ? stateRef.current.chapters.find((c) => c.id === block.chapter_id) : undefined;
+      if (!block.done) {
+        if (ch && ch.status !== "mastered") {
+          const next = NEXT_CHAPTER_STATUS[ch.status];
+          update("blocks", block.id, { done: true, prev_status: ch.status });
+          update("chapters", ch.id, { status: next, status_at: new Date().toISOString() });
+          return next;
+        }
+        update("blocks", block.id, { done: true, prev_status: null });
+        return null;
+      }
+      update("blocks", block.id, { done: false, prev_status: null });
+      if (ch && block.prev_status && ch.status === NEXT_CHAPTER_STATUS[block.prev_status])
+        update("chapters", ch.id, { status: block.prev_status });
+      return null;
+    },
+    [update],
+  );
+
+  const shareExams = useCallback(async () => {
+    if (!user) throw new Error("Not signed in");
+    const s = stateRef.current;
+    const today = todayISO();
+    const exams = s.exams
+      .filter((e) => e.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((e) => ({
+        course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
+        date: e.date,
+        time: e.time,
+        location: e.location,
+      }));
+    if (!exams.length) throw new Error("You have no upcoming exams to share.");
+    const code = await getBackend().shareCourse({
+      kind: "exams",
+      owner: user.uid,
+      ownerName: user.name ?? user.email ?? "A friend",
+      name: "Exam schedule",
+      icon: "",
+      color: "red",
+      chapters: [],
+      exams,
+      created_at: new Date().toISOString(),
+    });
+    setProfile({ shared_codes: [...(profileRef.current?.shared_codes ?? []), code] });
+    return code;
+  }, [user, setProfile]);
+
+  const importSharedExams = useCallback(
+    async (code: string) => {
+      const shared = await getBackend().getSharedCourse(code);
+      if (!shared || shared.kind !== "exams" || !shared.exams)
+        throw new Error("No exam schedule found with that code.");
+      let added = 0;
+      for (const e of shared.exams) {
+        const s = stateRef.current;
+        const course = s.courses.find((c) => c.name.trim().toLowerCase() === e.course.trim().toLowerCase());
+        const dupe = s.exams.some(
+          (x) => x.date === e.date && (course ? x.course_id === course.id : x.title === e.course),
+        );
+        if (dupe) continue;
+        insert("exams", {
+          course_id: course?.id ?? null,
+          title: course ? undefined : e.course,
+          date: e.date,
+          time: e.time,
+          location: e.location,
+        });
+        added++;
+      }
+      return added;
+    },
+    [insert],
+  );
+
   /** Everything stored for this account, as one JSON file (GDPR: right of access / portability). */
   const exportData = useCallback(() => {
     const s = stateRef.current;
@@ -693,12 +778,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               mastered: ch.filter((x) => x.status === "mastered").length,
             };
           }),
+        exams: profile.share_exams
+          ? [...s.exams]
+              .filter((e) => e.date >= today)
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .slice(0, 20)
+              .map((e) => ({
+                course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
+                date: e.date,
+                time: e.time,
+                location: e.location,
+              }))
+          : [],
         updated_at: new Date().toISOString(),
       };
       backend.savePublicProfile(user.uid, pub).catch(() => {});
     }, 3000);
     return () => clearTimeout(t);
-  }, [user, profile, studying, state.sessions, state.chapters, state.courses]);
+  }, [user, profile, studying, state.sessions, state.chapters, state.courses, state.exams]);
 
   const addFriend = useCallback(
     async (code: string) => {
@@ -792,6 +889,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     importSharedCourse,
     importCourses,
     exportData,
+    toggleBlockDone,
+    shareExams,
+    importSharedExams,
     deleteAccount,
     addFriend,
     removeFriend,

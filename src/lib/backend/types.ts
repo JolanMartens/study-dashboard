@@ -35,6 +35,16 @@ export interface SharedCourse {
   color: string;
   chapters: string[];
   created_at: string;
+  /** "exams" for a shared exam schedule (exam days only, no study plan). */
+  kind?: "course" | "exams";
+  exams?: SharedExam[];
+}
+
+export interface SharedExam {
+  course: string;
+  date: string;
+  time?: string;
+  location?: string;
 }
 
 /** What friends can see about you when you turn on sharing (Social tab). */
@@ -48,6 +58,8 @@ export interface PublicProfile {
   todayMinutes: number;
   streak: number;
   courses: { name: string; icon: string; total: number; ready: number; mastered: number }[];
+  /** Upcoming exam dates, only if you turned that on. */
+  exams?: SharedExam[];
   updated_at: string;
 }
 

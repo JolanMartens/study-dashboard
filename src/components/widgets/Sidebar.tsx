@@ -25,7 +25,10 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   BarChart3,
+  CalendarClock,
   CalendarRange,
+  ListTodo,
+  Users,
   CheckSquare,
   Clock,
   CloudSun,
@@ -56,6 +59,7 @@ import { shrinkImage } from "@/lib/image";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
+import { CountEditor, ExamsWidget, FriendsWidget, TodayPlanEditor, TodayPlanWidget } from "./ExamWidgets";
 import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
@@ -201,6 +205,24 @@ const WIDGET_TYPES: {
     label: "Focus sounds",
     icon: Headphones,
     hint: "Rain, waves, fire, noise",
+  },
+  {
+    type: "todayplan",
+    label: "Today's plan",
+    icon: ListTodo,
+    hint: "What your exam plan says for today",
+  },
+  {
+    type: "exams",
+    label: "Next exams",
+    icon: CalendarClock,
+    hint: "Upcoming exams and days left",
+  },
+  {
+    type: "friends",
+    label: "Friends",
+    icon: Users,
+    hint: "Who is studying and the week ranking",
   },
 ];
 
@@ -577,6 +599,12 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <ReadingWidget widget={widget} onEdit={onEdit} />;
     case "ambient":
       return <AmbientWidget widget={widget} />;
+    case "todayplan":
+      return <TodayPlanWidget widget={widget} />;
+    case "exams":
+      return <ExamsWidget widget={widget} />;
+    case "friends":
+      return <FriendsWidget widget={widget} />;
   }
 }
 
@@ -776,6 +804,12 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <ReadingEditor widget={widget} />;
     case "ambient":
       return <TitleEditor widget={widget} onDone={onDone} />;
+    case "todayplan":
+      return <TodayPlanEditor widget={widget} />;
+    case "exams":
+      return <CountEditor widget={widget} label="Exams shown" def="Next exams" />;
+    case "friends":
+      return <CountEditor widget={widget} label="Friends shown" def="Friends" />;
   }
 }
 

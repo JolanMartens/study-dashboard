@@ -7,11 +7,12 @@ import { useData } from "@/lib/data";
 import { COURSE_LAYOUTS, LAYOUT_CLASS, courseLayoutOf } from "@/components/courses/layouts";
 import { TasksTable, DueSoon } from "@/components/tasks/TasksTable";
 import { CourseCard } from "@/components/courses/CourseCard";
+import { SortableList } from "@/components/Sortable";
 import { TermSelector } from "@/components/TermSelector";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 
 export default function DashboardPage() {
-  const { activeTerm, coursesForTerm, profile, setProfile, update } = useData();
+  const { activeTerm, coursesForTerm, profile, setProfile, update, reorder } = useData();
   const courses = coursesForTerm(activeTerm);
   const layout = courseLayoutOf(profile);
   const allCollapsed = courses.length > 0 && courses.every((c) => c.collapsed);
@@ -70,11 +71,22 @@ export default function DashboardPage() {
                     </button>
                   ))}
                 </div>
-                <div className={LAYOUT_CLASS[layout]}>
-                  {courses.map((c) => (
-                    <CourseCard key={c.id} course={c} />
-                  ))}
-                </div>
+                {layout === "masonry" ? (
+                  // Masonry balances the columns itself, so manual order is off here.
+                  <div className={LAYOUT_CLASS[layout]}>
+                    {courses.map((c) => (
+                      <CourseCard key={c.id} course={c} />
+                    ))}
+                  </div>
+                ) : (
+                  <SortableList
+                    grid={layout !== "list"}
+                    className={`${LAYOUT_CLASS[layout]} [&>*>*]:h-full`}
+                    items={courses}
+                    onReorder={(ids) => reorder("courses", ids)}
+                    renderItem={(c, handle) => <CourseCard course={c} handle={handle} />}
+                  />
+                )}
               </>
             )}
           </section>

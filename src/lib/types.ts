@@ -23,7 +23,10 @@ export type WidgetType =
   | "embed"
   | "habits"
   | "reading"
-  | "ambient";
+  | "ambient"
+  | "todayplan"
+  | "exams"
+  | "friends";
 
 /** Where a widget sits on the dashboard. */
 export type WidgetZone = "right" | "left" | "top" | "bottom";
@@ -52,7 +55,13 @@ export interface Profile {
   /** Exam planner: names of the parts of a day (1 to 4), and the first day to plan from. */
   plan_slots?: string[];
   plan_from?: string | null;
+  /** @deprecated use plan_rest_days */
   plan_weekends?: boolean;
+  /** Weekdays with no studying (0 = Sunday … 6 = Saturday), and single dates off. */
+  plan_rest_days?: number[];
+  plan_rest_dates?: string[];
+  /** Show your upcoming exam dates to friends on the Social tab. */
+  share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */
   privacy_accepted_at?: string;
   /** Codes of courses you shared, so deleting your account can remove them too. */
@@ -191,6 +200,9 @@ export interface WidgetConfigs {
   habits: { title?: string; habits?: Habit[]; log?: Record<string, string[]>; days?: number };
   reading: { title?: string; books?: Book[]; showFinished?: boolean };
   ambient: { title?: string };
+  todayplan: { title?: string; showTomorrow?: boolean };
+  exams: { title?: string; count?: number };
+  friends: { title?: string; count?: number };
 }
 
 export interface Habit {
@@ -243,5 +255,7 @@ export interface PlanBlock {
   kind: "study" | "review" | "custom";
   text?: string;
   done: boolean;
+  /** The chapter's status before this block was ticked off, so un-ticking can put it back. */
+  prev_status?: ChapterStatus | null;
   sort: number;
 }

@@ -14,6 +14,9 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarClock,
+  Copy,
+  Maximize2,
+  Share2,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -29,7 +32,8 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, planDays } from "@/lib/plan";
+import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, isRestDay, planDays, restWeekdays } from "@/lib/plan";
+import { confetti } from "@/lib/confetti";
 import type { Chapter, Course, Exam, PlanBlock } from "@/lib/types";
 import { Field, Modal, Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
@@ -57,8 +61,7 @@ export default function ExamsPage() {
   const { exams, blocks, chapters, courses, profile, insert, update, remove } = useData();
   const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
   const from = profile?.plan_from || todayISO();
-  const weekends = profile?.plan_weekends ?? true;
-  const days = planDays(from, exams, weekends);
+  const days = planDays(from, exams);
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -76,7 +79,13 @@ export default function ExamsPage() {
   };
 
   const runAutoFill = () => {
-    const { add, notPlaced } = autoFill({ exams, chapters, blocks, days, slots: slots.length });
+    const { add, notPlaced } = autoFill({
+      exams,
+      chapters,
+      blocks,
+      days: days.filter((d) => !isRestDay(d, profile)),
+      slots: slots.length,
+    });
     add.forEach((b) => insert("blocks", b));
     const parts = [
       add.length
@@ -110,6 +119,7 @@ export default function ExamsPage() {
             <Sparkles size={14} /> Auto-fill
           </button>
           <PlanSettings />
+          <ShareExams />
           <button className="btn" onClick={printPlan} title="Save as PDF in the print window">
             <Printer size={14} /> Export PDF
           </button>
@@ -170,8 +180,9 @@ export default function ExamsPage() {
           )}
         </div>
         <p className="mb-3 text-sm text-muted print:hidden">
-          Click + to plan a chapter, a review or anything else, and drag blocks to another day. Click a date to see that
-          day in full.
+          Click + to plan a chapter, a review or anything else, and drag blocks to another day. Click a day&apos;s
+          number (or the expand icon next to it) to open the whole day. Ticking off a block moves its chapter one status
+          forward.
         </p>
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
           <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} />
@@ -397,14 +408,24 @@ function PlanSettings() {
               onChange={(e) => setProfile({ plan_from: e.target.value || null })}
             />
           </Field>
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={profile?.plan_weekends ?? true}
-              onChange={(e) => setProfile({ plan_weekends: e.target.checked })}
-            />
-            Plan on weekends
-          </label>
+          <div className="mb-1 text-xs font-medium text-muted">Rest days (no studying, Auto-fill skips them)</div>
+          <div className="flex gap-1">
+            {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
+              const rest = restWeekdays(profile);
+              const on = rest.includes(wd);
+              return (
+                <button
+                  key={wd}
+                  onClick={() => setProfile({ plan_rest_days: on ? rest.filter((x) => x !== wd) : [...rest, wd] })}
+                  className={`h-8 flex-1 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
+                  aria-pressed={on}
+                >
+                  {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][wd]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-xs text-muted">Block out a single day from its day view.</p>
         </div>
       )}
     </Popover>
@@ -478,20 +499,32 @@ function DayCell({
   firstOfRow: boolean;
   onOpen: () => void;
 }) {
-  const { exams, courses } = useData();
+  const { exams, courses, profile } = useData();
   const today = date === todayISO();
   const dayExams = exams.filter((e) => e.date === date);
+  const rest = isRestDay(date, profile) && !dayExams.length;
   const d = new Date(date + "T12:00");
   const showMonth = d.getDate() === 1 || firstOfRow;
+  const examDay = dayExams.length > 0;
   return (
     <div
-      className={`flex min-h-32 flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
-        active ? "" : "bg-hover/40"
-      } ${today ? "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]" : ""}`}
+      className={`relative flex min-h-32 flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
+        !active ? "bg-hover/40" : ""
+      } ${today && !examDay ? "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]" : ""}`}
+      style={
+        examDay
+          ? { background: "var(--st-todo-bg)", boxShadow: "inset 0 0 0 2px var(--st-todo)" }
+          : rest
+            ? {
+                backgroundImage:
+                  "repeating-linear-gradient(135deg, transparent 0 7px, color-mix(in srgb, var(--muted) 12%, transparent) 7px 8px)",
+              }
+            : undefined
+      }
     >
       <button
         onClick={onOpen}
-        className="flex items-center gap-1 px-2 pt-1.5 text-left hover:text-accent"
+        className="group/day mx-1 mt-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-left hover:bg-hover"
         title="Open this day"
       >
         <span
@@ -502,20 +535,29 @@ function DayCell({
           {d.getDate()}
         </span>
         {showMonth && <span className="text-xs text-muted">{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
+        {rest && <span className="text-[10px] font-medium uppercase tracking-wide text-muted">Rest</span>}
+        <Maximize2
+          size={12}
+          className="ml-auto text-muted opacity-0 transition-opacity group-hover/day:opacity-100 print:hidden"
+          aria-hidden
+        />
       </button>
       {dayExams.map((e) => (
         <button
           key={e.id}
           onClick={onOpen}
-          className="mx-1.5 mt-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-semibold"
-          style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+          className="mx-1.5 mt-1 flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold text-white"
+          style={{ background: "var(--st-todo)" }}
           title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
         >
-          🎓 {e.time && `${e.time} `}
-          {e.title || courses.find((c) => c.id === e.course_id)?.name}
+          <CalendarClock size={11} className="shrink-0" />
+          <span className="truncate">
+            {e.time && `${e.time} `}
+            {e.title || courses.find((c) => c.id === e.course_id)?.name}
+          </span>
         </button>
       ))}
-      <div className="flex flex-1 flex-col gap-px p-1">
+      <div className="flex flex-auto flex-col gap-px p-1">
         {slots.map((name, s) => (
           <SlotArea key={s} date={date} slot={s} slots={slots.length} name={slots.length > 1 ? name : null} />
         ))}
@@ -531,7 +573,7 @@ function SlotArea({ date, slot, slots, name }: { date: string; slot: number; slo
   return (
     <div
       ref={setNodeRef}
-      className={`group/cell flex min-h-7 flex-1 flex-col gap-0.5 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
+      className={`group/cell flex min-h-7 flex-auto flex-col gap-0.5 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
     >
       {name && (
         <div className="flex items-center justify-between px-0.5 text-[10px] uppercase tracking-wide text-muted">
@@ -562,8 +604,16 @@ function DayModal({
   onDate: (d: string) => void;
   onClose: () => void;
 }) {
-  const { exams, blocks, courses } = useData();
+  const { exams, blocks, courses, profile, setProfile } = useData();
   const dayExams = exams.filter((e) => e.date === date);
+  const weekdayRest = restWeekdays(profile).includes(new Date(date + "T12:00").getDay());
+  const dateRest = !!profile?.plan_rest_dates?.includes(date);
+  const toggleRest = () => {
+    const list = profile?.plan_rest_dates ?? [];
+    setProfile({
+      plan_rest_dates: dateRest ? list.filter((d) => d !== date) : [...list.filter((d) => d >= todayISO()), date],
+    });
+  };
   const title = new Date(date + "T12:00").toLocaleDateString("en-GB", {
     weekday: "long",
     day: "numeric",
@@ -583,6 +633,13 @@ function DayModal({
           {total.length} {total.length === 1 ? "block" : "blocks"} planned
           {total.length > 0 && `, ${total.filter((b) => b.done).length} done`}
         </span>
+        <label
+          className="ml-auto flex items-center gap-1.5 text-sm"
+          title={weekdayRest ? "Change weekly rest days under Day parts" : undefined}
+        >
+          <input type="checkbox" checked={weekdayRest || dateRest} disabled={weekdayRest} onChange={toggleRest} />
+          Rest day
+        </label>
       </div>
       {dayExams.map((e) => {
         const c = courses.find((x) => x.id === e.course_id);
@@ -629,7 +686,7 @@ function DayModal({
 }
 
 function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
-  const { courses, chapters, exams, update, remove } = useData();
+  const { courses, chapters, exams, update, remove, toggleBlockDone } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const exam = exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
@@ -637,7 +694,7 @@ function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
   return (
     <div className="flex items-start gap-3 rounded-lg border border-line p-2.5">
       <button
-        onClick={() => update("blocks", block.id, { done: !block.done })}
+        onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
         className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border border-line"
         style={
           block.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined
@@ -701,6 +758,12 @@ function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
   );
 }
 
+function celebrate(status: string | null, el: HTMLElement) {
+  if (status !== "ready" && status !== "mastered") return;
+  const r = el.getBoundingClientRect();
+  confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, status === "mastered" ? "big" : "small");
+}
+
 function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined) {
   if (b.kind === "custom") return b.text || "Something else";
   if (chapter) return chapter.title;
@@ -708,7 +771,7 @@ function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter |
 }
 
 function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boolean }) {
-  const { courses, chapters, update, remove } = useData();
+  const { courses, chapters, remove, toggleBlockDone } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
@@ -730,7 +793,7 @@ function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boo
     >
       <button
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => update("blocks", block.id, { done: !block.done })}
+        onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
         className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
         title={block.done ? "Mark as not done" : "Mark as done"}
         aria-pressed={block.done}
@@ -856,6 +919,121 @@ function AddBlock({ date, slot, labeled = false }: { date: string; slot: number;
               }}
             />
           </div>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Sharing exam days (never the study plan)
+// ---------------------------------------------------------------------
+
+function ShareExams() {
+  const { exams, courses, profile, setProfile, shareExams, importSharedExams } = useData();
+  const [code, setCode] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const upcoming = exams.filter((e) => e.date >= todayISO());
+
+  const asText = () =>
+    upcoming
+      .map((e) => {
+        const name = e.title || courses.find((c) => c.id === e.course_id)?.name || "Exam";
+        return `${longDate(e.date)}${e.time ? " " + e.time : ""}: ${name}${e.location ? " (" + e.location + ")" : ""}`;
+      })
+      .join("\n");
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Popover
+      width={340}
+      align="right"
+      trigger={({ toggle }) => (
+        <button className="btn" onClick={toggle}>
+          <Share2 size={14} /> Share
+        </button>
+      )}
+    >
+      {() => (
+        <div className="p-2 text-sm">
+          <p className="mb-3 text-xs text-muted">Only your exam days are shared, never your study plan.</p>
+          <label className="mb-3 flex items-start gap-2">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={!!profile?.share_exams}
+              onChange={(e) => setProfile({ share_exams: e.target.checked })}
+            />
+            <span>
+              Show my exam dates to friends
+              <span className="block text-xs text-muted">
+                On their Social tab{profile?.share_profile ? "" : " (turn on sharing in Social first)"}.
+              </span>
+            </span>
+          </label>
+          <div className="mb-3 flex gap-1">
+            <button
+              className="btn flex-1 justify-center"
+              disabled={busy || !upcoming.length}
+              onClick={() => run(async () => setCode(await shareExams()))}
+            >
+              <Share2 size={13} /> Get a share code
+            </button>
+            <button
+              className="btn flex-1 justify-center"
+              disabled={!upcoming.length}
+              onClick={() => {
+                navigator.clipboard.writeText(asText());
+                setMsg("Copied. Paste it in a chat.");
+              }}
+            >
+              <Copy size={13} /> Copy as text
+            </button>
+          </div>
+          {code && (
+            <div className="mb-3 rounded-md bg-hover p-2 text-center">
+              <div className="text-xs text-muted">Give this code to a classmate:</div>
+              <div className="font-mono text-lg font-semibold tracking-widest">{code}</div>
+            </div>
+          )}
+          <div className="border-t border-line pt-3">
+            <div className="mb-1 text-xs font-medium text-muted">Got a code? Add those exams</div>
+            <div className="flex gap-1">
+              <input
+                className="input font-mono uppercase"
+                placeholder="ABC123"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+              />
+              <button
+                className="btn"
+                disabled={busy || !input.trim()}
+                onClick={() =>
+                  run(async () => {
+                    const n = await importSharedExams(input);
+                    setMsg(n ? `Added ${n} ${n === 1 ? "exam" : "exams"}.` : "You already have all of these exams.");
+                    setInput("");
+                  })
+                }
+              >
+                Add
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-muted">Exams are linked to your course with the same name.</p>
+          </div>
+          {msg && <p className="mt-2 text-sm">{msg}</p>}
         </div>
       )}
     </Popover>

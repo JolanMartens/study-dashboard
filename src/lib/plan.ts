@@ -1,4 +1,4 @@
-import type { Chapter, Exam, PlanBlock } from "./types";
+import type { Chapter, Exam, PlanBlock, Profile } from "./types";
 import { todayISO } from "./dates";
 
 export const DEFAULT_SLOTS = ["Morning", "Afternoon", "Evening"];
@@ -20,13 +20,24 @@ export function isWeekend(iso: string) {
 }
 
 /** The days shown in the planner: from the start day up to the last exam (at most 150 days). */
-export function planDays(from: string, exams: Exam[], weekends: boolean) {
+export function planDays(from: string, exams: Exam[]) {
   const last = exams.reduce((m, e) => (e.date > m ? e.date : m), addDays(from, 13));
   const days: string[] = [];
-  for (let d = from; d <= last && days.length < 150; d = addDays(d, 1)) {
-    if (weekends || !isWeekend(d) || exams.some((e) => e.date === d)) days.push(d);
-  }
+  for (let d = from; d <= last && days.length < 150; d = addDays(d, 1)) days.push(d);
   return days;
+}
+
+/** Weekdays off (0 = Sunday … 6 = Saturday). Older settings had a single "plan on weekends" switch. */
+export function restWeekdays(p: Pick<Profile, "plan_rest_days" | "plan_weekends"> | null) {
+  if (p?.plan_rest_days) return p.plan_rest_days;
+  return p?.plan_weekends === false ? [0, 6] : [];
+}
+
+export function isRestDay(
+  date: string,
+  p: Pick<Profile, "plan_rest_days" | "plan_weekends" | "plan_rest_dates"> | null,
+) {
+  return restWeekdays(p).includes(new Date(date + "T12:00").getDay()) || !!p?.plan_rest_dates?.includes(date);
 }
 
 type NewBlock = Omit<PlanBlock, "id" | "sort">;

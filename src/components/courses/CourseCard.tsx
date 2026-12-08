@@ -128,7 +128,7 @@ export function ChapterList({ course }: { course: Course }) {
   );
 }
 
-export function CourseCard({ course }: { course: Course }) {
+export function CourseCard({ course, handle }: { course: Course; handle?: React.ReactNode }) {
   const { chapters, update } = useData();
   const [showNote, setShowNote] = useState(false);
   const list = chapters.filter((c) => c.course_id === course.id);
@@ -138,6 +138,7 @@ export function CourseCard({ course }: { course: Course }) {
   return (
     <div className="card p-4">
       <div className={`flex items-center gap-2 ${course.collapsed ? "" : "mb-3 border-b border-line pb-3"}`}>
+        {handle && <span className="-ml-1.5 flex">{handle}</span>}
         <button
           className="icon-btn -ml-1 h-6 w-6"
           title={course.collapsed ? "Expand" : "Collapse"}

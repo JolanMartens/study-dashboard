@@ -385,6 +385,8 @@ function seed(): DB {
         sort: 7,
       },
       { id: id(), type: "ambient", config: {}, sort: 8 },
+      { id: id(), type: "todayplan", config: {}, sort: 0.5 },
+      { id: id(), type: "exams", config: {}, sort: 0.6 },
     ],
   };
 }

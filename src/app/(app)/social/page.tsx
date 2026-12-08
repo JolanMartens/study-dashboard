@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
+import { CalendarClock, Check, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
@@ -201,6 +201,28 @@ export default function SocialPage() {
                 <X size={14} />
               </button>
             </div>
+            {(f.exams ?? []).filter((e) => e.date >= todayISO()).length > 0 && (
+              <div className="mb-3 rounded-md p-2" style={{ background: "var(--st-todo-bg)" }}>
+                <div
+                  className="mb-1 flex items-center gap-1 text-xs font-semibold"
+                  style={{ color: "var(--st-todo-fg)" }}
+                >
+                  <CalendarClock size={12} /> Upcoming exams
+                </div>
+                {(f.exams ?? [])
+                  .filter((e) => e.date >= todayISO())
+                  .slice(0, 5)
+                  .map((e) => (
+                    <div key={e.date + e.course} className="flex justify-between gap-2 text-xs">
+                      <span className="truncate">{e.course}</span>
+                      <span className="shrink-0 tabular-nums text-muted">
+                        {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        {e.time && ` · ${e.time}`}
+                      </span>
+                    </div>
+                  ))}
+              </div>
+            )}
             {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
             {f.courses.map((c) => {
               const todo = c.total - c.ready - c.mastered;
