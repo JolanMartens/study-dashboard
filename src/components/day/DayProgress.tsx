@@ -156,7 +156,7 @@ function BunnyBar({ p, total, done }: { p: number; total: number; done: number }
         <div className="h-full rounded-full bg-accent" style={{ width: `${shown * 100}%` }} />
       </div>
       {/* The bunny walks just ahead of the bar with a rope to its end. */}
-      <div className="absolute bottom-1.5" style={{ left: `calc(${Math.min(shown, 0.94) * 100}% - 2px)` }}>
+      <div className="absolute bottom-1.5" style={{ left: `calc(${shown * 100}% - 2px)` }}>
         <svg width="14" height="12" className="absolute -left-1 bottom-0 overflow-visible" aria-hidden>
           <path
             d={moving && forward ? "M0 11 L13 5" : "M0 11 Q7 12 13 6"}
