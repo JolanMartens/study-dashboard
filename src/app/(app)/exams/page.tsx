@@ -15,6 +15,8 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarClock,
   Check,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
   Pencil,
   Plus,
@@ -59,6 +61,7 @@ export default function ExamsPage() {
   const days = planDays(from, exams, weekends);
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor),
@@ -167,34 +170,15 @@ export default function ExamsPage() {
           )}
         </div>
         <p className="mb-3 text-sm text-muted print:hidden">
-          Click + to plan a chapter, a review or anything else. Drag blocks to another day or part of the day. Tick a
-          block when it&apos;s done.
+          Click + to plan a chapter, a review or anything else, and drag blocks to another day. Click a date to see that
+          day in full.
         </p>
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <div className="card overflow-x-auto print:overflow-visible print:border-0">
-            <div
-              className="grid min-w-[640px] text-sm"
-              style={{ gridTemplateColumns: `150px repeat(${slots.length}, minmax(0, 1fr))` }}
-            >
-              <div className="sticky top-0 border-b border-line bg-surface px-3 py-2 text-xs font-medium text-muted">
-                Day
-              </div>
-              {slots.map((s, i) => (
-                <div
-                  key={i}
-                  className="border-b border-l border-line bg-surface px-3 py-2 text-xs font-medium text-muted"
-                >
-                  {s}
-                </div>
-              ))}
-              {days.map((d) => (
-                <DayRow key={d} date={d} slots={slots.length} />
-              ))}
-            </div>
-          </div>
+          <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} />
         </DndContext>
       </section>
 
+      {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
       {editing && <ExamModal exam={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -431,53 +415,288 @@ function PlanSettings() {
 // The planner grid
 // ---------------------------------------------------------------------
 
-function DayRow({ date, slots }: { date: string; slots: number }) {
-  const { exams, courses } = useData();
-  const today = date === todayISO();
-  const dayExams = exams.filter((e) => e.date === date);
-  const monday = new Date(date + "T12:00").getDay() === 1;
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+function mondayOf(iso: string) {
+  const dow = (new Date(iso + "T12:00").getDay() + 6) % 7;
+  return addDays(iso, -dow);
+}
+
+/** One row per week, Monday first. */
+function CalendarGrid({
+  days,
+  from,
+  slots,
+  onOpen,
+}: {
+  days: string[];
+  from: string;
+  slots: string[];
+  onOpen: (d: string) => void;
+}) {
+  const last = days[days.length - 1];
+  const weeks: string[][] = [];
+  for (let m = mondayOf(from); m <= last; m = addDays(m, 7))
+    weeks.push(Array.from({ length: 7 }, (_, i) => addDays(m, i)));
+  const shown = new Set(days);
   return (
-    <>
-      <div
-        className={`border-b border-line px-3 py-2 break-inside-avoid ${today ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" : ""} ${monday ? "border-t-2 border-t-[var(--line)]" : ""}`}
-      >
-        <div className={`text-sm ${today ? "font-semibold text-accent" : "font-medium"}`}>
-          {longDate(date)}
-          {today && <span className="ml-1 text-xs font-normal">today</span>}
-        </div>
-        {dayExams.map((e) => (
+    <div className="card overflow-x-auto print:overflow-visible print:border-0">
+      <div className="grid min-w-[760px] grid-cols-7">
+        {WEEK.map((d) => (
           <div
-            key={e.id}
-            className="mt-1 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-tight"
-            style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+            key={d}
+            className="border-b border-line px-2 py-1.5 text-xs font-medium text-muted [&:not(:first-child)]:border-l"
           >
-            Exam: {e.title || courses.find((c) => c.id === e.course_id)?.name}
-            {e.time && ` · ${e.time}`}
+            {d}
           </div>
         ))}
+        {weeks.flat().map((d, i) => (
+          <DayCell
+            key={d}
+            date={d}
+            slots={slots}
+            active={shown.has(d)}
+            firstOfRow={i % 7 === 0}
+            onOpen={() => onOpen(d)}
+          />
+        ))}
       </div>
-      {Array.from({ length: slots }, (_, s) => (
-        <Cell key={s} date={date} slot={s} slots={slots} highlight={today} />
-      ))}
-    </>
+    </div>
   );
 }
 
-function Cell({ date, slot, slots, highlight }: { date: string; slot: number; slots: number; highlight: boolean }) {
+function DayCell({
+  date,
+  slots,
+  active,
+  firstOfRow,
+  onOpen,
+}: {
+  date: string;
+  slots: string[];
+  active: boolean;
+  firstOfRow: boolean;
+  onOpen: () => void;
+}) {
+  const { exams, courses } = useData();
+  const today = date === todayISO();
+  const dayExams = exams.filter((e) => e.date === date);
+  const d = new Date(date + "T12:00");
+  const showMonth = d.getDate() === 1 || firstOfRow;
+  return (
+    <div
+      className={`flex min-h-32 flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
+        active ? "" : "bg-hover/40"
+      } ${today ? "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]" : ""}`}
+    >
+      <button
+        onClick={onOpen}
+        className="flex items-center gap-1 px-2 pt-1.5 text-left hover:text-accent"
+        title="Open this day"
+      >
+        <span
+          className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm tabular-nums ${
+            today ? "bg-accent font-semibold text-accent-fg" : active ? "font-medium" : "text-muted"
+          }`}
+        >
+          {d.getDate()}
+        </span>
+        {showMonth && <span className="text-xs text-muted">{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
+      </button>
+      {dayExams.map((e) => (
+        <button
+          key={e.id}
+          onClick={onOpen}
+          className="mx-1.5 mt-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-semibold"
+          style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+          title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
+        >
+          🎓 {e.time && `${e.time} `}
+          {e.title || courses.find((c) => c.id === e.course_id)?.name}
+        </button>
+      ))}
+      <div className="flex flex-1 flex-col gap-px p-1">
+        {slots.map((name, s) => (
+          <SlotArea key={s} date={date} slot={s} slots={slots.length} name={slots.length > 1 ? name : null} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SlotArea({ date, slot, slots, name }: { date: string; slot: number; slots: number; name: string | null }) {
   const { blocks } = useData();
   const { setNodeRef, isOver } = useDroppable({ id: `cell|${date}|${slot}` });
   const here = blocks.filter((b) => b.date === date && Math.min(b.slot, slots - 1) === slot);
   return (
     <div
       ref={setNodeRef}
-      className={`group/cell relative flex min-h-12 flex-col gap-1 border-b border-l border-line p-1.5 break-inside-avoid ${
-        isOver ? "bg-hover" : highlight ? "bg-[color-mix(in_srgb,var(--accent)_5%,transparent)]" : ""
-      }`}
+      className={`group/cell flex min-h-7 flex-1 flex-col gap-0.5 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
     >
+      {name && (
+        <div className="flex items-center justify-between px-0.5 text-[10px] uppercase tracking-wide text-muted">
+          <span className="truncate">{name}</span>
+          <AddBlock date={date} slot={slot} />
+        </div>
+      )}
       {here.map((b) => (
-        <BlockChip key={b.id} block={b} />
+        <BlockChip key={b.id} block={b} compact />
       ))}
-      <AddBlock date={date} slot={slot} />
+      {!name && <AddBlock date={date} slot={slot} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// One day in full
+// ---------------------------------------------------------------------
+
+function DayModal({
+  date,
+  slots,
+  onDate,
+  onClose,
+}: {
+  date: string;
+  slots: string[];
+  onDate: (d: string) => void;
+  onClose: () => void;
+}) {
+  const { exams, blocks, courses } = useData();
+  const dayExams = exams.filter((e) => e.date === date);
+  const title = new Date(date + "T12:00").toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const total = blocks.filter((b) => b.date === date);
+  return (
+    <Modal title={title} onClose={onClose} width={620}>
+      <div className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted">
+        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, -1))} title="Previous day">
+          <ChevronLeft size={14} />
+        </button>
+        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, 1))} title="Next day">
+          <ChevronRight size={14} />
+        </button>
+        <span className="ml-1">
+          {total.length} {total.length === 1 ? "block" : "blocks"} planned
+          {total.length > 0 && `, ${total.filter((b) => b.done).length} done`}
+        </span>
+      </div>
+      {dayExams.map((e) => {
+        const c = courses.find((x) => x.id === e.course_id);
+        return (
+          <div
+            key={e.id}
+            className="mb-3 flex items-center gap-3 rounded-lg px-3 py-2"
+            style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+          >
+            <CalendarClock size={18} />
+            <div className="min-w-0 flex-1">
+              <div className="font-semibold">Exam: {e.title || c?.name}</div>
+              <div className="text-sm opacity-80">
+                {[e.time, e.location].filter(Boolean).join(" · ") || "No time set"}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+      <div className="flex flex-col gap-4">
+        {slots.map((name, s) => {
+          const here = blocks.filter((b) => b.date === date && Math.min(b.slot, slots.length - 1) === s);
+          return (
+            <section key={s}>
+              <div className="mb-1.5 flex items-center justify-between border-b border-line pb-1">
+                <h3 className="text-sm font-semibold">{name}</h3>
+                <AddBlock date={date} slot={s} labeled />
+              </div>
+              {here.length === 0 ? (
+                <p className="py-1 text-sm text-muted">Nothing planned.</p>
+              ) : (
+                <div className="flex flex-col gap-1.5">
+                  {here.map((b) => (
+                    <BlockDetail key={b.id} block={b} slots={slots} />
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </Modal>
+  );
+}
+
+function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
+  const { courses, chapters, exams, update, remove } = useData();
+  const course = courses.find((c) => c.id === block.course_id);
+  const chapter = chapters.find((c) => c.id === block.chapter_id);
+  const exam = exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
+  const color = course?.color ?? "gray";
+  return (
+    <div className="flex items-start gap-3 rounded-lg border border-line p-2.5">
+      <button
+        onClick={() => update("blocks", block.id, { done: !block.done })}
+        className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded border border-line"
+        style={
+          block.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined
+        }
+        title={block.done ? "Mark as not done" : "Mark as done"}
+        aria-pressed={block.done}
+      >
+        {block.done && <Check size={12} strokeWidth={3} />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <div className={`font-medium ${block.done ? "text-muted line-through" : ""}`}>
+          {blockLabel(block, course, chapter)}
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="tag" style={{ background: `var(--tag-${color}-bg)`, color: `var(--tag-${color}-fg)` }}>
+            {block.kind === "review" ? (
+              <>
+                <RotateCcw size={11} /> Review
+              </>
+            ) : block.kind === "study" ? (
+              "Study"
+            ) : (
+              "Other"
+            )}
+          </span>
+          {course && (
+            <span className="flex items-center gap-1 text-muted">
+              <Icon value={course.icon} size={12} /> {course.name}
+            </span>
+          )}
+          {chapter && <ChapterStatusLabel status={chapter.status} />}
+          {exam &&
+            (() => {
+              const n = Math.max(0, daysUntil(exam.date) - daysUntil(block.date));
+              return (
+                <span className="text-muted">
+                  · exam {n === 0 ? "the same day" : n === 1 ? "the next day" : `${n} days later`}
+                </span>
+              );
+            })()}
+        </div>
+      </div>
+      {slots.length > 1 && (
+        <select
+          className="input w-auto py-0.5 text-xs"
+          value={Math.min(block.slot, slots.length - 1)}
+          onChange={(e) => update("blocks", block.id, { slot: Number(e.target.value) })}
+          title="Move to another part of the day"
+        >
+          {slots.map((n, i) => (
+            <option key={i} value={i}>
+              {n}
+            </option>
+          ))}
+        </select>
+      )}
+      <button className="icon-btn" title="Remove" onClick={() => remove("blocks", block.id)}>
+        <Trash2 size={14} />
+      </button>
     </div>
   );
 }
@@ -488,7 +707,7 @@ function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter |
   return course ? "Whole course" : "Chapter";
 }
 
-function BlockChip({ block }: { block: PlanBlock }) {
+function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boolean }) {
   const { courses, chapters, update, remove } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
@@ -518,13 +737,16 @@ function BlockChip({ block }: { block: PlanBlock }) {
       >
         {block.done && <Check size={10} strokeWidth={3} />}
       </button>
-      <div className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}>
-        <div className="font-medium">
+      <div
+        className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
+        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter)}${course ? " · " + course.name : ""}`}
+      >
+        <div className={`font-medium ${compact ? "truncate" : ""}`}>
           {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
           {block.kind === "review" ? "Review: " : ""}
           {blockLabel(block, course, chapter)}
         </div>
-        {course && block.kind !== "custom" && <div className="truncate opacity-75">{course.name}</div>}
+        {course && block.kind !== "custom" && !compact && <div className="truncate opacity-75">{course.name}</div>}
       </div>
       <button
         onPointerDown={(e) => e.stopPropagation()}
@@ -538,7 +760,7 @@ function BlockChip({ block }: { block: PlanBlock }) {
   );
 }
 
-function AddBlock({ date, slot }: { date: string; slot: number }) {
+function AddBlock({ date, slot, labeled = false }: { date: string; slot: number; labeled?: boolean }) {
   const { exams, courses, chapters, insert } = useData();
   // Suggest the course of the next exam after this day.
   const nextExam = exams.find((e) => e.date >= date && e.course_id);
@@ -559,18 +781,24 @@ function AddBlock({ date, slot }: { date: string; slot: number }) {
   return (
     <Popover
       width={320}
-      trigger={({ toggle, open }) => (
-        <button
-          onClick={toggle}
-          className={`flex h-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
-            open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
-          }`}
-          title="Plan something"
-          aria-label={`Plan something on ${date}`}
-        >
-          <Plus size={14} />
-        </button>
-      )}
+      trigger={({ toggle, open }) =>
+        labeled ? (
+          <button onClick={toggle} className="btn px-2 py-0.5 text-xs">
+            <Plus size={12} /> Add
+          </button>
+        ) : (
+          <button
+            onClick={toggle}
+            className={`flex h-5 min-w-5 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
+              open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
+            }`}
+            title="Plan something"
+            aria-label={`Plan something on ${date}`}
+          >
+            <Plus size={14} />
+          </button>
+        )
+      }
     >
       {(close) => (
         <div className="p-1.5">
