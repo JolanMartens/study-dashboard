@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { isCustomColor, tagBg, tagFg } from "@/lib/constants";
 import { useState } from "react";
 import {
@@ -169,11 +170,18 @@ export default function ExamsPage() {
           {blocks.length > 0 && (
             <button
               className="ml-auto text-sm text-muted hover:text-text print:hidden"
-              onClick={() => {
+              onClick={async () => {
                 const old = blocks.filter((b) => b.date < from);
-                if (old.length && window.confirm(`Remove ${old.length} blocks from before ${longDate(from)}?`))
-                  old.forEach((b) => remove("blocks", b.id));
-                else if (!old.length && window.confirm("Clear the whole study plan? Your exams stay."))
+                if (old.length) {
+                  if (await askConfirm(`Remove ${old.length} blocks from before ${longDate(from)}?`, { ok: "Remove" }))
+                    old.forEach((b) => remove("blocks", b.id));
+                } else if (
+                  await askConfirm("Clear the whole study plan?", {
+                    body: "Your exams stay.",
+                    ok: "Clear plan",
+                    danger: true,
+                  })
+                )
                   blocks.forEach((b) => remove("blocks", b.id));
               }}
             >
@@ -257,7 +265,9 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
         <button
           className="icon-btn"
           title="Delete"
-          onClick={() => window.confirm("Delete this exam? Your plan stays.") && remove("exams", exam.id)}
+          onClick={() =>
+            confirmDelete("this exam", "Your study plan stays.").then((ok) => ok && remove("exams", exam.id))
+          }
         >
           <Trash2 size={13} />
         </button>

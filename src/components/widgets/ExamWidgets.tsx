@@ -9,7 +9,7 @@ import { addDays, isRestDay, DEFAULT_SLOTS } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import type { PlanBlock, Widget, WidgetConfigs } from "@/lib/types";
+import type { Chapter, Exam, PlanBlock, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { Icon } from "../Icon";
 import { useWidgetConfig } from "./FocusWidgets";
@@ -291,6 +291,189 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
           ))}
         </>
       )}
+    </div>
+  );
+}
+
+// =====================================================================
+// Panic meter: chapters still to learn against study days left
+// =====================================================================
+
+const PANIC_LEVELS = [
+  { max: 0, label: "All done", emoji: "😌", color: "var(--st-mastered)" },
+  { max: 0.35, label: "Chill", emoji: "🙂", color: "var(--st-ready)" },
+  { max: 0.75, label: "On track", emoji: "😐", color: "var(--st-ready)" },
+  { max: 1.25, label: "Get going", emoji: "😬", color: "var(--tag-yellow-fg)" },
+  { max: 2, label: "Worried", emoji: "😰", color: "var(--tag-orange-fg)" },
+  { max: Infinity, label: "PANIC", emoji: "😱", color: "var(--st-todo)" },
+];
+
+/** Chapters left, study days left (rest days and the exam day don't count) and how bad it is. */
+export function panicFor(
+  exam: Exam,
+  chapters: Chapter[],
+  profile: Parameters<typeof isRestDay>[1],
+): { left: number; total: number; days: number; perDay: number; score: number; level: (typeof PANIC_LEVELS)[number] } {
+  const list = chapters.filter((c) => c.course_id === exam.course_id);
+  const left = list.filter((c) => c.status === "todo" || c.status === "active").length;
+  let days = 0;
+  for (let d = todayISO(); d < exam.date; d = addDays(d, 1)) if (!isRestDay(d, profile)) days++;
+  const perDay = left === 0 ? 0 : days === 0 ? Infinity : left / days;
+  const level = PANIC_LEVELS.find((l) => perDay <= l.max)!;
+  // 0 to 1 for the needle: 2 chapters a day or more is the far end.
+  const score = Math.min(1, perDay / 2);
+  return { left, total: list.length, days, perDay, score, level };
+}
+
+export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+  const { exams, courses, chapters, profile } = useData();
+  const cfg = widget.config as WidgetConfigs["panic"];
+  const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
+  const picked = cfg.examIds?.length ? upcoming.filter((e) => cfg.examIds!.includes(e.id)) : upcoming.slice(0, 1);
+
+  return (
+    <div className="card p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h3 className="text-sm font-semibold">{cfg.title || "Panic meter"}</h3>
+        <button onClick={onEdit} className="text-xs text-muted hover:text-text">
+          {cfg.examIds?.length ? "Change exams" : "Next exam"}
+        </button>
+      </div>
+      {picked.length === 0 && (
+        <Link href="/exams" className="block py-2 text-sm text-muted hover:text-text">
+          <CalendarClock size={14} className="mr-1 inline" /> Add an exam to see how worried you should be
+        </Link>
+      )}
+      {picked.length === 1 && <PanicGauge exam={picked[0]} />}
+      {picked.length > 1 && (
+        <div className="flex flex-col gap-3">
+          {picked.map((e) => {
+            const p = panicFor(e, chapters, profile);
+            const course = courses.find((c) => c.id === e.course_id);
+            return (
+              <div key={e.id}>
+                <div className="mb-1 flex items-center gap-1 text-sm">
+                  {course && <Icon value={course.icon} size={13} />}
+                  <span className="min-w-0 flex-1 truncate font-medium">{e.title || course?.name || "Exam"}</span>
+                  <span className="shrink-0 text-xs font-semibold" style={{ color: p.level.color }}>
+                    {p.level.emoji} {p.level.label}
+                  </span>
+                </div>
+                <div className="relative h-2 rounded-full bg-hover">
+                  <div
+                    className="h-full rounded-full transition-[width]"
+                    style={{ width: `${Math.max(4, p.score * 100)}%`, background: p.level.color }}
+                  />
+                </div>
+                <div className="mt-0.5 text-xs text-muted">{panicLine(p)}</div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function panicLine(p: ReturnType<typeof panicFor>) {
+  if (p.total === 0) return "No chapters added to this course yet";
+  if (p.left === 0) return `All ${p.total} chapters ready`;
+  const days = `${p.days} study ${p.days === 1 ? "day" : "days"}`;
+  const rate = p.days === 0 ? "exam is next" : `${p.perDay.toFixed(1).replace(/\.0$/, "")} a day`;
+  return `${p.left} of ${p.total} chapters to go · ${days} · ${rate}`;
+}
+
+/** A half-circle meter for one exam. */
+function PanicGauge({ exam }: { exam: Exam }) {
+  const { courses, chapters, profile } = useData();
+  const p = panicFor(exam, chapters, profile);
+  const course = courses.find((c) => c.id === exam.course_id);
+  // Needle angle: -90deg (calm, left) to 90deg (panic, right).
+  const angle = -90 + p.score * 180;
+  const arc = (from: number, to: number) => {
+    const pt = (t: number) => {
+      const a = Math.PI * (1 - t);
+      return `${60 + 48 * Math.cos(a)} ${60 - 48 * Math.sin(a)}`;
+    };
+    return `M ${pt(from)} A 48 48 0 0 1 ${pt(to)}`;
+  };
+  const zones = [
+    { from: 0, to: 0.375, color: "var(--st-ready)" },
+    { from: 0.385, to: 0.625, color: "var(--tag-yellow-fg)" },
+    { from: 0.635, to: 0.875, color: "var(--tag-orange-fg)" },
+    { from: 0.885, to: 1, color: "var(--st-todo)" },
+  ];
+  return (
+    <div className="flex flex-col items-center">
+      <svg
+        viewBox="0 0 120 70"
+        className="w-full max-w-[220px]"
+        role="img"
+        aria-label={`Panic level: ${p.level.label}`}
+      >
+        {zones.map((z) => (
+          <path key={z.from} d={arc(z.from, z.to)} fill="none" stroke={z.color} strokeWidth={10} opacity={0.85} />
+        ))}
+        <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: "60px 60px", transition: "transform 0.6s" }}>
+          <line x1={60} y1={60} x2={60} y2={20} stroke="var(--text)" strokeWidth={2.5} strokeLinecap="round" />
+        </g>
+        <circle cx={60} cy={60} r={4.5} fill="var(--text)" />
+      </svg>
+      <div className="-mt-1 text-lg font-bold" style={{ color: p.level.color }}>
+        {p.level.emoji} {p.level.label}
+      </div>
+      <div className="mt-1 flex items-center gap-1 text-sm font-medium">
+        {course && <Icon value={course.icon} size={13} />}
+        <span className="truncate">{exam.title || course?.name || "Exam"}</span>
+        <span className="text-muted">· {daysUntil(exam.date)}d</span>
+      </div>
+      <div className="mt-0.5 text-center text-xs text-muted">{panicLine(p)}</div>
+    </div>
+  );
+}
+
+export function PanicEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"panic">(widget);
+  const { exams, courses } = useData();
+  const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
+  const ids = cfg.examIds ?? [];
+  return (
+    <div>
+      <Field label="Title">
+        <input
+          className="input"
+          placeholder="Panic meter"
+          value={cfg.title ?? ""}
+          onChange={(e) => set({ title: e.target.value })}
+        />
+      </Field>
+      <span className="mb-1 block text-xs font-medium text-muted">Which exams</span>
+      <label className="flex items-center gap-2 py-1 text-sm">
+        <input type="radio" checked={ids.length === 0} onChange={() => set({ examIds: [] })} />
+        Just the next exam
+      </label>
+      {upcoming.map((e) => {
+        const course = courses.find((c) => c.id === e.course_id);
+        const on = ids.includes(e.id);
+        return (
+          <label key={e.id} className="flex items-center gap-2 py-1 text-sm">
+            <input
+              type="checkbox"
+              checked={on}
+              onChange={() => set({ examIds: on ? ids.filter((x) => x !== e.id) : [...ids, e.id] })}
+            />
+            {course && <Icon value={course.icon} size={13} />}
+            <span className="min-w-0 flex-1 truncate">{e.title || course?.name || "Exam"}</span>
+            <span className="text-xs text-muted">
+              {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+            </span>
+          </label>
+        );
+      })}
+      <p className="mt-2 text-xs text-muted">
+        It compares the chapters that are still to-do or active with the study days left before the exam (rest days
+        don&apos;t count). Two or more chapters a day is full panic.
+      </p>
     </div>
   );
 }

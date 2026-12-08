@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Compass, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
@@ -9,7 +10,7 @@ import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
 import type { Context, ContextType, TagColor } from "@/lib/types";
 import { SortableList } from "@/components/Sortable";
-import { ColorPicker, Field, InlineEdit, Modal, Popover, Tag, confirmDelete } from "@/components/ui";
+import { ColorPicker, Field, InlineEdit, Modal, Popover, Tag } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
@@ -193,7 +194,9 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         className="icon-btn"
         title="Delete"
         onClick={() =>
-          confirmDelete(`"${ctx.name}" (tasks keep existing without a context)`) && remove("contexts", ctx.id)
+          confirmDelete(`"${ctx.name}"`, "Tasks keep existing without a context.").then(
+            (ok) => ok && remove("contexts", ctx.id),
+          )
         }
       >
         <Trash2 size={14} />
@@ -417,9 +420,16 @@ function StartSection() {
       <div className="mt-3 flex items-center gap-3">
         <button
           className="btn"
-          onClick={() => {
+          onClick={async () => {
             const t = TEMPLATES.find((x) => x.id === pick);
-            if (!t || !window.confirm(`Replace your dashboard widgets with the “${t.name}” layout?`)) return;
+            if (
+              !t ||
+              !(await askConfirm(`Use the “${t.name}” layout?`, {
+                body: "This replaces the widgets on your dashboard.",
+                ok: "Replace widgets",
+              }))
+            )
+              return;
             applyTemplate(t);
             setDone(true);
             setTimeout(() => setDone(false), 2500);

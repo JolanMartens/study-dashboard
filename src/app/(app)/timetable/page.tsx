@@ -263,7 +263,7 @@ function DayColumn({
           <button
             key={e.id}
             onClick={() => onOpen(e)}
-            className={`absolute overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-xs leading-tight shadow-sm hover:brightness-95 ${
+            className={`absolute flex flex-col justify-start overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-xs leading-tight shadow-sm hover:brightness-95 ${
               past ? "opacity-60" : ""
             }`}
             style={{

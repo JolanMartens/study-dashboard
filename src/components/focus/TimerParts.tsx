@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../Dialogs";
 import { Check, Pause, Play, RotateCcw, SkipForward, Trash2 } from "lucide-react";
 import { formatHM, useTimer, type TimerMode } from "./TimerProvider";
 
@@ -76,10 +77,14 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
               className={`btn ${big ? "px-3" : "px-2"}`}
               title="Throw this time away"
               disabled={stopwatch.elapsed === 0}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   stopwatch.elapsed < 300 ||
-                  window.confirm(`Throw away ${formatHM(stopwatch.elapsed)} without saving?`)
+                  (await askConfirm(`Throw away ${formatHM(stopwatch.elapsed)}?`, {
+                    body: "This time won't be saved to your stats.",
+                    ok: "Throw away",
+                    danger: true,
+                  }))
                 )
                   stopwatch.discard();
               }}

@@ -1,5 +1,6 @@
 "use client";
 
+import { askText, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
 import {
   CalendarRange,
@@ -19,7 +20,7 @@ import { parseCourseText } from "@/lib/importText";
 import type { Course, Period, Term, Year } from "@/lib/types";
 import { ChapterList } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
-import { ColorPicker, Field, InlineEdit, Modal, confirmDelete } from "@/components/ui";
+import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { Icon } from "@/components/Icon";
 
@@ -29,10 +30,10 @@ export default function CoursesPage() {
   const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
   const [importing, setImporting] = useState(false);
 
-  const newYear = () => {
+  const newYear = async () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
     const start = last ? Number(last[1]) + 1 : new Date().getFullYear();
-    const name = window.prompt("Name of the new year", `${start}–${start + 1}`);
+    const name = await askText("Name of the new year", { initial: `${start}–${start + 1}`, ok: "Add year" });
     if (name?.trim()) addYear(name.trim());
   };
 
@@ -135,7 +136,9 @@ function YearView({ year }: { year: Year }) {
             className="icon-btn ml-auto"
             title="Delete year"
             onClick={() =>
-              confirmDelete(`${year.name} with all its semesters, courses and chapters`) && remove("years", year.id)
+              confirmDelete(`${year.name}`, "This also deletes all its semesters, courses and chapters.").then(
+                (ok) => ok && remove("years", year.id),
+              )
             }
           >
             <Trash2 size={14} />
@@ -208,7 +211,7 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
           <button
             className="icon-btn ml-auto"
             title="Delete period"
-            onClick={() => confirmDelete(term.name) && remove("terms", term.id)}
+            onClick={() => confirmDelete(term.name).then((ok) => ok && remove("terms", term.id))}
           >
             <Trash2 size={13} />
           </button>
@@ -369,8 +372,8 @@ function CourseModal({
         {course && (
           <button
             className="btn text-danger"
-            onClick={() => {
-              if (confirmDelete(`${course.name} and its chapters`)) {
+            onClick={async () => {
+              if (await confirmDelete(course.name, "This also deletes its chapters.")) {
                 remove("courses", course.id);
                 onClose();
               }

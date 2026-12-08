@@ -1,5 +1,6 @@
 "use client";
 
+import { DialogHost } from "./Dialogs";
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -54,6 +55,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TimerProvider>
       <RoomProvider>
+        <DialogHost />
         <div className="min-h-screen">
           <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
             <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">

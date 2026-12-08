@@ -328,7 +328,3 @@ export function InlineEdit({
     />
   );
 }
-
-export function confirmDelete(what: string) {
-  return window.confirm(`Delete ${what}? This can't be undone.`);
-}

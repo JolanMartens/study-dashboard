@@ -1,5 +1,6 @@
 "use client";
 
+import { askConfirm } from "../Dialogs";
 import { createContext, useContext, useRef, useState } from "react";
 import {
   DndContext,
@@ -54,6 +55,7 @@ import {
   Watch,
   X,
   MoveDiagonal2,
+  Gauge,
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
@@ -62,7 +64,15 @@ import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetT
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
 import { ClassesWidget } from "./ClassesWidget";
-import { CountEditor, ExamsWidget, FriendsWidget, TodayPlanEditor, TodayPlanWidget } from "./ExamWidgets";
+import {
+  CountEditor,
+  ExamsWidget,
+  FriendsWidget,
+  PanicEditor,
+  PanicWidget,
+  TodayPlanEditor,
+  TodayPlanWidget,
+} from "./ExamWidgets";
 import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
@@ -220,6 +230,12 @@ const WIDGET_TYPES: {
     label: "Next exams",
     icon: CalendarClock,
     hint: "Upcoming exams and days left",
+  },
+  {
+    type: "panic",
+    label: "Panic meter",
+    icon: Gauge,
+    hint: "Chapters left against days left per exam",
   },
   {
     type: "friends",
@@ -516,7 +532,9 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
           className="icon-btn"
           title="Remove widget"
           onClick={() =>
-            window.confirm(`Remove the ${def.label.toLowerCase()} widget?`) && remove("widgets", widget.id)
+            askConfirm(`Remove the ${def.label.toLowerCase()} widget?`, { ok: "Remove", danger: true }).then(
+              (ok) => ok && remove("widgets", widget.id),
+            )
           }
         >
           <Trash2 size={14} />
@@ -613,6 +631,8 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <TodayPlanWidget widget={widget} />;
     case "exams":
       return <ExamsWidget widget={widget} />;
+    case "panic":
+      return <PanicWidget widget={widget} onEdit={onEdit} />;
     case "friends":
       return <FriendsWidget widget={widget} />;
     case "classes":
@@ -871,6 +891,8 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <TodayPlanEditor widget={widget} />;
     case "exams":
       return <CountEditor widget={widget} label="Exams shown" def="Next exams" />;
+    case "panic":
+      return <PanicEditor widget={widget} />;
     case "friends":
       return <CountEditor widget={widget} label="Friends shown" def="Friends" />;
     case "classes":

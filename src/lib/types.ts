@@ -27,7 +27,8 @@ export type WidgetType =
   | "todayplan"
   | "exams"
   | "friends"
-  | "classes";
+  | "classes"
+  | "panic";
 
 /** Where a widget sits on the dashboard. */
 export type WidgetZone = "right" | "left" | "top" | "bottom";
@@ -261,6 +262,8 @@ export interface WidgetConfigs {
   ambient: { title?: string };
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number };
+  /** Empty or missing examIds means just the next exam. */
+  panic: { title?: string; examIds?: string[] };
   friends: { title?: string; count?: number };
   classes: { title?: string; showTomorrow?: boolean };
 }
