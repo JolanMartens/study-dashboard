@@ -334,3 +334,141 @@
   --tag-red-bg: #f8e4df;
   --tag-red-fg: #a63a2b;
 }
+
+/* Bordeaux: warm cream paper with a deep wine-red accent. */
+[data-theme="bordeaux"] {
+  --scheme: light;
+  --bg: #faf6f2;
+  --surface: #fffdfb;
+  --hover: #f3eae6;
+  --line: #eadcd6;
+  --text: #3a1d24;
+  --muted: #84666c;
+  --accent: #7b1e3a;
+  --accent-fg: #ffffff;
+  --danger: #c2412d;
+
+  --st-todo-bg: #fbe5df;
+  --st-todo-fg: #a8341f;
+  --st-todo: #e0583c;
+  --st-active-bg: #e8eef7;
+  --st-active-fg: #2f5a8e;
+  --st-active: #4a7fc1;
+  --st-ready-bg: #e6f1e8;
+  --st-ready-fg: #2f6f42;
+  --st-ready: #3e9a5a;
+  --st-mastered-bg: #f8ecd2;
+  --st-mastered-fg: #85600c;
+  --st-mastered: #c99a24;
+
+  --tag-gray-bg: #f1ebe8;
+  --tag-gray-fg: #6f5f62;
+  --tag-brown-bg: #f1e6df;
+  --tag-brown-fg: #85553b;
+  --tag-orange-bg: #f9e5d4;
+  --tag-orange-fg: #a85a1c;
+  --tag-yellow-bg: #f8ecd2;
+  --tag-yellow-fg: #85600c;
+  --tag-green-bg: #e6f1e8;
+  --tag-green-fg: #2f6f42;
+  --tag-blue-bg: #e8eef7;
+  --tag-blue-fg: #2f5a8e;
+  --tag-purple-bg: #f0e6f2;
+  --tag-purple-fg: #713f86;
+  --tag-pink-bg: #f6e3ea;
+  --tag-pink-fg: #9a3a5e;
+  --tag-red-bg: #f5dfe3;
+  --tag-red-fg: #7b1e3a;
+}
+
+/* Wine: dark, like a glass of red. */
+[data-theme="wine"] {
+  --scheme: dark;
+  --bg: #1b0f13;
+  --surface: #251419;
+  --hover: #341c23;
+  --line: #3d2229;
+  --text: #f3e6e8;
+  --muted: #b3959b;
+  --accent: #c84b6c;
+  --accent-fg: #ffffff;
+  --danger: #f0776a;
+
+  --st-todo-bg: #43201f;
+  --st-todo-fg: #f8a99a;
+  --st-todo: #ee6f57;
+  --st-active-bg: #1f2b41;
+  --st-active-fg: #a3c3f2;
+  --st-active: #6097e8;
+  --st-ready-bg: #1e3327;
+  --st-ready-fg: #96d5ab;
+  --st-ready: #46b674;
+  --st-mastered-bg: #3d3018;
+  --st-mastered-fg: #f0cf7a;
+  --st-mastered: #e0b13d;
+
+  --tag-gray-bg: #392a2e;
+  --tag-gray-fg: #cdbcbf;
+  --tag-brown-bg: #45322b;
+  --tag-brown-fg: #ddbba5;
+  --tag-orange-bg: #4b3022;
+  --tag-orange-fg: #f2b07a;
+  --tag-yellow-bg: #4a3d1e;
+  --tag-yellow-fg: #ead17a;
+  --tag-green-bg: #24382b;
+  --tag-green-fg: #94d1a1;
+  --tag-blue-bg: #20354a;
+  --tag-blue-fg: #94c4e6;
+  --tag-purple-bg: #3b2a48;
+  --tag-purple-fg: #cca8ea;
+  --tag-pink-bg: #4b2535;
+  --tag-pink-fg: #f0a8c6;
+  --tag-red-bg: #522231;
+  --tag-red-fg: #f4a2b6;
+}
+
+/* Rosé: soft blush pink with bordeaux text and buttons. */
+[data-theme="rose"] {
+  --scheme: light;
+  --bg: #fbf1f2;
+  --surface: #fffafa;
+  --hover: #f5e3e6;
+  --line: #efd5da;
+  --text: #4a1626;
+  --muted: #8f6470;
+  --accent: #8e2443;
+  --accent-fg: #ffffff;
+  --danger: #c63c2c;
+
+  --st-todo-bg: #fde3dc;
+  --st-todo-fg: #a9361d;
+  --st-todo: #e25b3a;
+  --st-active-bg: #e6ecf8;
+  --st-active-fg: #33599a;
+  --st-active: #4f7fd0;
+  --st-ready-bg: #e3f1e6;
+  --st-ready-fg: #2d6e40;
+  --st-ready: #3c9b58;
+  --st-mastered-bg: #f9ebcf;
+  --st-mastered-fg: #84600f;
+  --st-mastered: #cc9c25;
+
+  --tag-gray-bg: #f2e7e9;
+  --tag-gray-fg: #735e63;
+  --tag-brown-bg: #f2e4dd;
+  --tag-brown-fg: #86553a;
+  --tag-orange-bg: #fae3d1;
+  --tag-orange-fg: #a85a1c;
+  --tag-yellow-bg: #f9ebcf;
+  --tag-yellow-fg: #84600f;
+  --tag-green-bg: #e3f1e6;
+  --tag-green-fg: #2d6e40;
+  --tag-blue-bg: #e6ecf8;
+  --tag-blue-fg: #33599a;
+  --tag-purple-bg: #efe3f3;
+  --tag-purple-fg: #733f8a;
+  --tag-pink-bg: #f8dde6;
+  --tag-pink-fg: #9b3360;
+  --tag-red-bg: #f5d9df;
+  --tag-red-fg: #8e2443;
+}

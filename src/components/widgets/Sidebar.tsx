@@ -66,7 +66,7 @@ import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
-import { CountdownView } from "./Countdown";
+import { CountdownEditor, CountdownView } from "./Countdown";
 import { ProgressChart } from "./ProgressChart";
 import {
   GoalEditor,
@@ -133,7 +133,7 @@ const WIDGET_TYPES: {
     type: "pomodoro",
     label: "Focus timer",
     icon: Timer,
-    hint: "Pomodoro, logs study time",
+    hint: "Pomodoro or stopwatch, logs study time",
   },
   {
     type: "streak",
@@ -659,7 +659,7 @@ function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => voi
       </button>
     );
   }
-  return <CountdownView title={cfg.title} start={start} end={end} bg={cfg.bg} color={cfg.color} />;
+  return <CountdownView title={cfg.title} start={start} end={end} cfg={cfg} />;
 }
 
 function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
@@ -882,89 +882,6 @@ function ImageEditor({ widget }: { widget: Widget }) {
         <input type="checkbox" checked={!!cfg.rotate} onChange={(e) => set({ rotate: e.target.checked })} />
         Polaroid style (white frame, slightly tilted)
       </label>
-    </div>
-  );
-}
-
-const COUNTDOWN_PRESETS = [
-  { bg: "#3b82f6", color: "#ffffff", name: "Blue" },
-  { bg: "#ffffff", color: "#111827", name: "White" },
-  { bg: "#1e293b", color: "#ffffff", name: "Dark" },
-  { bg: "#16a34a", color: "#ffffff", name: "Green" },
-  { bg: "#0f172a", color: "#38bdf8", name: "Night" },
-];
-
-function CountdownEditor({ widget }: { widget: Widget }) {
-  const { activeTerm } = useData();
-  const [cfg, set] = useConfig<"countdown">(widget);
-  const useTerm = cfg.useTerm ?? true;
-  return (
-    <div>
-      <Field label="Small title above the numbers (optional)">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
-      <div className="mb-3">
-        <span className="mb-1 block text-xs font-medium text-muted">Dates</span>
-        <label className="mb-1 flex items-center gap-2 text-sm">
-          <input type="radio" checked={useTerm} onChange={() => set({ useTerm: true })} />
-          Use the selected semester ({activeTerm?.name ?? "none"}). Set its dates on the Courses page.
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="radio" checked={!useTerm} onChange={() => set({ useTerm: false })} />
-          Custom dates
-        </label>
-        {!useTerm && (
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <Field label="First day">
-              <input
-                type="date"
-                className="input"
-                value={cfg.start ?? ""}
-                onChange={(e) => set({ start: e.target.value })}
-              />
-            </Field>
-            <Field label="Last day">
-              <input
-                type="date"
-                className="input"
-                value={cfg.end ?? ""}
-                onChange={(e) => set({ end: e.target.value })}
-              />
-            </Field>
-          </div>
-        )}
-      </div>
-      <span className="mb-1 block text-xs font-medium text-muted">Colors</span>
-      <div className="mb-3 flex flex-wrap gap-2">
-        {COUNTDOWN_PRESETS.map((p) => (
-          <button
-            key={p.name}
-            className="rounded-md border border-line px-3 py-1 text-xs"
-            style={{ background: p.bg, color: p.color }}
-            onClick={() => set({ bg: p.bg, color: p.color })}
-          >
-            {p.name}
-          </button>
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Background">
-          <input
-            type="color"
-            className="h-9 w-full"
-            value={cfg.bg ?? "#3b82f6"}
-            onChange={(e) => set({ bg: e.target.value })}
-          />
-        </Field>
-        <Field label="Text">
-          <input
-            type="color"
-            className="h-9 w-full"
-            value={cfg.color ?? "#ffffff"}
-            onChange={(e) => set({ color: e.target.value })}
-          />
-        </Field>
-      </div>
     </div>
   );
 }

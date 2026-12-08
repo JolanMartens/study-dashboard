@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Expand, Pause, PictureInPicture2, Play, RotateCcw, SkipForward, X } from "lucide-react";
+import { Expand, Pause, PictureInPicture2, Play, SkipForward, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { PRIORITIES } from "@/lib/constants";
-import { PHASE_LABEL, TimerRing, formatClock, useTimer } from "./TimerProvider";
+import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer } from "./TimerProvider";
+import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { AmbientMixer } from "./Ambient";
 
 declare global {
@@ -94,7 +95,7 @@ export function FocusLayer() {
 
 function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen: boolean; onClose: () => void }) {
   const { tasks, activeTerm, coursesForTerm, courses } = useData();
-  const { state, running, rounds, toggle, skip, reset, setCourse } = useTimer();
+  const { state, rounds, setCourse, mode } = useTimer();
   const termCourses = coursesForTerm(activeTerm);
   const pipSupported = typeof window !== "undefined" && !!window.documentPictureInPicture;
   const rank = (p: string) => PRIORITIES.findIndex((x) => x.id === p);
@@ -134,13 +135,15 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
       </div>
 
       <div className="mx-auto flex min-h-full max-w-3xl flex-col items-center justify-center gap-8 px-6 py-20">
-        <div className="text-center">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <ModeSwitch size="lg" />
           <div className="text-sm font-medium uppercase tracking-wider text-muted">
-            {PHASE_LABEL[state.phase]} · round {(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/
-            {rounds}
+            {mode === "stopwatch"
+              ? "Free study"
+              : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
           </div>
         </div>
-        <TimerRing size={300} stroke={14} />
+        {mode === "stopwatch" ? <StopwatchRing size={300} stroke={14} /> : <TimerRing size={300} stroke={14} />}
         <div className="flex w-full max-w-sm flex-col gap-2">
           <select
             className="input text-center"
@@ -154,18 +157,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
               </option>
             ))}
           </select>
-          <div className="flex gap-2">
-            <button className="btn btn-primary flex-1 justify-center py-2.5 text-base" onClick={toggle}>
-              {running ? <Pause size={18} /> : <Play size={18} />}
-              {running ? "Pause" : "Start"}
-            </button>
-            <button className="btn px-3" title="Skip to next phase" onClick={skip}>
-              <SkipForward size={16} />
-            </button>
-            <button className="btn px-3" title="Reset" onClick={reset}>
-              <RotateCcw size={16} />
-            </button>
-          </div>
+          <TimerButtons big />
         </div>
 
         <div className="grid w-full gap-4 sm:grid-cols-2">
@@ -206,24 +198,30 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
 
 /** What the small floating window shows. */
 function PipTimer() {
-  const { state, running, toggle, skip, left } = useTimer();
+  const { state, running, toggle, skip, left, mode } = useTimer();
   const { courses } = useData();
   const course = courses.find((c) => c.id === state.courseId);
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-bg p-3 text-text">
       <div className="text-xs font-medium uppercase tracking-wider text-muted">
-        {PHASE_LABEL[state.phase]}
+        {mode === "stopwatch" ? "Free study" : PHASE_LABEL[state.phase]}
         {course ? ` · ${course.name}` : ""}
       </div>
-      <TimerRing size={170} stroke={11} />
+      {mode === "stopwatch" ? <StopwatchRing size={170} stroke={11} /> : <TimerRing size={170} stroke={11} />}
       <div className="flex gap-2">
-        <button className="btn btn-primary px-4" onClick={toggle} title={formatClock(left)}>
-          {running ? <Pause size={16} /> : <Play size={16} />}
-          {running ? "Pause" : "Start"}
-        </button>
-        <button className="btn px-2.5" title="Skip" onClick={skip}>
-          <SkipForward size={15} />
-        </button>
+        {mode === "stopwatch" ? (
+          <TimerButtons compact />
+        ) : (
+          <>
+            <button className="btn btn-primary px-4" onClick={toggle} title={formatClock(left)}>
+              {running ? <Pause size={16} /> : <Play size={16} />}
+              {running ? "Pause" : "Start"}
+            </button>
+            <button className="btn px-2.5" title="Skip" onClick={skip}>
+              <SkipForward size={15} />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

@@ -44,7 +44,31 @@ function beep() {
   } catch {}
 }
 
+export type TimerMode = "pomodoro" | "stopwatch";
+/** Free study: counts up until you stop it. */
+interface StopwatchState {
+  startedAt: number | null; // running when set
+  acc: number; // ms counted before the last start
+}
+const SW_STORE = "stopwatch-state";
+const MODE_STORE = "timer-mode";
+
+interface StopwatchApi {
+  elapsed: number; // seconds
+  running: boolean;
+  start: () => void;
+  pause: () => void;
+  /** Saves the time as a study session and starts from zero. */
+  finish: () => void;
+  /** Throws the time away. */
+  discard: () => void;
+}
+
 interface TimerApi {
+  /** Pomodoro or free-study stopwatch (both keep their own state). */
+  mode: TimerMode;
+  setMode: (m: TimerMode) => void;
+  stopwatch: StopwatchApi;
   state: TimerState;
   running: boolean;
   left: number; // seconds
@@ -103,6 +127,31 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   });
   const [now, setNow] = useState(() => Date.now());
   const [focusMode, setFocusMode] = useState(false);
+  const [mode, setModeState] = useState<TimerMode>(() => {
+    try {
+      return localStorage.getItem(MODE_STORE) === "stopwatch" ? "stopwatch" : "pomodoro";
+    } catch {
+      return "pomodoro";
+    }
+  });
+  const setMode = useCallback((m: TimerMode) => {
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_STORE, m);
+    } catch {}
+  }, []);
+  const [sw, setSw] = useState<StopwatchState>(() => {
+    try {
+      const saved = localStorage.getItem(SW_STORE);
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return { startedAt: null, acc: 0 };
+  });
+  const swRef = useRef(sw);
+  useEffect(() => {
+    swRef.current = sw;
+    localStorage.setItem(SW_STORE, JSON.stringify(sw));
+  }, [sw]);
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -194,7 +243,44 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     );
   }, [setStudying]);
 
-  const toggle = useCallback(() => (stateRef.current.endsAt ? pause() : start()), [start, pause]);
+  // ---------- Stopwatch ----------
+  const swRunning = sw.startedAt !== null;
+  const swElapsed = Math.floor((sw.acc + (sw.startedAt ? Math.max(0, now - sw.startedAt) : 0)) / 1000);
+  useEffect(() => {
+    if (!swRunning) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [swRunning]);
+  const swStart = useCallback(() => {
+    if (swRef.current.startedAt) return;
+    const t = Date.now();
+    setSw((s) => ({ ...s, startedAt: t }));
+    setNow(t);
+    // Friends see you studying; refreshed when you pause or stop.
+    setStudying({ courseId: stateRef.current.courseId, until: new Date(t + 4 * 3600000) });
+  }, [setStudying]);
+  const swPause = useCallback(() => {
+    const s = swRef.current;
+    if (!s.startedAt) return;
+    setSw({ startedAt: null, acc: s.acc + (Date.now() - s.startedAt) });
+    setStudying(null);
+  }, [setStudying]);
+  const swFinish = useCallback(() => {
+    const s = swRef.current;
+    const ms = s.acc + (s.startedAt ? Date.now() - s.startedAt : 0);
+    if (ms >= 60000) addSession(Math.round(ms / 60000), stateRef.current.courseId);
+    setSw({ startedAt: null, acc: 0 });
+    setStudying(null);
+  }, [addSession, setStudying]);
+  const swDiscard = useCallback(() => {
+    setSw({ startedAt: null, acc: 0 });
+    setStudying(null);
+  }, [setStudying]);
+
+  const toggle = useCallback(() => {
+    if (mode === "stopwatch") return swRef.current.startedAt ? swPause() : swStart();
+    return stateRef.current.endsAt ? pause() : start();
+  }, [mode, start, pause, swStart, swPause]);
 
   const reset = useCallback(() => {
     setStudying(null);
@@ -223,6 +309,16 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }, [toggle]);
 
   const api: TimerApi = {
+    mode,
+    setMode,
+    stopwatch: {
+      elapsed: swElapsed,
+      running: swRunning,
+      start: swStart,
+      pause: swPause,
+      finish: swFinish,
+      discard: swDiscard,
+    },
     state,
     running,
     left,
@@ -281,6 +377,72 @@ export function TimerRing({ size = 124, stroke = 9 }: { size?: number; stroke?: 
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {formatClock(left)}
+      </text>
+    </svg>
+  );
+}
+
+/** "1h 05m" style, for the stopwatch. */
+export function formatHM(seconds: number) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+}
+
+/** The stopwatch: hours and minutes big, seconds small; the ring fills once per hour. */
+export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; stroke?: number }) {
+  const { stopwatch } = useTimer();
+  const e = stopwatch.elapsed;
+  const pct = (e % 3600) / 3600;
+  const c = size / 2;
+  const R = c - stroke / 2 - 1;
+  const C = 2 * Math.PI * R;
+  const h = Math.floor(e / 3600);
+  const m = Math.floor((e % 3600) / 60);
+  const sec = e % 60;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0"
+      role="img"
+      aria-label={`${h} hours ${m} minutes`}
+    >
+      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
+      <circle
+        cx={c}
+        cy={c}
+        r={R}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={C}
+        strokeDashoffset={C * (1 - pct)}
+        transform={`rotate(-90 ${c} ${c})`}
+        style={{ transition: "stroke-dashoffset .5s linear" }}
+      />
+      <text
+        x={c}
+        y={c + size * 0.04}
+        textAnchor="middle"
+        fontSize={size * 0.19}
+        fontWeight="700"
+        fill="var(--text)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {h}:{String(m).padStart(2, "0")}
+      </text>
+      <text
+        x={c}
+        y={c + size * 0.2}
+        textAnchor="middle"
+        fontSize={size * 0.09}
+        fill="var(--muted)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {String(sec).padStart(2, "0")}s
       </text>
     </svg>
   );

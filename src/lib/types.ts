@@ -203,8 +203,17 @@ export interface WidgetConfigs {
   image: { dataUrl?: string; url?: string; rotate?: boolean };
   countdown: {
     title?: string;
+    /** Colors are a hex value or a theme color like "var(--accent)" (follows the theme). */
     bg?: string;
+    /** Optional second background color for a gradient. */
+    bg2?: string;
     color?: string;
+    /** Small text (title, "weeks", dates); default: the number color, a bit faded. */
+    label?: string;
+    bar?: string;
+    track?: string;
+    barStyle?: "weeks" | "solid";
+    border?: boolean;
     useTerm?: boolean; // use the selected semester's dates
     start?: string;
     end?: string;

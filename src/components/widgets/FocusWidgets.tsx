@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Flame, Maximize2, Pause, Play, RotateCcw, SkipForward } from "lucide-react";
-import { PHASE_LABEL, TimerRing, useTimer } from "../focus/TimerProvider";
+import { ChevronLeft, ChevronRight, Flame, Maximize2 } from "lucide-react";
+import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer } from "../focus/TimerProvider";
+import { ModeSwitch, TimerButtons } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { TAG_COLORS } from "@/lib/constants";
@@ -27,19 +28,24 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 
 export function PomodoroWidget() {
   const { activeTerm, coursesForTerm } = useData();
-  const { state, running, rounds, toggle, skip, reset, setCourse, setFocusMode } = useTimer();
+  const { mode, state, rounds, setCourse, setFocusMode, stopwatch } = useTimer();
   const courses = coursesForTerm(activeTerm);
   return (
     <div className="card p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Focus timer</h3>
-        <span className="text-xs text-muted">
-          {PHASE_LABEL[state.phase]} · round {(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/
-          {rounds}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <ModeSwitch />
+        <span className="truncate text-xs text-muted">
+          {mode === "stopwatch"
+            ? stopwatch.running
+              ? "Studying freely"
+              : stopwatch.elapsed
+                ? "Paused"
+                : "Counts up"
+            : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
         </span>
       </div>
       <div className="flex items-center gap-4">
-        <TimerRing />
+        {mode === "stopwatch" ? <StopwatchRing /> : <TimerRing />}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <select
             className="input py-1 text-sm"
@@ -53,18 +59,7 @@ export function PomodoroWidget() {
               </option>
             ))}
           </select>
-          <div className="flex gap-1">
-            <button className="btn btn-primary flex-1 justify-center" onClick={toggle}>
-              {running ? <Pause size={14} /> : <Play size={14} />}
-              {running ? "Pause" : "Start"}
-            </button>
-            <button className="btn px-2" title="Skip to next phase" onClick={skip}>
-              <SkipForward size={14} />
-            </button>
-            <button className="btn px-2" title="Reset" onClick={reset}>
-              <RotateCcw size={14} />
-            </button>
-          </div>
+          <TimerButtons />
           <button className="btn justify-center py-1 text-xs" onClick={() => setFocusMode(true)}>
             <Maximize2 size={13} /> Focus mode
           </button>
@@ -106,7 +101,8 @@ export function PomodoroEditor({ widget }: { widget: Widget }) {
       </label>
       <p className="mt-3 text-xs text-muted">
         Finished focus blocks are saved per course. They feed the streak, weekly study time and daily goal widgets.
-        Press F anywhere to start or pause.
+        Press F anywhere to start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts
+        hours and minutes and saves the time when you press the check mark.
       </p>
     </div>
   );
