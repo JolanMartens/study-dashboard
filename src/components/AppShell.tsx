@@ -7,6 +7,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarCheck,
+  CalendarDays,
   LayoutDashboard,
   LogOut,
   Search,
@@ -16,15 +17,18 @@ import {
 } from "lucide-react";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider } from "./focus/TimerProvider";
+import { RoomProvider, useRoom } from "./social/Room";
 import { FocusLayer } from "./focus/FocusMode";
 import { Logo, Wordmark } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
+import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/timetable", label: "Timetable", icon: CalendarDays },
   { href: "/exams", label: "Exams", icon: CalendarCheck },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/social", label: "Social", icon: Users },
@@ -49,105 +53,132 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TimerProvider>
-      <div className="min-h-screen">
-        <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
-          <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
-            <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
-              <span className="hidden sm:inline-flex">
-                <Wordmark height={24} />
-              </span>
-              <span className="sm:hidden">
-                <Logo size={26} />
-              </span>
-            </Link>
-            <nav className="flex gap-1">
-              {NAV.map(({ href, label, icon: Icon }) => {
-                const active = href === "/" ? path === "/" : path.startsWith(href);
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
-                      active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
-                    }`}
-                  >
-                    <Icon size={15} />
-                    <span className="hidden sm:inline">{label}</span>
-                  </Link>
-                );
-              })}
-            </nav>
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-                className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
-                title="Command palette (Ctrl K)"
-              >
-                <Search size={14} />
-                <span className="hidden lg:inline">Search or run…</span>
-                <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] lg:inline">Ctrl K</kbd>
-              </button>
-              <Popover
-                align="right"
-                trigger={({ toggle }) => (
-                  <button onClick={toggle} className="flex items-center rounded-full" title={name}>
-                    {avatar ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
-                    ) : (
-                      <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
-                        {name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                  </button>
-                )}
-              >
-                {() => (
-                  <>
-                    <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
-                    <MenuItem onClick={() => router.push("/privacypolicy")}>
-                      <ShieldCheck size={14} /> Privacy policy
-                    </MenuItem>
-                    <MenuItem onClick={signOut}>
-                      <LogOut size={14} /> Sign out
-                    </MenuItem>
-                  </>
-                )}
-              </Popover>
+      <RoomProvider>
+        <div className="min-h-screen">
+          <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
+            <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
+              <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
+                <span className="hidden sm:inline-flex">
+                  <Wordmark height={24} />
+                </span>
+                <span className="sm:hidden">
+                  <Logo size={26} />
+                </span>
+              </Link>
+              <nav className="flex gap-1">
+                {NAV.map(({ href, label, icon: Icon }) => {
+                  const active = href === "/" ? path === "/" : path.startsWith(href);
+                  return (
+                    <Link
+                      key={href}
+                      href={href}
+                      data-tour={`nav-${href}`}
+                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
+                        active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
+                      }`}
+                    >
+                      <Icon size={15} />
+                      <span className="hidden sm:inline">{label}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
+              <div className="ml-auto flex items-center gap-2">
+                <RoomPill />
+                <button
+                  data-tour="search"
+                  onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+                  className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
+                  title="Command palette (Ctrl K)"
+                >
+                  <Search size={14} />
+                  <span className="hidden lg:inline">Search or run…</span>
+                  <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] lg:inline">Ctrl K</kbd>
+                </button>
+                <Popover
+                  align="right"
+                  trigger={({ toggle }) => (
+                    <button onClick={toggle} className="flex items-center rounded-full" title={name}>
+                      {avatar ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
+                      ) : (
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
+                          {name.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                >
+                  {() => (
+                    <>
+                      <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
+                      <MenuItem onClick={() => router.push("/privacypolicy")}>
+                        <ShieldCheck size={14} /> Privacy policy
+                      </MenuItem>
+                      <MenuItem onClick={signOut}>
+                        <LogOut size={14} /> Sign out
+                      </MenuItem>
+                    </>
+                  )}
+                </Popover>
+              </div>
             </div>
-          </div>
-        </header>
-        {profile && !profile.privacy_accepted_at && (
-          <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
-            <ShieldCheck size={16} className="text-accent" />
-            <span className="flex-1">
-              studydough now has a{" "}
-              <Link href="/privacypolicy" className="text-accent underline">
-                privacy policy
-              </Link>{" "}
-              explaining what is stored and your rights. Please read it.
-            </span>
-            <button
-              className="btn btn-primary py-1"
-              onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
-            >
-              OK, I agree
-            </button>
-          </div>
-        )}
-        {error && (
-          <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
-            <span>{error}</span>
-            <button className="underline" onClick={clearError}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
-        <Shortcuts />
-        <CommandPalette />
-        <FocusLayer />
-      </div>
+          </header>
+          {profile && !profile.privacy_accepted_at && (
+            <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
+              <ShieldCheck size={16} className="text-accent" />
+              <span className="flex-1">
+                studydough now has a{" "}
+                <Link href="/privacypolicy" className="text-accent underline">
+                  privacy policy
+                </Link>{" "}
+                explaining what is stored and your rights. Please read it.
+              </span>
+              <button
+                className="btn btn-primary py-1"
+                onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
+              >
+                OK, I agree
+              </button>
+            </div>
+          )}
+          {error && (
+            <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
+              <span>{error}</span>
+              <button className="underline" onClick={clearError}>
+                Dismiss
+              </button>
+            </div>
+          )}
+          <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
+          <Shortcuts />
+          <CommandPalette />
+          <FocusLayer />
+          <Onboarding />
+        </div>
+      </RoomProvider>
     </TimerProvider>
+  );
+}
+
+/** Shows the study room's timer in the header while you're in a room. */
+function RoomPill() {
+  const { room, left, running } = useRoom();
+  if (!room) return null;
+  const mm = String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  return (
+    <Link
+      href="/social"
+      title={`Study room: ${room.name}`}
+      className="mr-1 hidden items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
+    >
+      <span
+        className={`h-2 w-2 rounded-full ${running ? "animate-pulse" : ""}`}
+        style={{ background: room.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)" }}
+      />
+      {room.name} · {mm}:{ss}
+    </Link>
   );
 }

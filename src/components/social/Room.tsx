@@ -1,0 +1,291 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useData } from "@/lib/data";
+import { getBackend, type StudyRoom } from "@/lib/backend";
+
+/**
+ * Study rooms: friends share one focus timer. The room lives in the database
+ * (rooms/{code}); everyone in it sees the same countdown and anyone in the
+ * room can start, pause or skip. Each person's focus time is saved in their
+ * own account, like the normal focus timer.
+ */
+
+const HERE_MS = 2 * 60000;
+const HEARTBEAT_MS = 45000;
+
+function chime() {
+  try {
+    const ctx = new AudioContext();
+    [0, 0.2].forEach((t, i) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.value = i ? 1046 : 784;
+      g.gain.setValueAtTime(0.12, ctx.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.35);
+      o.connect(g).connect(ctx.destination);
+      o.start(ctx.currentTime + t);
+      o.stop(ctx.currentTime + t + 0.35);
+    });
+  } catch {}
+}
+
+interface RoomApi {
+  code: string | null;
+  room: StudyRoom | null;
+  error: string | null;
+  /** Seconds left in this phase, and the phase length. */
+  left: number;
+  total: number;
+  running: boolean;
+  here: { uid: string; name: string; photoURL: string | null }[];
+  create: (name: string, focus: number, brk: number) => Promise<void>;
+  join: (code: string) => Promise<boolean>;
+  leave: () => Promise<void>;
+  start: () => void;
+  pause: () => void;
+  skip: () => void;
+  setLengths: (focus: number, brk: number) => void;
+}
+
+const Ctx = createContext<RoomApi | null>(null);
+export function useRoom() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useRoom must be used inside <RoomProvider>");
+  return v;
+}
+
+export function RoomProvider({ children }: { children: React.ReactNode }) {
+  const { user, profile, setProfile, addSession } = useData();
+  const code = profile?.room_code ?? null;
+  const [room, setRoom] = useState<StudyRoom | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const roomRef = useRef<StudyRoom | null>(null);
+  // Focus time you were in the room for, saved as a session when the focus block ends.
+  const acc = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
+
+  const flushFocus = useCallback(() => {
+    const a = acc.current;
+    const mins = a.ms / 60000;
+    acc.current = { ms: 0, since: null };
+    if (mins >= 1) addSession(Math.round(mins), null);
+  }, [addSession]);
+
+  // Follow the room.
+  useEffect(() => {
+    if (!code || !user) return;
+    const off = getBackend().watchRoom(
+      code,
+      (r) => {
+        const prev = roomRef.current;
+        const t = Date.now();
+        const a = acc.current;
+        if (prev && prev.phase === "focus" && prev.ends_at && a.since !== null) {
+          a.ms += Math.max(0, Math.min(t, prev.ends_at) - a.since);
+          a.since = null;
+        }
+        if (prev && r && prev.phase !== r.phase) {
+          if (prev.phase === "focus") flushFocus();
+          chime();
+        }
+        if (r && r.phase === "focus" && r.ends_at) a.since = t;
+        roomRef.current = r;
+        setRoom(r);
+        setError(r ? null : "This room was closed.");
+      },
+      (e) => setError(e.message),
+    );
+    return () => {
+      off();
+      roomRef.current = null;
+    };
+  }, [code, user, flushFocus]);
+
+  // Say "I'm here" now and then, so others see who is in the room.
+  useEffect(() => {
+    if (!code || !user) return;
+    const ping = () =>
+      getBackend()
+        .setRoomMember(code, user.uid, { name: user.name || "Friend", photoURL: user.photoURL, seen: Date.now() })
+        .catch(() => {});
+    ping();
+    const t = setInterval(ping, HEARTBEAT_MS);
+    return () => clearInterval(t);
+  }, [code, user]);
+
+  // Tick, and move to the next phase when the time is up (only one person's write wins).
+  useEffect(() => {
+    if (!code) return;
+    const t = setInterval(() => {
+      const n = Date.now();
+      setNow(n);
+      const r = roomRef.current;
+      if (r?.ends_at && n >= r.ends_at) {
+        const toBreak = r.phase === "focus";
+        getBackend()
+          .advanceRoom(
+            code,
+            r.ends_at,
+            toBreak
+              ? { phase: "break", ends_at: r.ends_at + r.brk * 60000, remaining: r.brk * 60, round: r.round + 1 }
+              : { phase: "focus", ends_at: null, remaining: r.focus * 60 },
+          )
+          .catch(() => {});
+      }
+    }, 1000);
+    return () => clearInterval(t);
+  }, [code]);
+
+  const running = !!room?.ends_at;
+  const total = room ? (room.phase === "focus" ? room.focus : room.brk) * 60 : 0;
+  const left = room ? (room.ends_at ? Math.max(0, Math.round((room.ends_at - now) / 1000)) : room.remaining) : 0;
+  const here = room
+    ? Object.entries(room.members)
+        .filter(([, m]) => now - m.seen < HERE_MS)
+        .map(([uid, m]) => ({ uid, name: m.name, photoURL: m.photoURL }))
+    : [];
+
+  const update = (patch: Parameters<ReturnType<typeof getBackend>["updateRoom"]>[1]) => {
+    if (code)
+      getBackend()
+        .updateRoom(code, patch)
+        .catch((e) => setError(e.message));
+  };
+
+  const api: RoomApi = {
+    code,
+    room,
+    error,
+    left,
+    total,
+    running,
+    here,
+    async create(name, focus, brk) {
+      if (!user) return;
+      const c = await getBackend().createRoom({
+        owner: user.uid,
+        name: (name.trim() || "Study room").slice(0, 60),
+        focus,
+        brk,
+        phase: "focus",
+        ends_at: null,
+        remaining: focus * 60,
+        round: 0,
+        members: { [user.uid]: { name: user.name || "Friend", photoURL: user.photoURL, seen: Date.now() } },
+        created_at: new Date().toISOString(),
+      });
+      setError(null);
+      setProfile({ room_code: c });
+    },
+    async join(raw) {
+      if (!user) return false;
+      const c = raw.trim().toUpperCase();
+      try {
+        await getBackend().setRoomMember(c, user.uid, {
+          name: user.name || "Friend",
+          photoURL: user.photoURL,
+          seen: Date.now(),
+        });
+      } catch {
+        return false;
+      }
+      setError(null);
+      setProfile({ room_code: c });
+      return true;
+    },
+    async leave() {
+      if (!code || !user) return;
+      const r = roomRef.current;
+      const a = acc.current;
+      if (r?.phase === "focus" && a.since !== null) a.ms += Date.now() - a.since;
+      flushFocus();
+      setProfile({ room_code: null });
+      setRoom(null);
+      const b = getBackend();
+      await b.setRoomMember(code, user.uid, null).catch(() => {});
+      // The last one out closes the room.
+      const others = r ? Object.keys(r.members).filter((u) => u !== user.uid) : [];
+      if (r?.owner === user.uid && others.every((u) => Date.now() - r.members[u].seen > HERE_MS)) {
+        await b.deleteRoom(code).catch(() => {});
+      }
+    },
+    start() {
+      if (!room || room.ends_at) return;
+      update({ ends_at: Date.now() + room.remaining * 1000 });
+    },
+    pause() {
+      if (!room?.ends_at) return;
+      update({ ends_at: null, remaining: Math.max(1, Math.round((room.ends_at - Date.now()) / 1000)) });
+    },
+    skip() {
+      if (!room) return;
+      if (room.phase === "focus")
+        update({
+          phase: "break",
+          ends_at: Date.now() + room.brk * 60000,
+          remaining: room.brk * 60,
+          round: room.round + 1,
+        });
+      else update({ phase: "focus", ends_at: null, remaining: room.focus * 60 });
+    },
+    setLengths(focus, brk) {
+      if (!room) return;
+      const f = Math.min(180, Math.max(1, focus));
+      const b = Math.min(60, Math.max(1, brk));
+      update(
+        room.ends_at ? { focus: f, brk: b } : { focus: f, brk: b, remaining: (room.phase === "focus" ? f : b) * 60 },
+      );
+    },
+  };
+
+  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+}
+
+/** A ring showing how much of the room's phase is done. */
+export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
+  const { room, left, total } = useRoom();
+  const pct = total ? 1 - left / total : 0;
+  const color = room?.phase === "break" ? "var(--st-ready)" : "var(--st-todo)";
+  const c = size / 2;
+  const R = c - stroke / 2 - 1;
+  const C = 2 * Math.PI * R;
+  const mm = String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0"
+      role="img"
+      aria-label={`${mm}:${ss} left`}
+    >
+      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
+      <circle
+        cx={c}
+        cy={c}
+        r={R}
+        fill="none"
+        stroke={color}
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={C}
+        strokeDashoffset={C * (1 - pct)}
+        transform={`rotate(-90 ${c} ${c})`}
+        style={{ transition: "stroke-dashoffset .5s linear" }}
+      />
+      <text
+        x={c}
+        y={c + size * 0.07}
+        textAnchor="middle"
+        fontSize={size * 0.2}
+        fontWeight="700"
+        fill="var(--text)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {mm}:{ss}
+      </text>
+    </svg>
+  );
+}

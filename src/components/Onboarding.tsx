@@ -1,0 +1,291 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
+import { useData } from "@/lib/data";
+import { START_TOUR_EVENT, TEMPLATES, type Template } from "@/lib/templates";
+import type { Widget } from "@/lib/types";
+import { StackedLogo } from "./Logo";
+
+/** Replaces the dashboard widgets and layout with a starter template. */
+export function useApplyTemplate() {
+  const { widgets, insert, remove, setProfile } = useData();
+  return useCallback(
+    (t: Template) => {
+      widgets.forEach((w) => remove("widgets", w.id));
+      t.widgets.forEach((w, i) =>
+        insert("widgets", {
+          type: w.type,
+          zone: w.zone ?? "right",
+          config: w.config ?? {},
+          sort: i + 1,
+        } as Partial<Widget>),
+      );
+      setProfile(t.profile);
+    },
+    [widgets, insert, remove, setProfile],
+  );
+}
+
+export function TemplatePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {TEMPLATES.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          onClick={() => onChange(t.id)}
+          aria-pressed={value === t.id}
+          className={`relative rounded-lg border p-3 text-left transition-colors ${
+            value === t.id
+              ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]"
+              : "border-line hover:bg-hover"
+          }`}
+        >
+          {value === t.id && <Check size={14} className="absolute top-3 right-3 text-accent" />}
+          <div className="pr-5 text-sm font-medium">{t.name}</div>
+          <div className="mt-0.5 text-xs text-muted">{t.description}</div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// The guided tour: highlights one part of the app at a time
+// ---------------------------------------------------------------------
+
+const STEPS: { target: string; title: string; text: string }[] = [
+  {
+    target: "nav-/",
+    title: "Your dashboard",
+    text: "Tasks at the top, your course cards with chapters below, and widgets on the side.",
+  },
+  {
+    target: "add-widget",
+    title: "Widgets",
+    text: "Add a focus timer, habits, today's plan and more. Drag a widget by its grip to move it, or its corner to resize.",
+  },
+  {
+    target: "nav-/courses",
+    title: "Courses",
+    text: "Add your courses and chapters, or paste a whole list at once. Click a chapter's label to move it forward.",
+  },
+  {
+    target: "nav-/timetable",
+    title: "Timetable",
+    text: "Your weekly classes. Paste a TimeEdit (or any iCal) link and it stays up to date by itself.",
+  },
+  {
+    target: "nav-/exams",
+    title: "Exams",
+    text: "Add your exams and plan which chapters to study each day. Auto-fill can do it for you.",
+  },
+  {
+    target: "nav-/social",
+    title: "Social",
+    text: "Add friends, compare study time, or open a study room and focus together.",
+  },
+  {
+    target: "search",
+    title: "Search or run anything",
+    text: "Press Ctrl+K to jump anywhere or run a command. Press ? to see every keyboard shortcut.",
+  },
+  {
+    target: "nav-/settings",
+    title: "Make it yours",
+    text: "Themes, fonts, layout, and your data (download or delete) are in Settings. You can restart this tour there.",
+  },
+];
+
+function Tour({ onDone }: { onDone: () => void }) {
+  const [i, setI] = useState(0);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const step = STEPS[i];
+
+  useEffect(() => {
+    let raf = 0;
+    const find = () => document.querySelector(`[data-tour="${step.target}"]`);
+    const measure = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const el = find();
+        setRect(el ? el.getBoundingClientRect() : null);
+      });
+    };
+    // Bring the part into view once, then follow it while the page scrolls.
+    const first = requestAnimationFrame(() => {
+      const el = find();
+      const r = el?.getBoundingClientRect();
+      if (el && r && (r.top < 60 || r.bottom > window.innerHeight - 20))
+        el.scrollIntoView({ block: "center", behavior: "smooth" });
+      measure();
+    });
+    const t = setTimeout(measure, 600); // after scrolling
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      cancelAnimationFrame(first);
+      clearTimeout(t);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, [step.target]);
+
+  const next = useCallback(() => (i + 1 < STEPS.length ? setI(i + 1) : onDone()), [i, onDone]);
+  const back = useCallback(() => setI(Math.max(0, i - 1)), [i]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onDone();
+      else if (e.key === "ArrowRight" || e.key === "Enter") next();
+      else if (e.key === "ArrowLeft") back();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [next, back, onDone]);
+
+  const pad = 6;
+  const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
+  const vh = typeof window !== "undefined" ? window.innerHeight : 800;
+  const cardW = Math.min(320, vw - 24);
+  let left = rect ? rect.left + rect.width / 2 - cardW / 2 : vw / 2 - cardW / 2;
+  left = Math.max(12, Math.min(left, vw - cardW - 12));
+  const below = rect ? rect.bottom + pad + 12 : vh / 2 - 80;
+  const placeAbove = rect && below + 190 > vh;
+  const top = placeAbove ? undefined : below;
+  const bottom = placeAbove && rect ? vh - rect.top + pad + 12 : undefined;
+
+  return (
+    <div className="fixed inset-0 z-[70]" data-tour-overlay>
+      {/* Clicks outside the card do nothing, so the tour can't be lost by accident. */}
+      <div className="absolute inset-0" />
+      {rect ? (
+        <div
+          className="pointer-events-none absolute rounded-lg transition-all duration-200"
+          style={{
+            left: rect.left - pad,
+            top: rect.top - pad,
+            width: rect.width + pad * 2,
+            height: rect.height + pad * 2,
+            boxShadow: "0 0 0 9999px rgba(0,0,0,.45), 0 0 0 2px var(--accent)",
+          }}
+        />
+      ) : (
+        <div className="absolute inset-0 bg-black/45" />
+      )}
+      <div
+        role="dialog"
+        aria-label={step.title}
+        className="absolute rounded-xl border border-line bg-surface p-4 shadow-xl"
+        style={{ left, top, bottom, width: cardW }}
+      >
+        <div className="mb-1 flex items-center gap-2">
+          <span className="text-xs text-muted tabular-nums">
+            {i + 1} / {STEPS.length}
+          </span>
+          <button className="icon-btn ml-auto h-6 w-6" onClick={onDone} aria-label="End the tour">
+            <X size={14} />
+          </button>
+        </div>
+        <h3 className="mb-1 font-semibold">{step.title}</h3>
+        <p className="mb-4 text-sm text-muted">{step.text}</p>
+        <div className="flex items-center gap-2">
+          <button className="text-sm text-muted hover:text-text" onClick={onDone}>
+            Skip tour
+          </button>
+          <span className="flex-1" />
+          {i > 0 && (
+            <button className="btn py-1 text-sm" onClick={back}>
+              <ArrowLeft size={13} /> Back
+            </button>
+          )}
+          <button className="btn btn-primary py-1 text-sm" onClick={next}>
+            {i + 1 < STEPS.length ? (
+              <>
+                Next <ArrowRight size={13} />
+              </>
+            ) : (
+              "Done"
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Welcome for new accounts, then the tour
+// ---------------------------------------------------------------------
+
+export function Onboarding() {
+  const { profile, setProfile, user } = useData();
+  const applyTemplate = useApplyTemplate();
+  const router = useRouter();
+  const path = usePathname();
+  const [pick, setPick] = useState("student");
+  const [touring, setTouring] = useState(false);
+
+  useEffect(() => {
+    const start = () => {
+      if (path !== "/") router.push("/");
+      setTouring(true);
+    };
+    window.addEventListener(START_TOUR_EVENT, start);
+    return () => window.removeEventListener(START_TOUR_EVENT, start);
+  }, [path, router]);
+
+  const welcome = !!profile?.onboarding_pending && !touring;
+  const firstName = (user?.name ?? "").split(" ")[0];
+
+  const finish = (withTour: boolean) => {
+    const t = TEMPLATES.find((x) => x.id === pick);
+    if (t) applyTemplate(t);
+    setProfile({ onboarding_pending: false });
+    if (withTour) {
+      if (path !== "/") router.push("/");
+      setTouring(true);
+    }
+  };
+
+  return (
+    <>
+      {welcome && (
+        <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[8vh]">
+          <div
+            className="w-full max-w-xl rounded-2xl border border-line bg-surface p-6 shadow-2xl"
+            role="dialog"
+            aria-label="Welcome"
+          >
+            <div className="mb-4 flex justify-center">
+              <StackedLogo width={150} />
+            </div>
+            <h2 className="mb-1 text-center text-xl font-semibold">Welcome{firstName ? `, ${firstName}` : ""}!</h2>
+            <p className="mb-5 text-center text-sm text-muted">
+              Pick a starting layout for your dashboard. You can change everything later.
+            </p>
+            <TemplatePicker value={pick} onChange={setPick} />
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <button
+                className="text-sm text-muted hover:text-text"
+                onClick={() => setProfile({ onboarding_pending: false })}
+              >
+                Skip
+              </button>
+              <span className="flex-1" />
+              <button className="btn" onClick={() => finish(false)}>
+                Use this layout
+              </button>
+              <button className="btn btn-primary" onClick={() => finish(true)}>
+                Use it and show me around <ArrowRight size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {touring && <Tour onDone={() => setTouring(false)} />}
+    </>
+  );
+}

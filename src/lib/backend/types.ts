@@ -63,6 +63,30 @@ export interface PublicProfile {
   updated_at: string;
 }
 
+/** A study room: friends share one focus timer (Social tab). Lives at rooms/{code}. */
+export interface StudyRoom {
+  owner: string;
+  name: string;
+  /** Minutes of focus and of break. */
+  focus: number;
+  brk: number;
+  phase: "focus" | "break";
+  /** When the running phase ends (ms since 1970); null while paused. */
+  ends_at: number | null;
+  /** Seconds left while paused. */
+  remaining: number;
+  /** Finished focus rounds. */
+  round: number;
+  members: Record<string, RoomMember>;
+  created_at: string;
+}
+export interface RoomMember {
+  name: string;
+  photoURL: string | null;
+  /** Last sign of life (ms); people count as here for 2 minutes after it. */
+  seen: number;
+}
+
 export type Row = { id: string } & Record<string, unknown>;
 
 export interface AppUser {
@@ -96,6 +120,17 @@ export interface Backend {
   /** null removes your public profile (stops sharing). */
   savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
+
+  /** Study rooms */
+  createRoom(room: StudyRoom): Promise<string>;
+  watchRoom(code: string, cb: (room: StudyRoom | null) => void, onError: (e: Error) => void): () => void;
+  /** Changes timer fields. */
+  updateRoom(code: string, patch: Partial<Omit<StudyRoom, "members" | "owner" | "created_at">>): Promise<void>;
+  /** Adds, refreshes or (with null) removes one member. */
+  setRoomMember(code: string, uid: string, member: RoomMember | null): Promise<void>;
+  /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
+  advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;
+  deleteRoom(code: string): Promise<void>;
 
   /** How the signed-in user proves it's them again before deleting the account. */
   reauthKind(): "google" | "password" | "none";

@@ -7,6 +7,7 @@ import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
 import { Icon } from "@/components/Icon";
+import { StudyRoomCard } from "@/components/social/StudyRoomCard";
 
 function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }; size?: number }) {
   if (p.photoURL)
@@ -134,6 +135,8 @@ export default function SocialPage() {
         </div>
         {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
       </section>
+
+      <StudyRoomCard />
 
       {/* Studying now */}
       {studyingNow.length > 0 && (

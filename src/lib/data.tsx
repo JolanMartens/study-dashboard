@@ -202,6 +202,7 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     ...DEFAULT_PROFILE,
     // New accounts agreed to the privacy policy when signing up.
     privacy_accepted_at: new Date().toISOString(),
+    onboarding_pending: true,
     active_term_id: month >= 1 && month <= 6 ? s2 : s1,
   };
   return { profile, ops };
@@ -416,6 +417,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (op.kind === "update")
           next[op.table] = next[op.table].map((r) => (r.id === op.id ? { ...r, ...op.patch } : r));
       }
+      // Keep the ref current too, so several removes in a row (or a remove then an insert) see each other.
+      stateRef.current = next as unknown as State;
       setState(next as unknown as State);
       commit(ops, s);
     },
@@ -662,6 +665,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(
     async (password?: string) => {
       if (!user) return;
+      // Leave your study room first (and close it if you made it).
+      const room = profileRef.current?.room_code;
+      if (room) {
+        const b = getBackend();
+        await b.setRoomMember(room, user.uid, null).catch(() => {});
+        await b.deleteRoom(room).catch(() => {}); // only works if you are the owner
+      }
       await getBackend().deleteAccount(user.uid, {
         password,
         sharedCodes: profileRef.current?.shared_codes ?? [],

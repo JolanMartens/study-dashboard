@@ -26,7 +26,8 @@ export type WidgetType =
   | "ambient"
   | "todayplan"
   | "exams"
-  | "friends";
+  | "friends"
+  | "classes";
 
 /** Where a widget sits on the dashboard. */
 export type WidgetZone = "right" | "left" | "top" | "bottom";
@@ -66,6 +67,38 @@ export interface Profile {
   privacy_accepted_at?: string;
   /** Codes of courses you shared, so deleting your account can remove them too. */
   shared_codes?: string[];
+  /** Timetable: classes you typed in, calendar links you subscribed to, and display options. */
+  timetable?: ClassEntry[];
+  timetable_feeds?: TimetableFeed[];
+  timetable_weekend?: boolean;
+  /** Set for new accounts until they finish (or skip) the welcome and tour. */
+  onboarding_pending?: boolean;
+  /** The study room you are in (Social tab). */
+  room_code?: string | null;
+}
+
+/** A weekly class on the timetable (typed in by hand). */
+export interface ClassEntry {
+  id: string;
+  title: string;
+  course_id?: string | null;
+  /** 1 = Monday … 7 = Sunday */
+  weekday: number;
+  start: string; // HH:MM
+  end: string; // HH:MM
+  location?: string;
+  kind?: ClassKind;
+  color?: TagColor;
+}
+export type ClassKind = "lecture" | "lab" | "exercise" | "other";
+
+/** A calendar link (iCal / .ics, for example from TimeEdit) shown on the timetable. */
+export interface TimetableFeed {
+  id: string;
+  name: string;
+  url: string;
+  color: TagColor;
+  hidden?: boolean;
 }
 
 export interface Context {
@@ -203,6 +236,7 @@ export interface WidgetConfigs {
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number };
   friends: { title?: string; count?: number };
+  classes: { title?: string; showTomorrow?: boolean };
 }
 
 export interface Habit {

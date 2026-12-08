@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
+import { Check, Compass, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
 import { getBackend } from "@/lib/backend";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
@@ -12,6 +12,8 @@ import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal, Popover, Tag, confirmDelete } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
+import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
+import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
@@ -89,6 +91,8 @@ export default function SettingsPage() {
       </section>
 
       <LayoutSection />
+
+      <StartSection />
 
       <ContextsSection />
 
@@ -391,6 +395,44 @@ function PrivacySection() {
           </div>
         </Modal>
       )}
+    </section>
+  );
+}
+
+function StartSection() {
+  const applyTemplate = useApplyTemplate();
+  const [pick, setPick] = useState("student");
+  const [done, setDone] = useState(false);
+  return (
+    <section className="mb-10">
+      <h2 className="mb-1 font-semibold">Getting started</h2>
+      <p className="mb-3 text-sm text-muted">
+        Take the tour again, or start over with one of the starter layouts. A layout replaces the widgets on your
+        dashboard; your courses, tasks and other data stay.
+      </p>
+      <button className="btn mb-4" onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}>
+        <Compass size={14} /> Show the tour
+      </button>
+      <TemplatePicker value={pick} onChange={setPick} />
+      <div className="mt-3 flex items-center gap-3">
+        <button
+          className="btn"
+          onClick={() => {
+            const t = TEMPLATES.find((x) => x.id === pick);
+            if (!t || !window.confirm(`Replace your dashboard widgets with the “${t.name}” layout?`)) return;
+            applyTemplate(t);
+            setDone(true);
+            setTimeout(() => setDone(false), 2500);
+          }}
+        >
+          Apply layout
+        </button>
+        {done && (
+          <span className="flex items-center gap-1 text-sm text-muted">
+            <Check size={14} /> Done. Have a look at your dashboard.
+          </span>
+        )}
+      </div>
     </section>
   );
 }

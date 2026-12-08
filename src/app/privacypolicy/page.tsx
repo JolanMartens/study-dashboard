@@ -65,8 +65,18 @@ export default function PrivacyPolicyPage() {
             timer is running. Your tasks, notes and plan are never shared.
           </li>
           <li>
-            <strong>Shared courses (only if you click Share):</strong> the course name, icon, color and chapter titles,
-            stored under a code so a friend can import them.
+            <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color and
+            chapter titles, or your exam days, stored under a code so a friend can import them.
+          </li>
+          <li>
+            <strong>Timetable:</strong> classes you type in, and calendar links you add (for example from TimeEdit). To
+            load such a link, our server fetches the calendar for you and passes it straight to your browser; it is not
+            stored or logged on the server. A copy is cached in your own browser so the timetable also works offline.
+          </li>
+          <li>
+            <strong>Study rooms (only if you start or join one):</strong> the room name, the shared timer, and the name,
+            photo and last-seen time of each person in it, readable by anyone with the room code. You are removed when
+            you leave; the room is deleted when its creator leaves last or deletes their account.
           </li>
           <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
@@ -81,8 +91,8 @@ export default function PrivacyPolicyPage() {
             6(1)(b), performance of a contract).
           </li>
           <li>
-            The Social tab and course sharing, which only happen when you switch them on (article 6(1)(a), consent). You
-            can withdraw this at any time by turning sharing off.
+            The Social tab, study rooms and sharing, which only happen when you switch them on (article 6(1)(a),
+            consent). You can withdraw this at any time by turning sharing off.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
         </ul>
@@ -132,8 +142,8 @@ export default function PrivacyPolicyPage() {
         <p>
           Your data is kept as long as you have an account. You can delete single items at any time, and you can delete
           your whole account in Settings → Privacy &amp; your data. That removes your study data, your Social summary,
-          courses you shared and your login straight away. Copies in our providers&apos; backups disappear as those
-          backups expire.
+          courses you shared, your place in a study room and your login straight away. Copies in our providers&apos;
+          backups disappear as those backups expire.
         </p>
 
         <H>6. Your rights</H>

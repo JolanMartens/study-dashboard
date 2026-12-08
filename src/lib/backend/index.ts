@@ -11,4 +11,14 @@ export function getBackend(): Backend {
   return backend;
 }
 
-export type { AppUser, Backend, PublicProfile, Row, SharedCourse, TableName, WriteOp } from "./types";
+export type {
+  AppUser,
+  Backend,
+  PublicProfile,
+  RoomMember,
+  Row,
+  SharedCourse,
+  StudyRoom,
+  TableName,
+  WriteOp,
+} from "./types";

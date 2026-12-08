@@ -1,5 +1,6 @@
 "use client";
 
+import { WeekRecap } from "@/components/stats/WeekRecap";
 import { useMemo, useState } from "react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
@@ -94,6 +95,7 @@ export default function StatsPage() {
         </div>
       ) : (
         <>
+          <WeekRecap />
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatTile label="Study time" value={formatMinutes(total)} />
             <StatTile label="Study days" value={String(studyDays)} sub={`${filtered.length} focus sessions`} />

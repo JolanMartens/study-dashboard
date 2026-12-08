@@ -95,6 +95,13 @@ function Palette_({ onClose }: { onClose: () => void }) {
         run: () => go("/courses"),
       },
       {
+        id: "nav-/timetable",
+        group: "Go to",
+        label: "Timetable",
+        icon: <CalendarDays size={15} />,
+        run: () => go("/timetable"),
+      },
+      {
         id: "nav-/exams",
         group: "Go to",
         label: "Exams",

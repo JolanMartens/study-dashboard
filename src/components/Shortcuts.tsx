@@ -21,10 +21,11 @@ const LIST: { keys: string[]; what: string }[] = [
   { keys: ["D"], what: "Switch between light and dark" },
   { keys: ["1"], what: "Go to Dashboard" },
   { keys: ["2"], what: "Go to Courses" },
-  { keys: ["3"], what: "Go to Exams" },
-  { keys: ["4"], what: "Go to Stats" },
-  { keys: ["5"], what: "Go to Social" },
-  { keys: ["6"], what: "Go to Settings" },
+  { keys: ["3"], what: "Go to Timetable" },
+  { keys: ["4"], what: "Go to Exams" },
+  { keys: ["5"], what: "Go to Stats" },
+  { keys: ["6"], what: "Go to Social" },
+  { keys: ["7"], what: "Go to Settings" },
   { keys: ["?"], what: "Show this list" },
   { keys: ["Esc"], what: "Close a window or menu" },
 ];
@@ -71,10 +72,11 @@ export function Shortcuts() {
       }
       if (k === "1") return void go("/");
       if (k === "2") return void go("/courses");
-      if (k === "3") return void go("/exams");
-      if (k === "4") return void go("/stats");
-      if (k === "5") return void go("/social");
-      if (k === "6") return void go("/settings");
+      if (k === "3") return void go("/timetable");
+      if (k === "4") return void go("/exams");
+      if (k === "5") return void go("/stats");
+      if (k === "6") return void go("/social");
+      if (k === "7") return void go("/settings");
     };
     const onShow = () => setOpen(true);
     window.addEventListener("keydown", onKey);

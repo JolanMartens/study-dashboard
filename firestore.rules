@@ -37,5 +37,30 @@ service cloud.firestore {
       allow get: if signedIn();
       allow write: if isOwner(uid);
     }
+
+    // A study room: friends share one focus timer. Anyone signed in with the code can read it and join.
+    // You can only add, refresh or remove yourself in the member list; only people in the room can
+    // start, pause or skip the timer; only the person who made it can close it. Nobody can list rooms.
+    function roomKeys() {
+      return ['owner', 'name', 'focus', 'brk', 'phase', 'ends_at', 'remaining', 'round', 'members', 'created_at'];
+    }
+    match /rooms/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && request.resource.data.members.keys().hasOnly([request.auth.uid])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.created_at == resource.data.created_at
+        && request.resource.data.name == resource.data.name
+        && request.resource.data.members.size() <= 30
+        && request.resource.data.members.diff(resource.data.members).affectedKeys().hasOnly([request.auth.uid])
+        && (request.auth.uid in resource.data.members
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']));
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
   }
 }

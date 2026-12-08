@@ -100,14 +100,15 @@ export function TodayPlanWidget({ widget }: { widget: Widget }) {
   );
 }
 
-export function TodayPlanEditor({ widget }: { widget: Widget }) {
+/** Title and "also show tomorrow" (used by Today's plan and Today's classes). */
+export function TodayPlanEditor({ widget, def = "Today's plan" }: { widget: Widget; def?: string }) {
   const [cfg, set] = useWidgetConfig<"todayplan">(widget);
   return (
     <div>
       <Field label="Title">
         <input
           className="input"
-          placeholder="Today's plan"
+          placeholder={def}
           value={cfg.title ?? ""}
           onChange={(e) => set({ title: e.target.value })}
         />

@@ -26,6 +26,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   BarChart3,
   CalendarClock,
+  CalendarDays,
   CalendarRange,
   ListTodo,
   Users,
@@ -59,6 +60,7 @@ import { shrinkImage } from "@/lib/image";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
+import { ClassesWidget } from "./ClassesWidget";
 import { CountEditor, ExamsWidget, FriendsWidget, TodayPlanEditor, TodayPlanWidget } from "./ExamWidgets";
 import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
@@ -224,6 +226,12 @@ const WIDGET_TYPES: {
     icon: Users,
     hint: "Who is studying and the week ranking",
   },
+  {
+    type: "classes",
+    label: "Today's classes",
+    icon: CalendarDays,
+    hint: "Your timetable for today",
+  },
 ];
 
 const ZONE_LABEL: Record<WidgetZone, string> = {
@@ -371,6 +379,7 @@ function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) 
           className={`btn justify-center border-dashed text-muted ${bar ? "h-full min-h-10 px-4" : "w-full"}`}
           onClick={toggle}
           title="Add widget"
+          data-tour="add-widget"
         >
           <Plus size={14} /> {bar ? "" : "Add widget"}
         </button>
@@ -605,6 +614,8 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <ExamsWidget widget={widget} />;
     case "friends":
       return <FriendsWidget widget={widget} />;
+    case "classes":
+      return <ClassesWidget widget={widget} />;
   }
 }
 
@@ -810,6 +821,8 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <CountEditor widget={widget} label="Exams shown" def="Next exams" />;
     case "friends":
       return <CountEditor widget={widget} label="Friends shown" def="Friends" />;
+    case "classes":
+      return <TodayPlanEditor widget={widget} def="Today's classes" />;
   }
 }
 

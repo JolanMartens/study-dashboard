@@ -4,7 +4,15 @@
  * Data is kept in localStorage in this browser only. Never used in production.
  */
 import type { Profile } from "../types";
-import { TABLES, type AppUser, type Backend, type PublicProfile, type SharedCourse, type TableName } from "./types";
+import {
+  TABLES,
+  type AppUser,
+  type Backend,
+  type PublicProfile,
+  type SharedCourse,
+  type StudyRoom,
+  type TableName,
+} from "./types";
 
 type Row = Record<string, unknown>;
 type DB = { profile?: Row } & Partial<Record<TableName, Row[]>>;
@@ -171,6 +179,85 @@ function seed(): DB {
       active_term_id: s1,
       course_columns: 2,
       friends: ["DEMOFRIEND1", "DEMOFRIEND2"],
+      timetable: [
+        {
+          id: id(),
+          title: "",
+          course_id: courses[0].id,
+          weekday: 1,
+          start: "08:30",
+          end: "10:30",
+          location: "B.2.15",
+          kind: "lecture",
+          color: courses[0].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[1].id,
+          weekday: 1,
+          start: "13:30",
+          end: "16:30",
+          location: "Lab 3",
+          kind: "lab",
+          color: courses[1].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[2].id,
+          weekday: 2,
+          start: "10:45",
+          end: "12:45",
+          location: "Aula A",
+          kind: "lecture",
+          color: courses[2].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[3].id,
+          weekday: 3,
+          start: "08:30",
+          end: "10:30",
+          location: "C.1.02",
+          kind: "lecture",
+          color: courses[3].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[3].id,
+          weekday: 3,
+          start: "10:45",
+          end: "12:45",
+          location: "C.1.02",
+          kind: "exercise",
+          color: courses[3].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[4].id,
+          weekday: 4,
+          start: "13:30",
+          end: "15:30",
+          location: "Aula B",
+          kind: "lecture",
+          color: courses[4].color,
+        },
+        {
+          id: id(),
+          title: "",
+          course_id: courses[1].id,
+          weekday: 5,
+          start: "08:30",
+          end: "10:30",
+          location: "B.2.15",
+          kind: "lecture",
+          color: courses[1].color,
+        },
+      ],
     },
     years: [{ id: yearId, name: `${y0}–${y0 + 1}`, sort: 1 }],
     terms: [
@@ -385,6 +472,7 @@ function seed(): DB {
         sort: 7,
       },
       { id: id(), type: "ambient", config: {}, sort: 8 },
+      { id: id(), type: "classes", config: {}, sort: 0.4 },
       { id: id(), type: "todayplan", config: {}, sort: 0.5 },
       { id: id(), type: "exams", config: {}, sort: 0.6 },
     ],
@@ -393,6 +481,16 @@ function seed(): DB {
 
 const FRIENDS_KEY = KEY + "-public";
 const SHARED_KEY = KEY + "-shared";
+const ROOMS_KEY = KEY + "-rooms";
+/** Demo rooms live in this browser; other tabs see changes through the storage event. */
+const roomWatchers = new Set<() => void>();
+function readRooms() {
+  return readJSON<Record<string, StudyRoom>>(ROOMS_KEY, {});
+}
+function writeRooms(all: Record<string, StudyRoom>) {
+  localStorage.setItem(ROOMS_KEY, JSON.stringify(all));
+  roomWatchers.forEach((f) => f());
+}
 function readJSON<T>(k: string, fallback: T): T {
   try {
     const v = localStorage.getItem(k);
@@ -476,7 +574,7 @@ export function createDemoBackend(): Backend {
     resetPassword: async () => {},
     reauthKind: () => "none" as const,
     async deleteAccount() {
-      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY]) localStorage.removeItem(k);
+      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY, ROOMS_KEY]) localStorage.removeItem(k);
       localStorage.setItem(KEY + "-signed-out", "1");
       emit();
     },
@@ -533,6 +631,51 @@ export function createDemoBackend(): Backend {
       if (profile) all[uid] = profile;
       else delete all[uid];
       localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
+    },
+    async createRoom(room: StudyRoom) {
+      const all = readRooms();
+      const code = Math.random().toString(36).slice(2, 8).toUpperCase();
+      all[code] = room;
+      writeRooms(all);
+      return code;
+    },
+    watchRoom(code, cb) {
+      const emit = () => cb(readRooms()[code] ?? null);
+      const onStorage = (e: StorageEvent) => e.key === ROOMS_KEY && emit();
+      roomWatchers.add(emit);
+      window.addEventListener("storage", onStorage);
+      queueMicrotask(emit);
+      return () => {
+        roomWatchers.delete(emit);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    async updateRoom(code, patch) {
+      const all = readRooms();
+      if (!all[code]) throw new Error("Room not found");
+      all[code] = { ...all[code], ...patch };
+      writeRooms(all);
+    },
+    async setRoomMember(code, uid, member) {
+      const all = readRooms();
+      const r = all[code];
+      if (!r) throw new Error("Room not found");
+      const members = { ...r.members };
+      if (member) members[uid] = member;
+      else delete members[uid];
+      all[code] = { ...r, members };
+      writeRooms(all);
+    },
+    async advanceRoom(code, expectedEndsAt, patch) {
+      const all = readRooms();
+      if (all[code]?.ends_at !== expectedEndsAt) return;
+      all[code] = { ...all[code], ...patch };
+      writeRooms(all);
+    },
+    async deleteRoom(code) {
+      const all = readRooms();
+      delete all[code];
+      writeRooms(all);
     },
     async getPublicProfiles(uids: string[]) {
       const all = {
