@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TagColor } from "@/lib/types";
 import { tagFg } from "@/lib/constants";
-import { Bunny } from "./Bunny";
+import { Animal, type AnimalKind } from "./Bunny";
 
 export type ProgressStyle = "simple" | "segments" | "liquid" | "stack" | "bunny";
 export const PROGRESS_STYLES: { id: ProgressStyle; label: string }[] = [
@@ -11,7 +11,7 @@ export const PROGRESS_STYLES: { id: ProgressStyle; label: string }[] = [
   { id: "segments", label: "Segments" },
   { id: "liquid", label: "Liquid" },
   { id: "stack", label: "Course colors" },
-  { id: "bunny", label: "Bunny" },
+  { id: "bunny", label: "Animal" },
 ];
 
 export interface ProgressItem {
@@ -27,10 +27,12 @@ export function DayProgress({
   items,
   style,
   grass = "green",
+  animal = "bunny",
 }: {
   items: ProgressItem[];
   style: ProgressStyle;
   grass?: "green" | "theme";
+  animal?: AnimalKind;
 }) {
   const total = items.length;
   const done = items.filter((i) => i.done).length;
@@ -50,7 +52,7 @@ export function DayProgress({
         {style === "segments" && <Segments items={items} all={all} />}
         {style === "liquid" && <Liquid p={p} />}
         {style === "stack" && <Stack items={items} />}
-        {style === "bunny" && <BunnyBar p={p} total={total} done={done} grass={grass} />}
+        {style === "bunny" && <BunnyBar p={p} total={total} done={done} grass={grass} animal={animal} />}
       </div>
       <span className="shrink-0 text-sm font-semibold tabular-nums">
         {done}
@@ -154,16 +156,28 @@ function useSteady(target: number) {
   return { shown, moving: Math.abs(shown - target) > 0.0005, forward: target > shown };
 }
 
-function BunnyBar({ p, total, done, grass }: { p: number; total: number; done: number; grass: "green" | "theme" }) {
+function BunnyBar({
+  p,
+  total,
+  done,
+  grass,
+  animal,
+}: {
+  p: number;
+  total: number;
+  done: number;
+  grass: "green" | "theme";
+  animal: AnimalKind;
+}) {
   const { shown, moving, forward } = useSteady(p);
   const free = total === 0 || (done === total && !moving);
-  if (free) return <Meadow grass={grass} />;
+  if (free) return <Meadow grass={grass} animal={animal} />;
   return (
     <div className="relative h-7">
       <div className="absolute inset-x-0 bottom-0 h-2.5 overflow-hidden rounded-full bg-hover">
         <div className="h-full rounded-full bg-accent" style={{ width: `${shown * 100}%` }} />
       </div>
-      {/* The bunny walks just ahead of the bar with a rope to its end. */}
+      {/* The animal walks just ahead of the bar with a rope to its end. */}
       <div className="absolute bottom-1.5" style={{ left: `calc(${shown * 100}% - 2px)` }}>
         <svg width="14" height="12" className="absolute -left-1 bottom-0 overflow-visible" aria-hidden>
           <path
@@ -175,7 +189,7 @@ function BunnyBar({ p, total, done, grass }: { p: number; total: number; done: n
           />
         </svg>
         <div className="ml-2.5" style={{ transform: moving && !forward ? "scaleX(-1)" : undefined }}>
-          <Bunny state={moving ? (forward ? "pull" : "hop") : "idle"} />
+          <Animal kind={animal} state={moving ? (forward ? "pull" : "hop") : "idle"} />
         </div>
       </div>
     </div>
@@ -183,7 +197,7 @@ function BunnyBar({ p, total, done, grass }: { p: number; total: number; done: n
 }
 
 /** Nothing (left) to do: the bunny wanders around a bit of grass, with long pauses. */
-function Meadow({ grass }: { grass: "green" | "theme" }) {
+function Meadow({ grass, animal }: { grass: "green" | "theme"; animal: AnimalKind }) {
   const [spot, setSpot] = useState({ x: 50, face: 1, hopping: false });
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -220,7 +234,7 @@ function Meadow({ grass }: { grass: "green" | "theme" }) {
         style={{ left: `calc(${spot.x}% - 13px)` }}
       >
         <div style={{ transform: `scaleX(${spot.face})` }}>
-          <Bunny state={spot.hopping ? "hop" : "idle"} />
+          <Animal kind={animal} state={spot.hopping ? "hop" : "idle"} />
         </div>
       </div>
     </div>

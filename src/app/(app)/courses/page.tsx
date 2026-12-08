@@ -19,7 +19,7 @@ import { useData, nextSort } from "@/lib/data";
 import { PERIODS, tagStyle } from "@/lib/constants";
 import { parseCourseText } from "@/lib/importText";
 import type { Course, Period, Term, Year } from "@/lib/types";
-import { ChapterList } from "@/components/courses/CourseCard";
+import { ChapterLessonTabs } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
@@ -154,9 +154,11 @@ function YearView({ year }: { year: Year }) {
 }
 
 function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.ReactNode; onEdit: () => void }) {
-  const { chapters } = useData();
+  const { chapters, lessons, profile } = useData();
   const [open, setOpen] = useState(false);
   const list = chapters.filter((c) => c.course_id === course.id);
+  const withLessons = tracksLessons(course, profile);
+  const lessonCount = lessons.filter((l) => l.course_id === course.id).length;
   const counts = { todo: 0, active: 0, ready: 0, mastered: 0 };
   list.forEach((c) => counts[c.status]++);
 
@@ -164,14 +166,23 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
     <div className="card">
       <div className="flex items-center gap-2 p-3">
         {handle}
-        <button className="icon-btn" onClick={() => setOpen((o) => !o)} aria-label="Show chapters">
+        <button
+          className="icon-btn"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={withLessons ? "Show chapters and lessons" : "Show chapters"}
+        >
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
         <Icon value={course.icon} size={20} />
         <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
         <span className="tag" style={tagStyle(course.color)}>
-          {list.length} chapters
+          {list.length} {list.length === 1 ? "chapter" : "chapters"}
         </span>
+        {withLessons && (
+          <span className="tag" style={tagStyle(course.color)}>
+            {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"}
+          </span>
+        )}
         <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-hover sm:flex">
           {(["mastered", "ready", "active", "todo"] as const).map((s) =>
             counts[s] ? <div key={s} style={{ flexGrow: counts[s], background: `var(--st-${s})` }} /> : null,
@@ -183,7 +194,7 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
       </div>
       {open && (
         <div className="border-t border-line p-3">
-          <ChapterList course={course} />
+          <ChapterLessonTabs course={course} />
         </div>
       )}
     </div>

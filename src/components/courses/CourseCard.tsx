@@ -148,20 +148,6 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
   const showing = withLessons ? tab : "chapters";
   const lessonList = withLessons ? lessons.filter((l) => l.course_id === course.id) : [];
   const lessonsDone = lessonList.filter((l) => l.status !== "todo").length;
-  // Swipe left or right on a touch screen to switch between chapters and lessons.
-  const [swipe, setSwipe] = useState<{ x: number; y: number } | null>(null);
-  const swipeHandlers = withLessons
-    ? {
-        onPointerDown: (e: React.PointerEvent) => e.pointerType === "touch" && setSwipe({ x: e.clientX, y: e.clientY }),
-        onPointerUp: (e: React.PointerEvent) => {
-          if (!swipe) return;
-          const dx = e.clientX - swipe.x;
-          if (Math.abs(dx) > 60 && Math.abs(e.clientY - swipe.y) < 40) setTab(dx < 0 ? "lessons" : "chapters");
-          setSwipe(null);
-        },
-        onPointerCancel: () => setSwipe(null),
-      }
-    : {};
   const list = chapters.filter((c) => c.course_id === course.id);
   const mastered = list.filter((c) => c.status === "mastered").length;
   const readyOrBetter = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
@@ -214,29 +200,68 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
               onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
             />
           )}
-          {withLessons && (
-            <div className="mb-2 flex rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
-              {(["chapters", "lessons"] as const).map((t) => (
-                <button
-                  key={t}
-                  role="tab"
-                  aria-selected={showing === t}
-                  onClick={() => setTab(t)}
-                  className={`flex-1 rounded-md py-1 capitalize transition-colors ${
-                    showing === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
-                  }`}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
-          )}
-          <div {...swipeHandlers} className="touch-pan-y">
-            {showing === "chapters" ? <ChapterList course={course} /> : <LessonList course={course} />}
-          </div>
+          <ChapterLessonTabs course={course} tab={showing} onTab={setTab} />
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * The chapters list, or for a course that tracks lessons a Chapters | Lessons switch with both lists.
+ * Swipe left or right on a touch screen to switch. Used on the dashboard cards and the Courses page.
+ */
+export function ChapterLessonTabs({
+  course,
+  tab: controlled,
+  onTab,
+}: {
+  course: Course;
+  tab?: "chapters" | "lessons";
+  onTab?: (t: "chapters" | "lessons") => void;
+}) {
+  const { profile } = useData();
+  const withLessons = tracksLessons(course, profile);
+  const [own, setOwn] = useState<"chapters" | "lessons">("chapters");
+  const tab = controlled ?? own;
+  const setTab = onTab ?? setOwn;
+  const showing = withLessons ? tab : "chapters";
+  const [swipe, setSwipe] = useState<{ x: number; y: number } | null>(null);
+  const swipeHandlers = withLessons
+    ? {
+        onPointerDown: (e: React.PointerEvent) => e.pointerType === "touch" && setSwipe({ x: e.clientX, y: e.clientY }),
+        onPointerUp: (e: React.PointerEvent) => {
+          if (!swipe) return;
+          const dx = e.clientX - swipe.x;
+          if (Math.abs(dx) > 60 && Math.abs(e.clientY - swipe.y) < 40) setTab(dx < 0 ? "lessons" : "chapters");
+          setSwipe(null);
+        },
+        onPointerCancel: () => setSwipe(null),
+      }
+    : {};
+  return (
+    <>
+      {withLessons && (
+        <div className="mb-2 flex rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
+          {(["chapters", "lessons"] as const).map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={showing === t}
+              onClick={() => setTab(t)}
+              className={`flex-1 rounded-md py-1 capitalize transition-colors ${
+                showing === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+              }`}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      )}
+      <div {...swipeHandlers} className="touch-pan-y">
+        {showing === "chapters" ? <ChapterList course={course} /> : <LessonList course={course} />}
+      </div>
+    </>
   );
 }
 

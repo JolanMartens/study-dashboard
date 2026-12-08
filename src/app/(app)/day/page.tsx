@@ -12,6 +12,7 @@ import type { PlanBlock, Task } from "@/lib/types";
 import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
+import { ANIMALS } from "@/components/day/Bunny";
 import {
   AddBlock,
   CalendarGrid,
@@ -156,6 +157,7 @@ function Today() {
           items={progressItems}
           style={profile?.day_progress ?? "segments"}
           grass={profile?.day_grass === "theme" ? "theme" : "green"}
+          animal={profile?.day_animal ?? "bunny"}
         />
         <div className="mt-1.5 text-xs text-muted">
           {all.length === 0
@@ -452,7 +454,7 @@ function DaySettings() {
             <SettingTitle
               icon={<Activity size={12} />}
               help="How the progress bar at the top of Today looks."
-              more="Course colors splits the bar by course. With Bunny, a little bunny pulls the bar along as you tick things off, and hops around in the grass when you're done."
+              more="Course colors splits the bar by course. With Animal, a bunny, dachshund or piggy pulls the bar along as you tick things off, and plays in the grass when you're done."
             >
               Progress style
             </SettingTitle>
@@ -465,7 +467,25 @@ function DaySettings() {
             </div>
             {profile?.day_progress === "bunny" && (
               <div className="mt-2 flex items-center gap-2">
-                <SettingTitle className="text-xs text-muted" help="The color of the grass the bunny hops in.">
+                <SettingTitle
+                  className="w-12 text-xs text-muted"
+                  help="Who pulls the bar along as you tick things off."
+                >
+                  Animal
+                </SettingTitle>
+                <div className="flex flex-wrap gap-1">
+                  {ANIMALS.map((a) =>
+                    choice(a.label, (profile?.day_animal ?? "bunny") === a.id, () => setProfile({ day_animal: a.id })),
+                  )}
+                </div>
+              </div>
+            )}
+            {profile?.day_progress === "bunny" && (
+              <div className="mt-2 flex items-center gap-2">
+                <SettingTitle
+                  className="w-12 text-xs text-muted"
+                  help="The color of the grass your animal plays in when you're done."
+                >
                   Grass
                 </SettingTitle>
                 <div className="flex gap-1">

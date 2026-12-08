@@ -315,6 +315,21 @@ html[data-density="compact"] .card.p-4 {
     transform: translateX(-2px);
   }
 }
+/* Dog and piggy tails wag while idle and pulling */
+.dp-bunny-idle .dp-tail,
+.dp-bunny-pull .dp-tail {
+  transform-box: fill-box;
+  transform-origin: right bottom;
+  animation: dp-wag 0.5s ease-in-out infinite alternate;
+}
+@keyframes dp-wag {
+  from {
+    transform: rotate(-12deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
 .dp-sprite {
   animation-name: dp-sprite;
   animation-iteration-count: infinite;

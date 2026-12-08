@@ -80,6 +80,8 @@ export interface Profile {
   day_progress?: "simple" | "segments" | "liquid" | "stack" | "bunny";
   /** Color of the bunny's meadow: plain green or the theme accent. */
   day_grass?: "green" | "theme" | null;
+  /** Which animal pulls the bar in the "Animal" progress style. */
+  day_animal?: "bunny" | "dachshund" | "piggy" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
   day_sidebar?: "dashboard" | "own" | "none";
   /** Week planner: week or month view. */
