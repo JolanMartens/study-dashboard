@@ -210,7 +210,14 @@ export interface ChecklistItem {
 }
 
 export interface WidgetConfigs {
-  image: { dataUrl?: string; url?: string; rotate?: boolean };
+  image: {
+    dataUrl?: string;
+    url?: string;
+    rotate?: boolean;
+    /** Image width as a percentage of the widget (default 100). */
+    width?: number;
+    align?: "left" | "center" | "right";
+  };
   countdown: {
     title?: string;
     /** Colors are a hex value or a theme color like "var(--accent)" (follows the theme). */

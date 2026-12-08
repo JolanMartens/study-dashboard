@@ -1,6 +1,6 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { useData } from "@/lib/data";
 import { CONTEXT_TYPES, PRIORITIES, TASK_STATUSES } from "@/lib/constants";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
@@ -69,7 +69,14 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
 }
 
 /** Shows a task's context: either a course or one of the user's contexts. */
-export function ContextLabel({ task }: { task: Pick<Task, "context_id" | "course_id"> }) {
+export function ContextLabel({
+  task,
+  empty,
+}: {
+  task: Pick<Task, "context_id" | "course_id">;
+  /** What to show when nothing is linked yet. */
+  empty?: React.ReactNode;
+}) {
   const { courses, contexts } = useData();
   if (task.course_id) {
     const c = courses.find((x) => x.id === task.course_id);
@@ -91,7 +98,7 @@ export function ContextLabel({ task }: { task: Pick<Task, "context_id" | "course
         </Tag>
       );
   }
-  return <span className="text-sm text-muted">—</span>;
+  return empty ?? <span className="text-sm text-muted">—</span>;
 }
 
 /**
@@ -112,8 +119,19 @@ export function ContextPicker({
     <Popover
       width={260}
       trigger={({ toggle }) => (
-        <button onClick={toggle} className="max-w-full text-left">
-          <ContextLabel task={task} />
+        <button
+          onClick={toggle}
+          className="max-w-full text-left"
+          title="Context: link this to a course or to something like Sport or a side project"
+        >
+          <ContextLabel
+            task={task}
+            empty={
+              <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-line px-1.5 py-0.5 text-xs text-muted hover:border-accent hover:text-text">
+                <Plus size={12} /> Add context
+              </span>
+            }
+          />
         </button>
       )}
     >
@@ -124,8 +142,12 @@ export function ContextPicker({
         };
         return (
           <div className="max-h-80 overflow-y-auto">
+            <p className="px-2 pt-1 pb-2 text-xs text-muted">
+              What is this for? Pick a course, or one of your own contexts like Sport, Job or a project.
+            </p>
             <MenuItem onClick={() => pick({ context_id: null, course_id: null })}>
               <span className="text-muted">No context</span>
+              {!task.context_id && !task.course_id && <Check size={14} className="ml-auto" />}
             </MenuItem>
             {termCourses.length > 0 && <MenuLabel>Courses · {activeTerm?.name}</MenuLabel>}
             {termCourses.map((c) => (
@@ -165,7 +187,9 @@ export function ContextPicker({
               href="/settings"
               className="mt-1 block border-t border-line px-2 py-1.5 text-xs text-muted hover:text-text"
             >
-              Manage contexts in Settings →
+              {contexts.length
+                ? "Add or edit your own contexts in Settings →"
+                : "Make your own contexts (Sport, Job…) in Settings →"}
             </a>
           </div>
         );

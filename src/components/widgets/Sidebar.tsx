@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -53,6 +53,7 @@ import {
   TrendingUp,
   Watch,
   X,
+  MoveDiagonal2,
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
@@ -620,8 +621,10 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
 }
 
 function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
-  const cfg = widget.config as WidgetConfigs["image"];
+  const [cfg, set] = useConfig<"image">(widget);
   const src = cfg.dataUrl || cfg.url || null;
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [drag, setDrag] = useState<number | null>(null);
   if (!src) {
     return (
       <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center text-sm text-muted">
@@ -629,19 +632,68 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
       </button>
     );
   }
-  if (cfg.rotate) {
-    return (
-      <div className="flex justify-center py-3">
-        <div className="rotate-[-4deg] bg-white p-3 pb-10 shadow-lg">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" className="max-h-72 w-full object-cover" />
+  const width = drag ?? cfg.width ?? 100;
+  const align = cfg.align ?? "center";
+
+  // Drag the corner to resize; the width is saved as a share of the widget so it scales with it.
+  const startResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const box = boxRef.current?.getBoundingClientRect();
+    if (!box) return;
+    const startX = e.clientX;
+    const startW = (width / 100) * box.width;
+    // Centered images grow on both sides, so a drag moves twice as much.
+    const factor = align === "center" ? 2 : 1;
+    const dir = align === "right" ? -1 : 1;
+    let last = width;
+    const move = (ev: PointerEvent) => {
+      const px = startW + (ev.clientX - startX) * factor * dir;
+      last = Math.round(Math.min(100, Math.max(15, (px / box.width) * 100)));
+      setDrag(last);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      set({ width: last });
+      setDrag(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
+  const handle = (
+    <span
+      onPointerDown={startResize}
+      title="Drag to resize the image"
+      className={`absolute bottom-1 ${align === "right" ? "left-1 cursor-nesw-resize" : "right-1 cursor-nwse-resize"} z-10 flex h-5 w-5 touch-none items-center justify-center rounded-md bg-surface/90 text-muted opacity-0 shadow transition-opacity group-hover/img:opacity-100 ${drag !== null ? "opacity-100" : ""}`}
+    >
+      <MoveDiagonal2 size={12} className={align === "right" ? "-scale-x-100" : ""} />
+    </span>
+  );
+
+  return (
+    <div ref={boxRef} className="flex" style={{ justifyContent: JUSTIFY_IMG[align] }}>
+      {cfg.rotate ? (
+        <div className="group/img relative py-3" style={{ width: `${width}%` }}>
+          <div className="rotate-[-4deg] bg-white p-3 pb-10 shadow-lg">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt="" className="w-full object-cover" draggable={false} />
+          </div>
+          {handle}
         </div>
-      </div>
-    );
-  }
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className="w-full rounded-xl object-cover" />;
+      ) : (
+        <div className="group/img relative" style={{ width: `${width}%` }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" className="w-full rounded-xl object-cover" draggable={false} />
+          {handle}
+        </div>
+      )}
+    </div>
+  );
 }
+
+const JUSTIFY_IMG = { left: "flex-start", center: "center", right: "flex-end" } as const;
 
 function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
   const { activeTerm } = useData();
@@ -882,6 +934,33 @@ function ImageEditor({ widget }: { widget: Widget }) {
         <input type="checkbox" checked={!!cfg.rotate} onChange={(e) => set({ rotate: e.target.checked })} />
         Polaroid style (white frame, slightly tilted)
       </label>
+      <Field label={`Image size: ${cfg.width ?? 100}% of the widget`}>
+        <input
+          type="range"
+          min={15}
+          max={100}
+          step={5}
+          className="w-full"
+          value={cfg.width ?? 100}
+          onChange={(e) => set({ width: Number(e.target.value) })}
+        />
+      </Field>
+      <span className="mb-1 block text-xs font-medium text-muted">Position</span>
+      <div className="flex gap-1">
+        {(["left", "center", "right"] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            onClick={() => set({ align: a })}
+            className={`rounded-md border px-3 py-1 text-sm capitalize ${
+              (cfg.align ?? "center") === a ? "border-accent bg-hover font-medium" : "border-line"
+            }`}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted">You can also drag the corner of the image on your dashboard.</p>
     </div>
   );
 }

@@ -487,13 +487,13 @@ function PlanToggle({ label, k, def = true, hint }: { label: string; k: PlanFlag
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** The exam's course icon in the course color. */
-function ExamIcon({ courseId, size }: { courseId: string | null; size: number }) {
+/** The exam's course icon, drawn in one color so it reads on the exam label. */
+function ExamIcon({ courseId, size, color }: { courseId: string | null; size: number; color: string }) {
   const { courses } = useData();
   const c = courses.find((x) => x.id === courseId);
   return (
     <span className="inline-flex shrink-0 items-center justify-center" style={{ width: size + 2, height: size + 2 }}>
-      {c ? <Icon value={c.icon} size={size} color={tagFg(c.color)} /> : <CalendarClock size={size} />}
+      {c ? <Icon value={c.icon} size={size} color={color} /> : <CalendarClock size={size} style={{ color }} />}
     </span>
   );
 }
@@ -637,7 +637,7 @@ function DayCell({
           style={{ background: ex.solid, color: ex.on }}
           title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
         >
-          <ExamIcon courseId={e.course_id} size={11} />
+          <ExamIcon courseId={e.course_id} size={11} color={ex.on} />
           <span className="truncate">
             {e.time && `${e.time} `}
             {e.title || courses.find((c) => c.id === e.course_id)?.name}
@@ -737,7 +737,7 @@ function DayModal({
             className="mb-3 flex items-center gap-3 rounded-lg px-3 py-2"
             style={{ background: ex.soft, color: ex.text }}
           >
-            <ExamIcon courseId={e.course_id} size={18} />
+            <ExamIcon courseId={e.course_id} size={18} color={ex.solid} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">Exam: {e.title || c?.name}</div>
               <div className="text-sm opacity-80">
