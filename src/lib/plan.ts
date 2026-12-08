@@ -54,12 +54,15 @@ export function autoFill({
   blocks,
   days,
   slots,
+  reviewDay = true,
 }: {
   exams: Exam[];
   chapters: Chapter[];
   blocks: PlanBlock[];
   days: string[];
   slots: number;
+  /** Keep the last day before each exam for reviewing the whole course. */
+  reviewDay?: boolean;
 }): { add: NewBlock[]; notPlaced: { exam: Exam; count: number }[] } {
   const taken = new Set(blocks.map((b) => `${b.date}|${Math.min(b.slot, slots - 1)}`));
   const add: NewBlock[] = [];
@@ -83,8 +86,9 @@ export function autoFill({
     };
 
     // The last day before the exam: review the whole course.
-    const studyDays = windowDays.length >= 2 ? windowDays.slice(0, -1) : windowDays;
-    if (windowDays.length >= 2) {
+    const useReview = reviewDay && windowDays.length >= 2;
+    const studyDays = useReview ? windowDays.slice(0, -1) : windowDays;
+    if (useReview) {
       const last = windowDays[windowDays.length - 1];
       const alreadyReviewing = blocks.some((b) => b.date === last && b.course_id === exam.course_id);
       if (!alreadyReviewing)

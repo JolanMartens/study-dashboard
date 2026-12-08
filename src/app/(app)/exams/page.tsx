@@ -86,6 +86,7 @@ export default function ExamsPage() {
       blocks,
       days: days.filter((d) => !isRestDay(d, profile)),
       slots: slots.length,
+      reviewDay: profile?.plan_review_day !== false,
     });
     add.forEach((b) => insert("blocks", b));
     const parts = [
@@ -350,7 +351,7 @@ function PlanSettings() {
       align="right"
       trigger={({ toggle }) => (
         <button className="btn" onClick={toggle}>
-          <Settings2 size={14} /> Day parts
+          <Settings2 size={14} /> Plan settings
         </button>
       )}
     >
@@ -427,9 +428,38 @@ function PlanSettings() {
             })}
           </div>
           <p className="mt-1 text-xs text-muted">Block out a single day from its day view.</p>
+
+          <div className="mt-4 mb-1 text-xs font-medium text-muted">Look</div>
+          <PlanToggle label="Exam days: red background" k="plan_exam_fill" />
+          <PlanToggle label="Exam days: red border" k="plan_exam_border" />
+          <PlanToggle label="Fade blocks you ticked off" k="plan_dim_done" />
+          <PlanToggle
+            label="Hide Saturday and Sunday"
+            k="plan_hide_weekends"
+            def={false}
+            hint="Unless something is planned then"
+          />
+
+          <div className="mt-4 mb-1 text-xs font-medium text-muted">Auto-fill</div>
+          <PlanToggle label="Keep the day before an exam for reviewing" k="plan_review_day" />
         </div>
       )}
     </Popover>
+  );
+}
+
+type PlanFlag = "plan_exam_fill" | "plan_exam_border" | "plan_dim_done" | "plan_hide_weekends" | "plan_review_day";
+function PlanToggle({ label, k, def = true, hint }: { label: string; k: PlanFlag; def?: boolean; hint?: string }) {
+  const { profile, setProfile } = useData();
+  const on = profile?.[k] ?? def;
+  return (
+    <label className="flex cursor-pointer items-start gap-2 py-1 text-sm">
+      <input type="checkbox" className="mt-0.5" checked={on} onChange={(e) => setProfile({ [k]: e.target.checked })} />
+      <span>
+        {label}
+        {hint && <span className="block text-xs text-muted">{hint}</span>}
+      </span>
+    </label>
   );
 }
 
@@ -438,6 +468,24 @@ function PlanSettings() {
 // ---------------------------------------------------------------------
 
 const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/** The exam's course icon in the course color, on a small light badge so it reads on the red label. */
+function ExamIcon({ courseId, size }: { courseId: string | null; size: number }) {
+  const { courses } = useData();
+  const c = courses.find((x) => x.id === courseId);
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-[4px] bg-surface"
+      style={{ width: size + 5, height: size + 5 }}
+    >
+      {c ? (
+        <Icon value={c.icon} size={size} color={tagFg(c.color)} />
+      ) : (
+        <CalendarClock size={size} style={{ color: "var(--st-todo-fg)" }} />
+      )}
+    </span>
+  );
+}
 
 function mondayOf(iso: string) {
   const dow = (new Date(iso + "T12:00").getDay() + 6) % 7;
@@ -456,15 +504,25 @@ function CalendarGrid({
   slots: string[];
   onOpen: (d: string) => void;
 }) {
+  const { exams, blocks } = useData();
   const last = days[days.length - 1];
   const weeks: string[][] = [];
   for (let m = mondayOf(from); m <= last; m = addDays(m, 7))
     weeks.push(Array.from({ length: 7 }, (_, i) => addDays(m, i)));
   const shown = new Set(days);
+  const { profile } = useData();
+  // Weekends stay in the plan; hiding them only hides the columns (exams on a weekend still show).
+  const hideWeekends =
+    !!profile?.plan_hide_weekends &&
+    !weeks.flat().some((d) => {
+      const wd = new Date(d + "T12:00").getDay();
+      return (wd === 0 || wd === 6) && (exams.some((e) => e.date === d) || blocks.some((b) => b.date === d));
+    });
+  const cols = hideWeekends ? 5 : 7;
   return (
     <div className="card overflow-x-auto print:overflow-visible print:border-0">
-      <div className="grid min-w-[760px] grid-cols-7">
-        {WEEK.map((d) => (
+      <div className="grid min-w-[760px]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {WEEK.slice(0, cols).map((d) => (
           <div
             key={d}
             className="border-b border-line px-2 py-1.5 text-xs font-medium text-muted [&:not(:first-child)]:border-l"
@@ -472,16 +530,18 @@ function CalendarGrid({
             {d}
           </div>
         ))}
-        {weeks.flat().map((d, i) => (
-          <DayCell
-            key={d}
-            date={d}
-            slots={slots}
-            active={shown.has(d)}
-            firstOfRow={i % 7 === 0}
-            onOpen={() => onOpen(d)}
-          />
-        ))}
+        {weeks
+          .flatMap((w) => w.slice(0, cols))
+          .map((d, i) => (
+            <DayCell
+              key={d}
+              date={d}
+              slots={slots}
+              active={shown.has(d)}
+              firstOfRow={i % cols === 0}
+              onOpen={() => onOpen(d)}
+            />
+          ))}
       </div>
     </div>
   );
@@ -513,8 +573,11 @@ function DayCell({
         !active ? "bg-hover/40" : ""
       } ${today && !examDay ? "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]" : ""}`}
       style={
-        examDay
-          ? { background: "var(--st-todo-bg)", boxShadow: "inset 0 0 0 2px var(--st-todo)" }
+        examDay && (profile?.plan_exam_fill !== false || profile?.plan_exam_border !== false)
+          ? {
+              background: profile?.plan_exam_fill !== false ? "var(--st-todo-bg)" : undefined,
+              boxShadow: profile?.plan_exam_border !== false ? "inset 0 0 0 2px var(--st-todo)" : undefined,
+            }
           : rest
             ? {
                 backgroundImage:
@@ -551,7 +614,7 @@ function DayCell({
           style={{ background: "var(--st-todo)" }}
           title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
         >
-          <CalendarClock size={11} className="shrink-0" />
+          <ExamIcon courseId={e.course_id} size={11} />
           <span className="truncate">
             {e.time && `${e.time} `}
             {e.title || courses.find((c) => c.id === e.course_id)?.name}
@@ -650,7 +713,7 @@ function DayModal({
             className="mb-3 flex items-center gap-3 rounded-lg px-3 py-2"
             style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
           >
-            <CalendarClock size={18} />
+            <ExamIcon courseId={e.course_id} size={18} />
             <div className="min-w-0 flex-1">
               <div className="font-semibold">Exam: {e.title || c?.name}</div>
               <div className="text-sm opacity-80">
@@ -772,8 +835,9 @@ function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter |
 }
 
 function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boolean }) {
-  const { courses, chapters, remove, toggleBlockDone } = useData();
+  const { courses, chapters, remove, toggleBlockDone, profile } = useData();
   const course = courses.find((c) => c.id === block.course_id);
+  const fade = block.done && profile?.plan_dim_done !== false;
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
   const color = course?.color ?? "gray";
@@ -789,7 +853,7 @@ function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boo
         zIndex: isDragging ? 20 : undefined,
       }}
       className={`group/chip relative flex cursor-grab touch-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
-        isDragging ? "opacity-80 shadow-lg" : ""
+        isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
       }`}
     >
       <button

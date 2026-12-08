@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Search, Upload } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Search, Upload } from "lucide-react";
 import { TAG_COLORS, isCustomColor } from "@/lib/constants";
 import { iconColor, libIcon, parseIcon, toPascal, type IconColor, type IconSet } from "@/lib/icons";
 import type { TagColor } from "@/lib/types";
@@ -314,20 +314,70 @@ function PickerPanel({
 
 /** Small buttons that jump to a section. */
 function SectionChips({ names, active, onPick }: { names: string[]; active: string; onPick: (n: string) => void }) {
+  // No visible scrollbar (it covered the chips on Windows). Scroll with the arrows, the mouse wheel or a swipe.
+  const row = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: true });
+  const measure = () => {
+    const el = row.current;
+    if (el) setEdges({ left: el.scrollLeft > 2, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 2 });
+  };
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const t = setTimeout(measure, 0);
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      clearTimeout(t);
+      el.removeEventListener("wheel", onWheel);
+    };
+  }, []);
+  const nudge = (dir: number) => row.current?.scrollBy({ left: dir * 160, behavior: "smooth" });
   return (
-    <div className="mb-2 flex gap-1 overflow-x-auto px-1 pb-1">
-      {names.map((n) => (
+    <div className="relative mb-2 flex items-center">
+      {edges.left && (
         <button
-          key={n}
           type="button"
-          onClick={() => onPick(n)}
-          className={`shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${
-            active === n ? "border-accent bg-hover text-text" : "border-line text-muted hover:text-text"
-          }`}
+          aria-label="More sections to the left"
+          onClick={() => nudge(-1)}
+          className="absolute left-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
         >
-          {n}
+          <ChevronLeft size={13} />
         </button>
-      ))}
+      )}
+      <div
+        ref={row}
+        onScroll={measure}
+        className="flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {names.map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => onPick(n)}
+            className={`shrink-0 rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${
+              active === n ? "border-accent bg-hover text-text" : "border-line text-muted hover:text-text"
+            }`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      {edges.right && (
+        <button
+          type="button"
+          aria-label="More sections to the right"
+          onClick={() => nudge(1)}
+          className="absolute right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
+        >
+          <ChevronRight size={13} />
+        </button>
+      )}
     </div>
   );
 }

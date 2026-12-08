@@ -63,6 +63,12 @@ export interface Profile {
   /** Weekdays with no studying (0 = Sunday … 6 = Saturday), and single dates off. */
   plan_rest_days?: number[];
   plan_rest_dates?: string[];
+  /** Exam planner look and Auto-fill options (all default to on, except hiding weekends). */
+  plan_exam_fill?: boolean;
+  plan_exam_border?: boolean;
+  plan_review_day?: boolean;
+  plan_hide_weekends?: boolean;
+  plan_dim_done?: boolean;
   /** Show your upcoming exam dates to friends on the Social tab. */
   share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */

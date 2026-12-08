@@ -91,7 +91,18 @@ function TablerIcon({ name, size, color }: { name: string; size: number; color: 
 }
 
 /** Shows an emoji, a library icon or an uploaded picture, all at the same size. */
-export function Icon({ value, size = 16, className = "" }: { value: string; size?: number; className?: string }) {
+export function Icon({
+  value,
+  size = 16,
+  className = "",
+  color,
+}: {
+  value: string;
+  size?: number;
+  className?: string;
+  /** Overrides the color of library icons (emoji and pictures keep theirs). */
+  color?: string;
+}) {
   const icon = parseIcon(value);
   const lib = useIconLibrary(icon.kind === "lucide");
   const box = { width: size, height: size };
@@ -110,7 +121,7 @@ export function Icon({ value, size = 16, className = "" }: { value: string; size
   if (icon.kind === "tabler") {
     return (
       <span style={box} className={`inline-flex shrink-0 items-center justify-center ${className}`}>
-        <TablerIcon name={icon.name} size={size} color={iconColor(icon.color)} />
+        <TablerIcon name={icon.name} size={size} color={color ?? iconColor(icon.color)} />
       </span>
     );
   }
@@ -118,7 +129,7 @@ export function Icon({ value, size = 16, className = "" }: { value: string; size
     const Cmp = lib?.[toPascal(icon.name)];
     return (
       <span style={box} className={`inline-flex shrink-0 items-center justify-center ${className}`}>
-        {Cmp && <Cmp size={size} strokeWidth={2} color={iconColor(icon.color)} className="user-icon" />}
+        {Cmp && <Cmp size={size} strokeWidth={2} color={color ?? iconColor(icon.color)} className="user-icon" />}
       </span>
     );
   }
