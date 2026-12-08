@@ -8,6 +8,12 @@ export const SLOT_PRESETS: { label: string; slots: string[] }[] = [
   { label: "Morning, afternoon and evening", slots: ["Morning", "Afternoon", "Evening"] },
 ];
 
+/** The parts of the day for the exam planner, or for the week planner on My Day (falls back to the exam ones). */
+export function slotsFor(profile: Profile | null, kind: "exam" | "week" = "exam"): string[] {
+  if (kind === "week" && profile?.week_slots?.length) return profile.week_slots;
+  return profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+}
+
 export function addDays(iso: string, n: number) {
   const d = new Date(iso + "T12:00");
   d.setDate(d.getDate() + n);

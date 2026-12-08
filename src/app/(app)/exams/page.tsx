@@ -7,7 +7,6 @@ import {
   CalendarClock,
   Copy,
   Share2,
-  Check,
   MapPin,
   Pencil,
   Plus,
@@ -19,9 +18,10 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, isRestDay, planDays, restWeekdays } from "@/lib/plan";
+import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor } from "@/lib/plan";
 import type { Exam, TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
+import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
 import { CalendarGrid, DayModal, isWeekBlock } from "@/components/planner/PlanGrid";
 
@@ -94,7 +94,7 @@ const longDate = (iso: string) =>
 export default function ExamsPage() {
   const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
   const blocks = allBlocks.filter((b) => !isWeekBlock(b));
-  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const slots = slotsFor(profile);
   const from = profile?.plan_from || todayISO();
   const days = planDays(from, exams);
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
@@ -386,7 +386,7 @@ function ExamModal({ exam, onClose }: { exam: Exam | null; onClose: () => void }
 
 function PlanSettings() {
   const { profile, setProfile } = useData();
-  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const slots = slotsFor(profile);
   const setSlots = (next: string[]) => setProfile({ plan_slots: next });
   return (
     <Popover
@@ -400,57 +400,8 @@ function PlanSettings() {
     >
       {() => (
         <div className="p-2">
-          <SettingTitle help="The rows of your study plan. Each part of the day gets its own row in every day.">
-            Split each day into
-          </SettingTitle>
-          <div className="mb-3 flex flex-col gap-1">
-            {SLOT_PRESETS.map((p) => {
-              const active = p.slots.join() === slots.join();
-              return (
-                <button
-                  key={p.label}
-                  onClick={() => setSlots(p.slots)}
-                  className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-sm ${active ? "border-accent bg-hover" : "border-line"}`}
-                >
-                  {p.label}
-                  {active && <Check size={14} />}
-                </button>
-              );
-            })}
-          </div>
-          <SettingTitle
-            help="Rename the parts, or add your own (up to 4)."
-            more="Removing a part moves its blocks to the last part, so nothing gets lost."
-          >
-            Or name them yourself
-          </SettingTitle>
-          <div className="mb-3 flex flex-col gap-1">
-            {slots.map((s, i) => (
-              <div key={i} className="flex gap-1">
-                <input
-                  className="input py-1 text-sm"
-                  defaultValue={s}
-                  onBlur={(e) => {
-                    const v = e.target.value.trim() || s;
-                    if (v !== s) setSlots(slots.map((x, j) => (j === i ? v : x)));
-                  }}
-                />
-                {slots.length > 1 && (
-                  <button
-                    className="icon-btn"
-                    title="Remove (its blocks move to the last part)"
-                    onClick={() => setSlots(slots.filter((_, j) => j !== i))}
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
-            ))}
-            {slots.length < 4 && (
-              <button className="btn justify-center py-1 text-sm" onClick={() => setSlots([...slots, "Night"])}>
-                <Plus size={13} /> Add a part
-              </button>
-            )}
+          <div className="mb-3">
+            <SlotEditor slots={slots} onChange={setSlots} />
           </div>
           <SettingTitle help="The first day shown in your plan. Auto-fill starts planning from here.">
             Plan starts on

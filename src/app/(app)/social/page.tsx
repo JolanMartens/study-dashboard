@@ -100,8 +100,8 @@ export default function SocialPage() {
             <span className="font-medium">Share my progress with friends</span>
             <span className="block text-sm text-muted">
               Friends who have your code can see your name, whether you&apos;re studying right now, your study time and
-              streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes. Turn it off any
-              time and it disappears.
+              streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes. Turn
+              it off any time and it disappears.
             </span>
           </span>
         </label>
@@ -264,7 +264,9 @@ export default function SocialPage() {
                         {c.lessons.reviewed > 0 && (
                           <div style={{ flexGrow: c.lessons.reviewed, background: "var(--st-mastered)" }} />
                         )}
-                        {c.lessons.done > 0 && <div style={{ flexGrow: c.lessons.done, background: "var(--st-ready)" }} />}
+                        {c.lessons.done > 0 && (
+                          <div style={{ flexGrow: c.lessons.done, background: "var(--st-ready)" }} />
+                        )}
                         {c.lessons.total - c.lessons.done - c.lessons.reviewed > 0 && (
                           <div
                             style={{

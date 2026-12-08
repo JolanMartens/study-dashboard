@@ -82,6 +82,8 @@ export interface Profile {
   day_grass?: "green" | "theme" | "off" | null;
   /** Which list course cards open on: chapters (exam time) or lessons (during the year). */
   course_tab?: "chapters" | "lessons" | null;
+  /** Parts of the day in the My Day week planner. Empty: same as the exam planner. */
+  week_slots?: string[] | null;
   /** Which animal pulls the bar in the "Animal" progress style. */
   day_animal?: "bunny" | "dachshund" | "piggy" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
@@ -275,8 +277,8 @@ export interface WidgetConfigs {
     dataUrl?: string;
     url?: string;
     rotate?: boolean;
-    /** With rotate: a tall 3:4 polaroid instead of the image's own shape. */
-    portrait?: boolean;
+    /** With rotate: which side gets the thick part of the frame (default the bottom). */
+    thick?: "bottom" | "left" | "right";
     /** Image width as a percentage of the widget (default 100). */
     width?: number;
     align?: "left" | "center" | "right";

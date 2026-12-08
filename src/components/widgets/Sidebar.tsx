@@ -710,14 +710,13 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
     <div ref={boxRef} className="flex" style={{ justifyContent: JUSTIFY_IMG[align] }}>
       {cfg.rotate ? (
         <div className="group/img relative py-3" style={{ width: `${width}%` }}>
-          <div className="rotate-[-4deg] bg-white p-3 pb-10 shadow-lg">
+          <div
+            className={`rotate-[-4deg] bg-white p-3 shadow-lg ${
+              cfg.thick === "left" ? "pl-10" : cfg.thick === "right" ? "pr-10" : "pb-10"
+            }`}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={src}
-              alt=""
-              className={`w-full object-cover ${cfg.portrait ? "aspect-[3/4]" : ""}`}
-              draggable={false}
-            />
+            <img src={src} alt="" className="block w-full" draggable={false} />
           </div>
           {handle}
         </div>
@@ -1012,18 +1011,19 @@ function ImageEditor({ widget }: { widget: Widget }) {
         <div className="grid grid-cols-3 gap-1">
           {(
             [
-              ["plain", "Plain", { rotate: false, portrait: false }],
-              ["polaroid", "Polaroid", { rotate: true, portrait: false }],
-              ["portrait", "Vertical polaroid", { rotate: true, portrait: true }],
+              ["plain", "Plain", { rotate: false }],
+              ["polaroid", "Polaroid", { rotate: true, thick: "bottom" }],
+              ["side", "Sideways polaroid", { rotate: true, thick: "right" }],
             ] as const
           ).map(([id, label, patch]) => {
-            const on = (cfg.rotate ? (cfg.portrait ? "portrait" : "polaroid") : "plain") === id;
+            const style = !cfg.rotate ? "plain" : cfg.thick === "left" || cfg.thick === "right" ? "side" : "polaroid";
+            const on = style === id;
             return (
               <button
                 key={id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => set(patch)}
+                onClick={() => !on && set(patch)}
                 className={`h-8 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
               >
                 {label}
@@ -1031,6 +1031,22 @@ function ImageEditor({ widget }: { widget: Widget }) {
             );
           })}
         </div>
+        {cfg.rotate && (cfg.thick === "left" || cfg.thick === "right") && (
+          <div className="mt-2 flex items-center gap-2 text-xs text-muted">
+            Wide edge on the
+            {(["left", "right"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                aria-pressed={cfg.thick === side}
+                onClick={() => set({ thick: side })}
+                className={`h-7 rounded-md border px-2 capitalize ${cfg.thick === side ? "border-accent bg-hover font-semibold text-text" : "border-line"}`}
+              >
+                {side}
+              </button>
+            ))}
+          </div>
+        )}
       </Field>
       <Field label={`Image size: ${cfg.width ?? 100}% of the widget`}>
         <input

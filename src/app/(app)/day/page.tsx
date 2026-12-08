@@ -24,12 +24,13 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
-import { DEFAULT_SLOTS, addDays } from "@/lib/plan";
+import { addDays, slotsFor } from "@/lib/plan";
 import { tagBg, tagFg } from "@/lib/constants";
 import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import { ANIMALS } from "@/components/day/Bunny";
+import { SlotEditor } from "@/components/planner/SlotEditor";
 import { LESSON_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
 import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
 import {
@@ -205,7 +206,7 @@ function Today() {
 
 function Row({ item, date }: { item: Item; date: string }) {
   const { courses, chapters, lessons, profile, toggleBlockDone, setTaskStatus, update, remove } = useData();
-  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const slots = slotsFor(profile, item.kind === "block" && item.source === "planned" ? "week" : "exam");
 
   if (item.kind === "task") {
     const t = item.task;
@@ -308,7 +309,7 @@ function WeekPlanner() {
   const [dragging, setDragging] = useState<string | null>(null);
   const lifted = useToPlanEntry(dragging);
   const [panel, setPanel] = useState(true);
-  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const slots = slotsFor(profile, "week");
   const [anchor, setAnchor] = useState(todayISO);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const sensors = useSensors(
@@ -540,14 +541,18 @@ function DaySettings() {
             )}
           </div>
 
+          <div className="border-t border-line pt-3">
+            <SlotEditor slots={slotsFor(profile, "week")} onChange={(next) => setProfile({ week_slots: next })} />
+          </div>
+
           <div>
             <SettingTitle
               icon={<CalendarRange size={12} />}
               help="Which widgets show next to My Day."
               more={
                 <>
-                  With its own widgets, use &quot;Add widget&quot; in the My Day sidebar. Day parts and rest days are
-                  shared with Plan settings on the Exams page.
+                  With its own widgets, use &quot;Add widget&quot; in the My Day sidebar. Rest days are shared with Plan
+                  settings on the Exams page.
                 </>
               }
             >
