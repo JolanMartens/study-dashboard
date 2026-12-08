@@ -21,6 +21,8 @@ import {
   addDaysDate,
   forgetFeed,
   hhmm,
+  linkKey,
+  matchCourse,
   mondayOf,
   testFeed,
   useTimetable,
@@ -449,10 +451,14 @@ function EventModal({ event, onClose }: { event: TimetableEvent; onClose: () => 
             <MapPin size={14} className="text-muted" /> {event.location}
           </p>
         )}
-        {event.course && (
-          <p className="flex items-center gap-1.5">
-            <Icon value={event.course.icon} size={14} /> {event.course.name}
-          </p>
+        {event.feedId ? (
+          <CourseLink event={event} />
+        ) : (
+          event.course && (
+            <p className="flex items-center gap-1.5">
+              <Icon value={event.course.icon} size={14} /> {event.course.name}
+            </p>
+          )
         )}
         {event.description && <p className="whitespace-pre-wrap text-muted">{event.description}</p>}
         {feed && (
@@ -460,6 +466,47 @@ function EventModal({ event, onClose }: { event: TimetableEvent; onClose: () => 
         )}
       </div>
     </Modal>
+  );
+}
+
+/** Pick the course for an event from a calendar link. It's saved for the title, so every week and weekday follows. */
+function CourseLink({ event }: { event: TimetableEvent }) {
+  const { profile, setProfile, courses } = useData();
+  const links = profile?.timetable_links ?? {};
+  const key = linkKey(event.title);
+  const value = key in links ? (links[key] ?? "none") : "auto";
+  const set = (v: string) => {
+    const next = { ...links };
+    if (v === "auto") delete next[key];
+    else next[key] = v === "none" ? null : v;
+    setProfile({ timetable_links: next });
+  };
+  const auto = matchCourse(event.title, courses, Object.fromEntries(Object.entries(links).filter(([k]) => k !== key)));
+  return (
+    <div className="rounded-lg border border-line p-3">
+      <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
+        <Link2 size={12} /> Course
+      </div>
+      <div className="flex items-center gap-2">
+        {event.course && <Icon value={event.course.icon} size={16} />}
+        <select className="input py-1 text-sm" value={value} onChange={(e) => set(e.target.value)}>
+          <option value="auto">Automatic: {auto.course ? auto.course.name : "no match"}</option>
+          {[...courses]
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          <option value="none">Not a course</option>
+        </select>
+      </div>
+      <p className="mt-1.5 text-xs text-muted">
+        {value === "auto"
+          ? "Found by comparing the title with your course names. Pick one to fix it."
+          : `Applies to every “${event.title}” on your timetable, every week and every day. Similar titles follow too.`}
+      </p>
+    </div>
   );
 }
 

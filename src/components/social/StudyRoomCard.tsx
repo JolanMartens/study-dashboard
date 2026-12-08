@@ -1,9 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, DoorOpen, Pause, Play, Settings2, SkipForward, Users } from "lucide-react";
+import { Check, Copy, DoorOpen, Pause, Play, Send, Settings2, SkipForward, Users } from "lucide-react";
 import { RoomRing, useRoom } from "./Room";
 import { Popover } from "../ui";
+import { useData } from "@/lib/data";
+import type { PublicProfile } from "@/lib/backend";
 
 function Face({ p }: { p: { name: string; photoURL: string | null } }) {
   if (p.photoURL)
@@ -19,8 +21,11 @@ function Face({ p }: { p: { name: string; photoURL: string | null } }) {
 }
 
 /** Start, join and run a study room (shared focus timer) on the Social tab. */
-export function StudyRoomCard() {
+export function StudyRoomCard({ friends = [], sharing = false }: { friends?: PublicProfile[]; sharing?: boolean }) {
   const r = useRoom();
+  const { user, profile, setProfile } = useData();
+  // Friends who invited you to a room they're in right now.
+  const invites = friends.filter((f) => f.room && user && f.room.to.includes(user.uid) && f.room.code !== r.code);
   const [name, setName] = useState("");
   const [focus, setFocus] = useState(50);
   const [brk, setBrk] = useState(10);
@@ -39,12 +44,44 @@ export function StudyRoomCard() {
     else setCode("");
   };
 
+  const inviteList = invites.length > 0 && (
+    <div className="mb-4 flex flex-col gap-2">
+      {invites.map((f) => (
+        <div
+          key={f.uid}
+          className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm"
+          style={{ background: "color-mix(in srgb, var(--accent) 10%, var(--surface))" }}
+        >
+          <Face p={f} />
+          <span className="flex-1">
+            <b>{f.name}</b> invited you to <b>{f.room!.name}</b>
+          </span>
+          <button
+            className="btn btn-primary py-1 text-sm"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              setMsg(null);
+              if (r.code) await r.leave();
+              const ok = await r.join(f.room!.code);
+              setBusy(false);
+              if (!ok) setMsg("That room is closed already.");
+            }}
+          >
+            Join
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+
   if (!r.code) {
     return (
       <section className="card mb-6 p-5">
         <h2 className="mb-1 flex items-center gap-2 font-semibold">
           <Users size={16} /> Study room
         </h2>
+        {inviteList}
         <p className="mb-4 text-sm text-muted">
           Study together: everyone in the room shares one focus timer and sees who&apos;s there. Your focus time is
           saved in your own stats.
@@ -134,6 +171,7 @@ export function StudyRoomCard() {
   const room = r.room;
   return (
     <section className="card mb-6 p-5" data-room>
+      {inviteList}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <h2 className="flex items-center gap-2 font-semibold">
           <Users size={16} /> {room.name}
@@ -246,6 +284,55 @@ export function StudyRoomCard() {
           </div>
         </div>
       </div>
+      {friends.length > 0 && (
+        <div className="mt-4 border-t border-line pt-3">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
+            <Send size={12} /> Invite friends
+          </div>
+          {!sharing ? (
+            <p className="text-xs text-muted">
+              Turn on &quot;Share my progress with friends&quot; above to invite friends with one click. Or send them
+              the code.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {friends
+                .filter((f) => !r.here.some((m) => m.uid === f.uid))
+                .map((f) => {
+                  const inv = profile?.room_invite?.code === r.code ? profile.room_invite : null;
+                  const sent = !!inv?.to.includes(f.uid);
+                  return (
+                    <button
+                      key={f.uid}
+                      className={`flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-0.5 text-xs ${
+                        sent ? "border-accent bg-hover" : "border-line hover:bg-hover"
+                      }`}
+                      title={sent ? "Invited. Click to take the invite back" : `Invite ${f.name}`}
+                      onClick={() => {
+                        const to = inv?.to ?? [];
+                        setProfile({
+                          room_invite: {
+                            code: r.code!,
+                            name: room.name,
+                            to: sent ? to.filter((u) => u !== f.uid) : [...to, f.uid],
+                          },
+                        });
+                      }}
+                    >
+                      <Face p={f} /> {f.name}
+                      {sent ? <Check size={12} className="text-accent" /> : <span className="text-muted">Invite</span>}
+                    </button>
+                  );
+                })}
+            </div>
+          )}
+          {sharing && (
+            <p className="mt-2 text-xs text-muted">
+              They see the invite on their Social page within a minute and can join with one click.
+            </p>
+          )}
+        </div>
+      )}
       {r.error && <p className="mt-3 text-sm text-muted">{r.error}</p>}
     </section>
   );

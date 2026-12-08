@@ -5,11 +5,11 @@ import Link from "next/link";
 import { CalendarClock, Check, Flame, RotateCcw } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { addDays, isRestDay, DEFAULT_SLOTS } from "@/lib/plan";
+import { addDays, isRestDay, DEFAULT_SLOTS, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import type { Chapter, Exam, PlanBlock, Widget, WidgetConfigs } from "@/lib/types";
+import type { Chapter, Exam, Lesson, PlanBlock, Profile, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { Icon } from "../Icon";
 import { useWidgetConfig } from "./FocusWidgets";
@@ -19,7 +19,7 @@ import { useWidgetConfig } from "./FocusWidgets";
 // =====================================================================
 
 export function TodayPlanWidget({ widget }: { widget: Widget }) {
-  const { blocks, courses, chapters, profile, toggleBlockDone } = useData();
+  const { blocks, courses, chapters, lessons, profile, toggleBlockDone } = useData();
   const cfg = widget.config as WidgetConfigs["todayplan"];
   const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
   const today = todayISO();
@@ -28,7 +28,8 @@ export function TodayPlanWidget({ widget }: { widget: Widget }) {
   const row = (b: PlanBlock) => {
     const course = courses.find((c) => c.id === b.course_id);
     const chapter = chapters.find((c) => c.id === b.chapter_id);
-    const label = b.kind === "custom" ? b.text : (chapter?.title ?? "Whole course");
+    const lesson = lessons.find((l) => l.id === b.lesson_id);
+    const label = b.kind === "custom" ? b.text : (chapter?.title ?? lesson?.title ?? "Whole course");
     return (
       <div key={b.id} className="flex items-start gap-2 py-1 text-sm">
         <button
@@ -312,21 +313,31 @@ const PANIC_LEVELS = [
 export function panicFor(
   exam: Exam,
   chapters: Chapter[],
-  profile: Parameters<typeof isRestDay>[1],
-): { left: number; total: number; days: number; perDay: number; score: number; level: (typeof PANIC_LEVELS)[number] } {
-  const list = chapters.filter((c) => c.course_id === exam.course_id);
-  const left = list.filter((c) => c.status === "todo" || c.status === "active").length;
+  profile: Profile | null,
+  lessons: Lesson[] = [],
+): {
+  left: number;
+  total: number;
+  unit: "chapters" | "lessons";
+  days: number;
+  perDay: number;
+  score: number;
+  level: (typeof PANIC_LEVELS)[number];
+} {
+  const list = exam.course_id ? studyItems(exam.course_id, profile?.plan_what ?? "chapters", chapters, lessons) : [];
+  const unit = list.some((x) => x.lesson_id) ? "lessons" : "chapters";
+  const left = list.filter((x) => x.need === "study").length;
   let days = 0;
   for (let d = todayISO(); d < exam.date; d = addDays(d, 1)) if (!isRestDay(d, profile)) days++;
   const perDay = left === 0 ? 0 : days === 0 ? Infinity : left / days;
   const level = PANIC_LEVELS.find((l) => perDay <= l.max)!;
   // 0 to 1 for the needle: 2 chapters a day or more is the far end.
   const score = Math.min(1, perDay / 2);
-  return { left, total: list.length, days, perDay, score, level };
+  return { left, total: list.length, unit, days, perDay, score, level };
 }
 
 export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
-  const { exams, courses, chapters, profile } = useData();
+  const { exams, courses, chapters, lessons, profile } = useData();
   const cfg = widget.config as WidgetConfigs["panic"];
   const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
   const picked = cfg.examIds?.length ? upcoming.filter((e) => cfg.examIds!.includes(e.id)) : upcoming.slice(0, 1);
@@ -348,7 +359,7 @@ export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
       {picked.length > 1 && (
         <div className="flex flex-col gap-3">
           {picked.map((e) => {
-            const p = panicFor(e, chapters, profile);
+            const p = panicFor(e, chapters, profile, lessons);
             const course = courses.find((c) => c.id === e.course_id);
             return (
               <div key={e.id}>
@@ -376,17 +387,17 @@ export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
 }
 
 function panicLine(p: ReturnType<typeof panicFor>) {
-  if (p.total === 0) return "No chapters added to this course yet";
-  if (p.left === 0) return `All ${p.total} chapters ready`;
+  if (p.total === 0) return `No ${p.unit} added to this course yet`;
+  if (p.left === 0) return `All ${p.total} ${p.unit} ${p.unit === "lessons" ? "done" : "ready"}`;
   const days = `${p.days} study ${p.days === 1 ? "day" : "days"}`;
   const rate = p.days === 0 ? "exam is next" : `${p.perDay.toFixed(1).replace(/\.0$/, "")} a day`;
-  return `${p.left} of ${p.total} chapters to go · ${days} · ${rate}`;
+  return `${p.left} of ${p.total} ${p.unit} to go · ${days} · ${rate}`;
 }
 
 /** A half-circle meter for one exam. */
 function PanicGauge({ exam }: { exam: Exam }) {
-  const { courses, chapters, profile } = useData();
-  const p = panicFor(exam, chapters, profile);
+  const { courses, chapters, lessons, profile } = useData();
+  const p = panicFor(exam, chapters, profile, lessons);
   const course = courses.find((c) => c.id === exam.course_id);
   // Needle angle: -90deg (calm, left) to 90deg (panic, right).
   const angle = -90 + p.score * 180;
@@ -471,8 +482,8 @@ export function PanicEditor({ widget }: { widget: Widget }) {
         );
       })}
       <p className="mt-2 text-xs text-muted">
-        It compares the chapters that are still to-do or active with the study days left before the exam (rest days
-        don&apos;t count). Two or more chapters a day is full panic.
+        It compares the chapters that are still to-do or active (or the lessons still to do, if you plan lessons) with
+        the study days left before the exam. Rest days don&apos;t count. Two or more a day is full panic.
       </p>
     </div>
   );

@@ -200,7 +200,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const a = acc.current;
       if (r?.phase === "focus" && a.since !== null) a.ms += Date.now() - a.since;
       flushFocus();
-      setProfile({ room_code: null });
+      setProfile({ room_code: null, room_invite: null });
       setRoom(null);
       const b = getBackend();
       await b.setRoomMember(code, user.uid, null).catch(() => {});

@@ -112,6 +112,7 @@ function seed(): DB {
   ];
   const courses: Row[] = [];
   const chapters: Row[] = [];
+  const lessons: Row[] = [];
   courseDefs.forEach(([name, icon, color, period, chs], i) => {
     const cid = id();
     courses.push({
@@ -125,6 +126,31 @@ function seed(): DB {
       sort: i + 1,
     });
     chs.forEach(([title, status], j) => chapters.push({ id: id(), course_id: cid, title, status, sort: j + 1 }));
+    // One course tracks lessons too, so that part of the app has something to show.
+    if (name === "Warmte en Stromingen") {
+      courses[courses.length - 1].track_lessons = true;
+      const chIds = chapters.filter((c) => c.course_id === cid).map((c) => c.id);
+      (
+        [
+          ["Les 1: Inleiding", "10-01", "reviewed", [0]],
+          ["Les 2: Geleiding", "10-15", "done", [0]],
+          ["Les 3: Convectie", "11-05", "done", [1]],
+          ["Les 4: Straling", "11-19", "todo", [1, 2]],
+          ["Les 5: Warmtewisselaars", "12-03", "todo", [3]],
+          ["Les 6: Herhaling", null, "todo", []],
+        ] as const
+      ).forEach(([title, date, status, idx], j) =>
+        lessons.push({
+          id: id(),
+          course_id: cid,
+          title,
+          date,
+          status,
+          chapter_ids: idx.map((k) => chIds[k]),
+          sort: j + 1,
+        }),
+      );
+    }
   });
   const personal = id();
   const chores = id();
@@ -316,6 +342,7 @@ function seed(): DB {
     ],
     courses,
     chapters,
+    lessons,
     tasks: [
       {
         id: id(),

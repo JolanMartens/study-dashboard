@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Link2, NotebookPen, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { confetti } from "@/lib/confetti";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
@@ -9,6 +9,8 @@ import type { Chapter, ChapterStatus, Course } from "@/lib/types";
 import { SortableList } from "../Sortable";
 import { InlineEdit, MenuItem, Popover } from "../ui";
 import { Icon } from "../Icon";
+import { BehindBadge, LessonList } from "./Lessons";
+import { tracksLessons } from "@/lib/lessons";
 
 export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
   const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
@@ -27,7 +29,8 @@ export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
 
 /** One chapter row, tinted in its status color. Click the label to move to the next status. */
 export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: React.ReactNode }) {
-  const { update, remove } = useData();
+  const { update, remove, lessons } = useData();
+  const inLessons = lessons.filter((l) => l.chapter_ids?.includes(chapter.id));
   // Changing status also stamps the time (used by the daily goal) and celebrates progress.
   const setStatus = (status: ChapterStatus, el?: HTMLElement | null) => {
     update("chapters", chapter.id, {
@@ -79,6 +82,15 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
       <div className="min-w-0 flex-1 truncate text-text">
         <InlineEdit value={chapter.title} onSave={(title) => update("chapters", chapter.id, { title })} />
       </div>
+      {inLessons.length > 0 && (
+        <span
+          className="flex shrink-0 items-center gap-0.5 text-xs text-muted"
+          title={`In ${inLessons.length === 1 ? "lesson" : "lessons"}: ${inLessons.map((l) => l.title).join(", ")}`}
+        >
+          <Link2 size={12} />
+          {inLessons.length}
+        </span>
+      )}
       <button
         className="icon-btn opacity-0 group-hover:opacity-100"
         title="Delete chapter"
@@ -129,8 +141,27 @@ export function ChapterList({ course }: { course: Course }) {
 }
 
 export function CourseCard({ course, handle }: { course: Course; handle?: React.ReactNode }) {
-  const { chapters, update } = useData();
+  const { chapters, lessons, update, profile } = useData();
   const [showNote, setShowNote] = useState(false);
+  const withLessons = tracksLessons(course, profile);
+  const [tab, setTab] = useState<"chapters" | "lessons">("chapters");
+  const showing = withLessons ? tab : "chapters";
+  const lessonList = withLessons ? lessons.filter((l) => l.course_id === course.id) : [];
+  const lessonsDone = lessonList.filter((l) => l.status !== "todo").length;
+  // Swipe left or right on a touch screen to switch between chapters and lessons.
+  const [swipe, setSwipe] = useState<{ x: number; y: number } | null>(null);
+  const swipeHandlers = withLessons
+    ? {
+        onPointerDown: (e: React.PointerEvent) => e.pointerType === "touch" && setSwipe({ x: e.clientX, y: e.clientY }),
+        onPointerUp: (e: React.PointerEvent) => {
+          if (!swipe) return;
+          const dx = e.clientX - swipe.x;
+          if (Math.abs(dx) > 60 && Math.abs(e.clientY - swipe.y) < 40) setTab(dx < 0 ? "lessons" : "chapters");
+          setSwipe(null);
+        },
+        onPointerCancel: () => setSwipe(null),
+      }
+    : {};
   const list = chapters.filter((c) => c.course_id === course.id);
   const mastered = list.filter((c) => c.status === "mastered").length;
   const readyOrBetter = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
@@ -149,7 +180,13 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
         </button>
         <Icon value={course.icon} size={20} />
         <h3 className="min-w-0 flex-1 truncate font-semibold">{course.name}</h3>
-        {list.length > 0 && (
+        {withLessons && <BehindBadge course={course} />}
+        {showing === "lessons" && lessonList.length > 0 && (
+          <span className="text-xs text-muted" title="Lessons done / total">
+            {lessonsDone}/{lessonList.length}
+          </span>
+        )}
+        {showing === "chapters" && list.length > 0 && (
           <span className="text-xs text-muted" title="Ready or mastered / total">
             {readyOrBetter}/{list.length}
             {mastered > 0 && ` · ${mastered}★`}
@@ -177,7 +214,26 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
               onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
             />
           )}
-          <ChapterList course={course} />
+          {withLessons && (
+            <div className="mb-2 flex rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
+              {(["chapters", "lessons"] as const).map((t) => (
+                <button
+                  key={t}
+                  role="tab"
+                  aria-selected={showing === t}
+                  onClick={() => setTab(t)}
+                  className={`flex-1 rounded-md py-1 capitalize transition-colors ${
+                    showing === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                  }`}
+                >
+                  {t}
+                </button>
+              ))}
+            </div>
+          )}
+          <div {...swipeHandlers} className="touch-pan-y">
+            {showing === "chapters" ? <ChapterList course={course} /> : <LessonList course={course} />}
+          </div>
         </>
       )}
     </div>

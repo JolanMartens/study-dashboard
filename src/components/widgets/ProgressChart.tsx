@@ -77,7 +77,7 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
       ) : (
         <div className="relative">
           <div className="flex items-end justify-around gap-2 border-b border-line" style={{ height: H + 18 }}>
-            {rows.map((r) => {
+            {rows.map((r, i) => {
               const barH = (r.total / max) * H;
               const active = hover === r.course.id;
               return (
@@ -109,7 +109,16 @@ export function ProgressChart({ courses, chapters }: { courses: Course[]; chapte
                     )}
                   </div>
                   {active && (
-                    <div className="pointer-events-none absolute bottom-full z-20 mb-1 w-44 rounded-md border border-line bg-surface p-2 text-xs shadow-lg">
+                    <div
+                      className={`pointer-events-none absolute bottom-full z-20 mb-1 w-44 rounded-md border border-line bg-surface p-2 text-xs shadow-lg ${
+                        // Open towards the middle of the chart so the edges never push it off screen.
+                        i < rows.length / 3
+                          ? "left-0"
+                          : i >= (rows.length * 2) / 3
+                            ? "right-0"
+                            : "left-1/2 -translate-x-1/2"
+                      }`}
+                    >
                       <div className="mb-1 font-medium">
                         <Icon value={r.course.icon} size={13} className="mr-1 align-[-2px]" />
                         {r.course.name}

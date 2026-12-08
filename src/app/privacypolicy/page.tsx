@@ -62,7 +62,8 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Social tab (only if you turn it on):</strong> a summary that friends with your friend code can see:
             your name, photo, study time this week and today, streak, chapter counts per course, and whether your focus
-            timer is running. Your tasks, notes and plan are never shared.
+            timer is running. If you quick-invite friends to a study room, the room code and name are added too. Your
+            tasks, notes and plan are never shared.
           </li>
           <li>
             <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color and

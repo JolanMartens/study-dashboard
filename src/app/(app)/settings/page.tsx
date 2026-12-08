@@ -93,12 +93,63 @@ export default function SettingsPage() {
 
       <LayoutSection />
 
+      <LessonsSection />
+
       <StartSection />
 
       <ContextsSection />
 
       <PrivacySection />
     </div>
+  );
+}
+
+function LessonsSection() {
+  const { profile, setProfile, courses, update } = useData();
+  const on = !!profile?.lessons_default;
+  return (
+    <section className="mb-10">
+      <h2 className="mb-1 font-semibold">Lessons</h2>
+      <p className="mb-3 text-sm text-muted">
+        Chapters are what you plan for your exams. Lessons are for keeping up during the year. Turn them on if you like
+        to tick off each lesson after class.
+      </p>
+      <label className="flex items-start gap-2 py-1 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={on}
+          onChange={(e) => {
+            setProfile({ lessons_default: e.target.checked });
+            // Every course follows this switch again; you can still change one course in its edit window.
+            courses
+              .filter((c) => c.track_lessons != null)
+              .forEach((c) => update("courses", c.id, { track_lessons: null }));
+          }}
+        />
+        <span>
+          Track lessons in all my courses
+          <span className="block text-xs text-muted">
+            Each course card gets a Chapters | Lessons switch. You can turn it off for one course when you edit it.
+          </span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2 py-1 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={!!profile?.lessons_from_timetable}
+          onChange={(e) => setProfile({ lessons_from_timetable: e.target.checked })}
+        />
+        <span>
+          Fill in lessons from my timetable
+          <span className="block text-xs text-muted">
+            Classes on your Timetable that belong to a course become lessons with their date, up to two weeks ahead.
+            Lessons you delete don&apos;t come back.
+          </span>
+        </span>
+      </label>
+    </section>
   );
 }
 

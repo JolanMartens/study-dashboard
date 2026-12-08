@@ -15,6 +15,8 @@ export interface TimetableEvent {
   description?: string;
   color: TagColor;
   course: Course | null;
+  /** How the course was found: linked by you, or guessed from the title. */
+  courseBy?: "link" | "auto" | null;
   kind?: ClassKind;
   /** Set for classes you typed in (so they can be edited). */
   classId?: string;
@@ -44,15 +46,95 @@ export function hhmm(d: Date) {
   return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-/** Finds the course a calendar event is about, by name. */
-export function matchCourse(title: string, courses: Course[]): Course | null {
-  const t = title.toLowerCase();
-  let best: Course | null = null;
-  for (const c of courses) {
-    const n = c.name.toLowerCase().trim();
-    if (n.length >= 3 && t.includes(n) && (!best || n.length > best.name.length)) best = c;
+/** The key a manual link is saved under: the event title without case, accents or extra spaces. */
+export function linkKey(title: string) {
+  return fold(title).replace(/\s+/g, " ").trim();
+}
+
+function fold(s: string) {
+  return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+// Small words that say nothing about which course it is (Dutch, English, French).
+const STOP = new Set("en van de het der des in op voor met and of the for to a an et la le les du un une".split(" "));
+function words(s: string) {
+  return fold(s)
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 1 && !STOP.has(w));
+}
+
+/** Edit distance between two words (Levenshtein). */
+export function levenshtein(a: string, b: string) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
   }
-  return best;
+  return prev[b.length];
+}
+
+/** 0 to 1: how close two words are. Typos, plurals and short forms like "transm" for "transmissie" score high. */
+function wordScore(a: string, b: string) {
+  if (a === b) return 1;
+  // A shortened word (at least 4 letters) at the start counts almost fully.
+  if (a.length >= 4 && b.startsWith(a)) return 0.9;
+  if (b.length >= 4 && a.startsWith(b)) return 0.9;
+  return 1 - levenshtein(a, b) / Math.max(a.length, b.length);
+}
+
+/** 0 to 1: how much of the course name shows up in the event title. */
+export function courseScore(title: string, courseName: string) {
+  const name = fold(courseName).trim();
+  if (name.length >= 3 && fold(title).includes(name)) return 1;
+  const t = words(title);
+  const c = words(courseName);
+  if (!t.length || !c.length) return 0;
+  let sum = 0;
+  for (const w of c) {
+    let best = 0;
+    for (const x of t) best = Math.max(best, wordScore(w, x));
+    // Words that are only a bit alike don't count.
+    sum += best >= 0.75 ? best : 0;
+  }
+  return sum / c.length;
+}
+
+export type CourseLinks = Record<string, string | null>;
+
+/**
+ * Finds the course a calendar event is about.
+ * 1. A link you made for this exact title (also "not a course").
+ * 2. The course whose name, or a title you linked to it before, looks most like this title
+ *    (forgiving typos and short forms).
+ */
+export function matchCourse(
+  title: string,
+  courses: Course[],
+  links: CourseLinks = {},
+): { course: Course | null; by: "link" | "auto" | null } {
+  const key = linkKey(title);
+  if (key in links) {
+    const id = links[key];
+    return { course: id ? (courses.find((c) => c.id === id) ?? null) : null, by: "link" };
+  }
+  let best: Course | null = null;
+  let bestScore = 0;
+  for (const c of courses) {
+    let score = courseScore(title, c.name);
+    // Titles you linked to this course before teach it what its other events look like.
+    for (const [k, id] of Object.entries(links)) if (id === c.id) score = Math.max(score, courseScore(title, k) * 0.95);
+    if (score > bestScore) {
+      best = c;
+      bestScore = score;
+    }
+  }
+  return bestScore >= 0.7 ? { course: best, by: "auto" } : { course: null, by: null };
 }
 
 // ---------------------------------------------------------------------
@@ -153,6 +235,7 @@ function expandClass(c: ClassEntry, from: Date, to: Date, courses: Course[]): Ti
 export function useTimetable(from: Date, to: Date) {
   const { profile, courses } = useData();
   const classes = profile?.timetable;
+  const links = profile?.timetable_links;
   const feeds = useMemo(() => (profile?.timetable_feeds ?? []).filter((f) => !f.hidden), [profile?.timetable_feeds]);
   const { texts, errors } = useFeedTexts(feeds);
   const fromMs = from.getTime();
@@ -166,7 +249,7 @@ export function useTimetable(from: Date, to: Date) {
       const text = texts[feed.url];
       if (!text) continue;
       for (const e of parseICS(text, f, t)) {
-        const course = matchCourse(e.title, courses);
+        const { course, by } = matchCourse(e.title, courses, links);
         list.push({
           id: `${feed.id}:${e.uid}`,
           title: e.title,
@@ -176,13 +259,14 @@ export function useTimetable(from: Date, to: Date) {
           description: e.description,
           color: course?.color ?? feed.color ?? "blue",
           course,
+          courseBy: by,
           feedId: feed.id,
           allDay: e.allDay,
         });
       }
     }
     return list.sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [classes, feeds, texts, courses, fromMs, toMs]);
+  }, [classes, feeds, texts, courses, links, fromMs, toMs]);
 
   const loading = feeds.some((f) => !texts[f.url] && !errors[f.url]);
   return { events, errors, loading, feeds };

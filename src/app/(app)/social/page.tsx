@@ -136,7 +136,7 @@ export default function SocialPage() {
         {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
       </section>
 
-      <StudyRoomCard />
+      <StudyRoomCard friends={friends} sharing={sharing} />
 
       {/* Studying now */}
       {studyingNow.length > 0 && (

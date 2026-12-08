@@ -1,6 +1,7 @@
 "use client";
 
 import { askText, confirmDelete } from "@/components/Dialogs";
+import { tracksLessons } from "@/lib/lessons";
 import { useState } from "react";
 import {
   CalendarRange,
@@ -264,7 +265,7 @@ function CourseModal({
   period?: Period;
   onClose: () => void;
 }) {
-  const { insert, update, remove, courses, chapters } = useData();
+  const { insert, update, remove, courses, chapters, lessons, profile } = useData();
   const existing = course ? chapters.filter((ch) => ch.course_id === course.id) : [];
   const [name, setName] = useState(course?.name ?? "");
   const [icon, setIcon] = useState(course?.icon ?? "📘");
@@ -272,6 +273,23 @@ function CourseModal({
   const [p, setP] = useState<Period>(course?.period ?? period ?? "s1");
   const [note, setNote] = useState(course?.note ?? "");
   const [chaptersText, setChaptersText] = useState("");
+  const [lessonsText, setLessonsText] = useState("");
+  const [track, setTrack] = useState(course ? tracksLessons(course, profile) : !!profile?.lessons_default);
+  const existingLessons = course ? lessons.filter((l) => l.course_id === course.id) : [];
+  const addLessons = (courseId: string) =>
+    lessonsText
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .forEach((title, i) =>
+        insert("lessons", {
+          course_id: courseId,
+          title,
+          status: "todo",
+          date: null,
+          sort: existingLessons.reduce((m, l) => Math.max(m, l.sort), 0) + i + 1,
+        }),
+      );
 
   const addChapters = (courseId: string, start: number) =>
     chaptersText
@@ -300,7 +318,9 @@ function CourseModal({
         color,
         period: p,
         note,
+        track_lessons: track === !!profile?.lessons_default ? null : track,
       });
+      if (track) addLessons(course.id);
     } else {
       const c = insert("courses", {
         year_id: yearId!,
@@ -309,8 +329,10 @@ function CourseModal({
         color,
         period: p,
         note,
+        track_lessons: track === !!profile?.lessons_default ? null : track,
         sort: nextSort(courses),
       });
+      if (track) addLessons(c.id);
       addChapters(c.id, 0);
     }
     onClose();
@@ -364,6 +386,31 @@ function CourseModal({
           onChange={(e) => setChaptersText(e.target.value)}
         />
       </Field>
+      <label className="mb-2 flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
+        <span>
+          Track lessons too
+          <span className="block text-xs text-muted">
+            Keep up with each lesson during the year, next to the chapters you plan for the exam.
+          </span>
+        </span>
+      </label>
+      {track && (
+        <Field
+          label={
+            course
+              ? `Add lessons (one per line${existingLessons.length ? `, after the ${existingLessons.length} you have` : ""})`
+              : "Lessons (one per line, optional)"
+          }
+        >
+          <textarea
+            className="input min-h-[80px] text-sm"
+            placeholder={`Lesson ${existingLessons.length + 1}: …\nLesson ${existingLessons.length + 2}: …`}
+            value={lessonsText}
+            onChange={(e) => setLessonsText(e.target.value)}
+          />
+        </Field>
+      )}
       <Field label="Note">
         <textarea className="input min-h-[70px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>

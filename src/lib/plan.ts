@@ -1,4 +1,4 @@
-import type { Chapter, Exam, PlanBlock, Profile } from "./types";
+import type { Chapter, Exam, Lesson, PlanBlock, Profile } from "./types";
 import { todayISO } from "./dates";
 
 export const DEFAULT_SLOTS = ["Morning", "Afternoon", "Evening"];
@@ -42,6 +42,36 @@ export function isRestDay(
 
 type NewBlock = Omit<PlanBlock, "id" | "sort">;
 
+export type PlanWhat = "chapters" | "lessons" | "both";
+
+/**
+ * What there is to plan for a course: its chapters, or its lessons, depending on the
+ * "What can I plan?" setting. With "both", a course without chapters uses its lessons.
+ * `need` is study (not known yet), review (known, worth repeating) or null (nothing to do).
+ */
+export function studyItems(courseId: string, what: PlanWhat, chapters: Chapter[], lessons: Lesson[]) {
+  const chs = chapters.filter((c) => c.course_id === courseId);
+  const useLessons = what === "lessons" || (what === "both" && chs.length === 0);
+  if (useLessons)
+    return lessons
+      .filter((l) => l.course_id === courseId)
+      .map((l) => ({
+        chapter_id: null,
+        lesson_id: l.id,
+        need: l.status === "todo" ? ("study" as const) : l.status === "done" ? ("review" as const) : null,
+      }));
+  return chs.map((c) => ({
+    chapter_id: c.id,
+    lesson_id: null,
+    need:
+      c.status === "todo" || c.status === "active"
+        ? ("study" as const)
+        : c.status === "ready"
+          ? ("review" as const)
+          : null,
+  }));
+}
+
 /**
  * Suggests a plan: for each exam, the chapters that still need work are spread over the
  * free parts of the days since the previous exam. Ready chapters get a review block,
@@ -51,6 +81,8 @@ type NewBlock = Omit<PlanBlock, "id" | "sort">;
 export function autoFill({
   exams,
   chapters,
+  lessons = [],
+  what = "chapters",
   blocks,
   days,
   slots,
@@ -58,6 +90,8 @@ export function autoFill({
 }: {
   exams: Exam[];
   chapters: Chapter[];
+  lessons?: Lesson[];
+  what?: PlanWhat;
   blocks: PlanBlock[];
   days: string[];
   slots: number;
@@ -96,10 +130,10 @@ export function autoFill({
           take(last, s, { course_id: exam.course_id, chapter_id: null, kind: "review", done: false });
     }
 
-    const planned = new Set(blocks.filter((b) => b.chapter_id).map((b) => b.chapter_id));
-    const todo = chapters
-      .filter((c) => c.course_id === exam.course_id && c.status !== "mastered" && !planned.has(c.id))
-      .map((c) => ({ chapter: c, kind: c.status === "ready" ? ("review" as const) : ("study" as const) }));
+    const planned = new Set(blocks.flatMap((b) => [b.chapter_id, b.lesson_id]).filter(Boolean));
+    const todo = studyItems(exam.course_id!, what, chapters, lessons)
+      .filter((it) => it.need && !planned.has(it.chapter_id ?? it.lesson_id))
+      .map((it) => ({ ...it, kind: it.need! }));
     // Study first, reviews of chapters you already know after.
     todo.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "study" ? -1 : 1));
 
@@ -108,7 +142,13 @@ export function autoFill({
     const fit = Math.min(todo.length, cells.length);
     for (let i = 0; i < fit; i++) {
       const [d, s] = cells[Math.floor((i * cells.length) / fit)];
-      take(d, s, { course_id: exam.course_id, chapter_id: todo[i].chapter.id, kind: todo[i].kind, done: false });
+      take(d, s, {
+        course_id: exam.course_id,
+        chapter_id: todo[i].chapter_id,
+        lesson_id: todo[i].lesson_id,
+        kind: todo[i].kind,
+        done: false,
+      });
     }
     if (todo.length > fit) notPlaced.push({ exam, count: todo.length - fit });
   }

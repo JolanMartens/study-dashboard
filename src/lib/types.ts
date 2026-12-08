@@ -70,6 +70,12 @@ export interface Profile {
   plan_review_day?: boolean;
   plan_hide_weekends?: boolean;
   plan_dim_done?: boolean;
+  /** What the exam planner works with. Default: chapters. */
+  plan_what?: "chapters" | "lessons" | "both";
+  /** New and untouched courses show lessons too. */
+  lessons_default?: boolean;
+  /** Add lessons from your timetable automatically. */
+  lessons_from_timetable?: boolean;
   /** Exam day color; null means the theme accent. */
   plan_exam_color?: TagColor | null;
   /** Show your upcoming exam dates to friends on the Social tab. */
@@ -82,10 +88,14 @@ export interface Profile {
   timetable?: ClassEntry[];
   timetable_feeds?: TimetableFeed[];
   timetable_weekend?: boolean;
+  /** Calendar event title (see linkKey) to course id; null means 'not a course'. */
+  timetable_links?: Record<string, string | null>;
   /** Set for new accounts until they finish (or skip) the welcome and tour. */
   onboarding_pending?: boolean;
   /** The study room you are in (Social tab). */
   room_code?: string | null;
+  /** Friends you quick-invited to your current room (shown to them through your public profile). */
+  room_invite?: { code: string; name: string; to: string[] } | null;
 }
 
 /** A weekly class on the timetable (typed in by hand). */
@@ -149,6 +159,27 @@ export interface Course {
   note: string;
   /** Card folded down to its header on the dashboard. */
   collapsed?: boolean;
+  /** Show lessons next to chapters. Missing means your default (Profile.lessons_default). */
+  track_lessons?: boolean | null;
+  /** Lessons from the timetable were added up to this day (YYYY-MM-DD). */
+  lessons_synced_until?: string | null;
+  sort: number;
+}
+
+export type LessonStatus = "todo" | "done" | "reviewed";
+
+/** One lesson (les) of a course, to keep up during the year. Chapters are what you plan for the exam. */
+export interface Lesson {
+  id: string;
+  course_id: string;
+  title: string;
+  /** Day and month only ("MM-DD"), or empty. */
+  date?: string | null;
+  status: LessonStatus;
+  /** Chapters this lesson covers. A chapter can be in several lessons and a lesson can cover several chapters. */
+  chapter_ids?: string[];
+  /** Added from the timetable. */
+  auto?: boolean;
   sort: number;
 }
 
@@ -315,10 +346,12 @@ export interface PlanBlock {
   slot: number; // index into Profile.plan_slots
   course_id: string | null;
   chapter_id: string | null;
+  /** Set when the block is about a lesson instead of a chapter. */
+  lesson_id?: string | null;
   kind: "study" | "review" | "custom";
   text?: string;
   done: boolean;
   /** The chapter's status before this block was ticked off, so un-ticking can put it back. */
-  prev_status?: ChapterStatus | null;
+  prev_status?: ChapterStatus | LessonStatus | null;
   sort: number;
 }

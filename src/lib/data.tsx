@@ -24,7 +24,10 @@ import type {
   WidgetConfigs,
   WidgetType,
   Year,
+  Lesson,
+  LessonStatus,
 } from "./types";
+import { NEXT_LESSON_STATUS } from "./lessons";
 import { parseISO } from "./dates";
 
 type Rows = {
@@ -39,6 +42,7 @@ type Rows = {
   images: StoredImage;
   exams: Exam;
   blocks: PlanBlock;
+  lessons: Lesson;
 };
 type State = { [K in TableName]: Rows[K][] };
 
@@ -54,6 +58,7 @@ const EMPTY: State = {
   images: [],
   exams: [],
   blocks: [],
+  lessons: [],
 };
 const DEFAULT_PROFILE: Profile = {
   theme: "light",
@@ -349,10 +354,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         del("courses", courseIds);
       }
       if (table === "courses") courseIds = [id];
-      if (table === "chapters")
+      if (table === "chapters") {
         del(
           "blocks",
           s.blocks.filter((b) => b.chapter_id === id).map((b) => b.id),
+        );
+        // Unlink it from lessons.
+        s.lessons
+          .filter((l) => l.chapter_ids?.includes(id))
+          .forEach((l) =>
+            ops.push({
+              kind: "update",
+              table: "lessons",
+              id: l.id,
+              patch: { chapter_ids: l.chapter_ids!.filter((c) => c !== id) },
+            }),
+          );
+      }
+      if (table === "lessons")
+        del(
+          "blocks",
+          s.blocks.filter((b) => b.lesson_id === id).map((b) => b.id),
         );
       if (courseIds.length) {
         const cs = new Set(courseIds);
@@ -374,6 +396,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         del(
           "chapters",
           s.chapters.filter((c) => cs.has(c.course_id)).map((c) => c.id),
+        );
+        del(
+          "lessons",
+          s.lessons.filter((l) => cs.has(l.course_id)).map((l) => l.id),
         );
         s.tasks
           .filter((t) => t.course_id && cs.has(t.course_id))
@@ -577,6 +603,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const toggleBlockDone = useCallback(
     (block: PlanBlock): ChapterStatus | null => {
       const ch = block.chapter_id ? stateRef.current.chapters.find((c) => c.id === block.chapter_id) : undefined;
+      const ls = block.lesson_id ? stateRef.current.lessons.find((l) => l.id === block.lesson_id) : undefined;
+      if (ls) {
+        // Lessons move To do → Done → Reviewed. Returns a chapter-like status for the confetti.
+        if (!block.done) {
+          if (ls.status === "reviewed") {
+            update("blocks", block.id, { done: true, prev_status: null });
+            return null;
+          }
+          const next = NEXT_LESSON_STATUS[ls.status];
+          update("blocks", block.id, { done: true, prev_status: ls.status });
+          update("lessons", ls.id, { status: next });
+          return next === "reviewed" ? "mastered" : "ready";
+        }
+        update("blocks", block.id, { done: false, prev_status: null });
+        const prev = block.prev_status as LessonStatus | null | undefined;
+        if (prev && prev in NEXT_LESSON_STATUS && ls.status === NEXT_LESSON_STATUS[prev])
+          update("lessons", ls.id, { status: prev });
+        return null;
+      }
       if (!block.done) {
         if (ch && ch.status !== "mastered") {
           const next = NEXT_CHAPTER_STATUS[ch.status];
@@ -588,8 +633,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
       update("blocks", block.id, { done: false, prev_status: null });
-      if (ch && block.prev_status && ch.status === NEXT_CHAPTER_STATUS[block.prev_status])
-        update("chapters", ch.id, { status: block.prev_status });
+      const prev = block.prev_status as ChapterStatus | null | undefined;
+      if (ch && prev && ch.status === NEXT_CHAPTER_STATUS[prev]) update("chapters", ch.id, { status: prev });
       return null;
     },
     [update],
@@ -800,6 +845,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 location: e.location,
               }))
           : [],
+        room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
         updated_at: new Date().toISOString(),
       };
       backend.savePublicProfile(user.uid, pub).catch(() => {});
@@ -842,6 +888,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       images: state.images,
       exams: [...state.exams].sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? ""))),
       blocks: [...state.blocks].sort(bySort),
+      lessons: [...state.lessons].sort(bySort),
     }),
     [state],
   );

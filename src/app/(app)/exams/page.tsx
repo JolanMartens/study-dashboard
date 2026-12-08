@@ -36,31 +36,81 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, isRestDay, planDays, restWeekdays } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
-import type { Chapter, Course, Exam, PlanBlock, TagColor } from "@/lib/types";
+import type { Chapter, Course, Exam, Lesson, PlanBlock, TagColor } from "@/lib/types";
+import { LessonStatusLabel } from "@/components/courses/Lessons";
+import { formatLessonDate } from "@/lib/lessons";
 import { ColorPicker, Field, Modal, Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 
-/** Prints in the light theme so the PDF looks clean whatever theme you use. */
-function printPlan() {
+/**
+ * Prints only the study plan. "white" switches to the light theme for a clean PDF,
+ * "theme" keeps your theme's colors and background.
+ */
+function printPlan(look: "white" | "theme") {
   const el = document.documentElement;
   const { theme, mode } = el.dataset;
-  el.dataset.theme = "light";
-  el.dataset.mode = "light";
+  if (look === "white") {
+    el.dataset.theme = "light";
+    el.dataset.mode = "light";
+  } else el.dataset.print = "theme";
   const restore = () => {
     el.dataset.theme = theme;
     el.dataset.mode = mode;
+    delete el.dataset.print;
     window.removeEventListener("afterprint", restore);
   };
   window.addEventListener("afterprint", restore);
-  window.print();
+  // Let the theme switch paint before the print window takes its snapshot.
+  setTimeout(() => window.print(), 50);
+}
+
+function ExportButton() {
+  const [open, setOpen] = useState(false);
+  const pick = (look: "white" | "theme") => {
+    setOpen(false);
+    printPlan(look);
+  };
+  return (
+    <>
+      <button className="btn" onClick={() => setOpen(true)} title="Save the study plan as a PDF">
+        <Printer size={14} /> Export PDF
+      </button>
+      {open && (
+        <Modal title="Export the study plan" onClose={() => setOpen(false)} width={420}>
+          <p className="mb-4 text-sm text-muted">
+            Only the calendar goes in the PDF. In the print window, pick &quot;Save as PDF&quot; and landscape works
+            best.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              className="card flex flex-col items-center gap-2 p-4 hover:border-accent"
+              onClick={() => pick("white")}
+            >
+              <span className="h-12 w-full rounded-md border border-line bg-white" />
+              <span className="text-sm font-medium">White</span>
+              <span className="text-xs text-muted">Best for printing</span>
+            </button>
+            <button
+              className="card flex flex-col items-center gap-2 p-4 hover:border-accent"
+              onClick={() => pick("theme")}
+            >
+              <span className="h-12 w-full rounded-md border border-line bg-bg" />
+              <span className="text-sm font-medium">My theme</span>
+              <span className="text-xs text-muted">Your colors, as on screen</span>
+            </button>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
 }
 
 const longDate = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
-  const { exams, blocks, chapters, courses, profile, insert, update, remove } = useData();
+  const { exams, blocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
   const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
   const from = profile?.plan_from || todayISO();
   const days = planDays(from, exams);
@@ -84,6 +134,8 @@ export default function ExamsPage() {
     const { add, notPlaced } = autoFill({
       exams,
       chapters,
+      lessons,
+      what: profile?.plan_what ?? "chapters",
       blocks,
       days: days.filter((d) => !isRestDay(d, profile)),
       slots: slots.length,
@@ -107,7 +159,7 @@ export default function ExamsPage() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2 print:hidden">
         <h1 className="page-title text-3xl font-bold">Exams</h1>
         <div className="ml-auto flex flex-wrap gap-2 print:hidden">
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
@@ -123,14 +175,12 @@ export default function ExamsPage() {
           </button>
           <PlanSettings />
           <ShareExams />
-          <button className="btn" onClick={printPlan} title="Save as PDF in the print window">
-            <Printer size={14} /> Export PDF
-          </button>
+          <ExportButton />
         </div>
       </div>
 
       {/* Exams */}
-      <section className="mb-8">
+      <section className="mb-8 print:hidden">
         {exams.length === 0 ? (
           <button
             onClick={() => setEditing("new")}
@@ -468,6 +518,37 @@ function PlanSettings() {
             hint="Unless something is planned then"
           />
 
+          <div className="mt-4 mb-1 text-xs font-medium text-muted">What can I plan?</div>
+          <div className="mb-1 grid grid-cols-3 gap-1">
+            {(
+              [
+                ["chapters", "Chapters"],
+                ["lessons", "Lessons"],
+                ["both", "Both"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                onClick={() => setProfile({ plan_what: id })}
+                className={`h-8 rounded-md border text-xs ${
+                  (profile?.plan_what ?? "chapters") === id
+                    ? "border-accent bg-hover font-semibold"
+                    : "border-line text-muted"
+                }`}
+                aria-pressed={(profile?.plan_what ?? "chapters") === id}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted">
+            {profile?.plan_what === "both"
+              ? "Plan either by hand. Auto-fill and the panic meter use chapters, or lessons for a course without chapters."
+              : profile?.plan_what === "lessons"
+                ? "You plan lessons. Ticking one off moves it to Done, then Reviewed."
+                : "You plan chapters. Ticking one off moves its chapter one status forward."}
+          </p>
+
           <div className="mt-4 mb-1 text-xs font-medium text-muted">Auto-fill</div>
           <PlanToggle label="Keep the day before an exam for reviewing" k="plan_review_day" />
         </div>
@@ -784,9 +865,10 @@ function DayModal({
 }
 
 function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
-  const { courses, chapters, exams, update, remove, toggleBlockDone } = useData();
+  const { courses, chapters, lessons, exams, update, remove, toggleBlockDone } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
+  const lesson = lessons.find((l) => l.id === block.lesson_id);
   const exam = exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
   const color = course?.color ?? "gray";
   return (
@@ -804,7 +886,7 @@ function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
       </button>
       <div className="min-w-0 flex-1">
         <div className={`font-medium ${block.done ? "text-muted line-through" : ""}`}>
-          {blockLabel(block, course, chapter)}
+          {blockLabel(block, course, chapter, lesson)}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="tag" style={{ background: tagBg(color), color: tagFg(color) }}>
@@ -824,6 +906,7 @@ function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
             </span>
           )}
           {chapter && <ChapterStatusLabel status={chapter.status} />}
+          {lesson && <LessonStatusLabel status={lesson.status} />}
           {exam &&
             (() => {
               const n = Math.max(0, daysUntil(exam.date) - daysUntil(block.date));
@@ -862,17 +945,19 @@ function celebrate(status: string | null, el: HTMLElement) {
   confetti({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, status === "mastered" ? "big" : "small");
 }
 
-function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined) {
+function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined, lesson?: Lesson) {
   if (b.kind === "custom") return b.text || "Something else";
   if (chapter) return chapter.title;
+  if (lesson) return lesson.title;
   return course ? "Whole course" : "Chapter";
 }
 
 function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boolean }) {
-  const { courses, chapters, remove, toggleBlockDone, profile } = useData();
+  const { courses, chapters, lessons, remove, toggleBlockDone, profile } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const fade = block.done && profile?.plan_dim_done !== false;
   const chapter = chapters.find((c) => c.id === block.chapter_id);
+  const lesson = lessons.find((l) => l.id === block.lesson_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
   const color = course?.color ?? "gray";
   return (
@@ -901,12 +986,12 @@ function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boo
       </button>
       <div
         className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
-        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter)}${course ? " · " + course.name : ""}`}
+        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}`}
       >
         <div className={`font-medium ${compact ? "truncate" : ""}`}>
           {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
           {block.kind === "review" ? "Review: " : ""}
-          {blockLabel(block, course, chapter)}
+          {blockLabel(block, course, chapter, lesson)}
         </div>
         {course && block.kind !== "custom" && !compact && <div className="truncate opacity-75">{course.name}</div>}
       </div>
@@ -923,7 +1008,9 @@ function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boo
 }
 
 function AddBlock({ date, slot, labeled = false }: { date: string; slot: number; labeled?: boolean }) {
-  const { exams, courses, chapters, insert } = useData();
+  const { exams, courses, chapters, lessons, insert, profile } = useData();
+  const what = profile?.plan_what ?? "chapters";
+  const [pickLessons, setPickLessons] = useState(what === "lessons");
   // Suggest the course of the next exam after this day.
   const nextExam = exams.find((e) => e.date >= date && e.course_id);
   const [courseId, setCourseId] = useState<string>(nextExam?.course_id ?? courses[0]?.id ?? "");
@@ -935,6 +1022,8 @@ function AddBlock({ date, slot, labeled = false }: { date: string; slot: number;
     ...courses.filter((c) => !examCourseIds.includes(c.id)),
   ];
   const list = chapters.filter((c) => c.course_id === courseId);
+  const lessonList = lessons.filter((l) => l.course_id === courseId);
+  const showLessons = what === "lessons" || (what === "both" && pickLessons);
   const add = (b: Partial<PlanBlock>, close: () => void) => {
     insert("blocks", { date, slot, done: false, course_id: null, chapter_id: null, ...b });
     close();
@@ -983,6 +1072,19 @@ function AddBlock({ date, slot, labeled = false }: { date: string; slot: number;
               </button>
             ))}
           </div>
+          {what === "both" && (
+            <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
+              {[false, true].map((l) => (
+                <button
+                  key={String(l)}
+                  onClick={() => setPickLessons(l)}
+                  className={`rounded px-2 py-1 ${pickLessons === l ? "bg-hover font-medium" : "text-muted"}`}
+                >
+                  {l ? "Lessons" : "Chapters"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="max-h-60 overflow-y-auto">
             <button
               className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
@@ -991,18 +1093,38 @@ function AddBlock({ date, slot, labeled = false }: { date: string; slot: number;
               <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
               {review ? "Review the whole course" : "Whole course"}
             </button>
-            {list.map((ch) => (
-              <button
-                key={ch.id}
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                onClick={() =>
-                  add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
-                }
-              >
-                <ChapterStatusLabel status={ch.status} />
-                <span className="min-w-0 flex-1 truncate">{ch.title}</span>
-              </button>
-            ))}
+            {showLessons && lessonList.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted">
+                This course has no lessons yet. Add them on its course card.
+              </p>
+            )}
+            {showLessons &&
+              lessonList.map((l) => (
+                <button
+                  key={l.id}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                  onClick={() =>
+                    add({ course_id: courseId, lesson_id: l.id, kind: review ? "review" : "study" }, close)
+                  }
+                >
+                  <LessonStatusLabel status={l.status} />
+                  <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                  {l.date && <span className="text-xs text-muted">{formatLessonDate(l.date)}</span>}
+                </button>
+              ))}
+            {!showLessons &&
+              list.map((ch) => (
+                <button
+                  key={ch.id}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                  onClick={() =>
+                    add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
+                  }
+                >
+                  <ChapterStatusLabel status={ch.status} />
+                  <span className="min-w-0 flex-1 truncate">{ch.title}</span>
+                </button>
+              ))}
           </div>
           <div className="mt-2 border-t border-line pt-2">
             <input

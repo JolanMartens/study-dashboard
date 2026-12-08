@@ -11,7 +11,8 @@ export type TableName =
   | "sessions"
   | "images"
   | "exams"
-  | "blocks";
+  | "blocks"
+  | "lessons";
 export const TABLES: TableName[] = [
   "contexts",
   "years",
@@ -24,6 +25,7 @@ export const TABLES: TableName[] = [
   "images",
   "exams",
   "blocks",
+  "lessons",
 ];
 
 /** A course with its chapters, shared through a code so friends don't have to retype it. */
@@ -60,6 +62,8 @@ export interface PublicProfile {
   courses: { name: string; icon: string; total: number; ready: number; mastered: number }[];
   /** Upcoming exam dates, only if you turned that on. */
   exams?: SharedExam[];
+  /** A study room you invited some friends to (their uids in `to`). */
+  room?: { code: string; name: string; to: string[] } | null;
   updated_at: string;
 }
 
