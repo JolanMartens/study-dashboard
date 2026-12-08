@@ -556,6 +556,7 @@ function demoFriends(): Record<string, PublicProfile> {
         total: 8,
         ready: 3,
         mastered: 1,
+        lessons: { total: 9, done: 4, reviewed: 2 },
       },
       {
         name: "Transmissie van Digitale Systemen",

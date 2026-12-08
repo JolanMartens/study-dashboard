@@ -26,10 +26,13 @@ export function useDayItems(date: string) {
     const exam: DayItem[] = onDay
       .filter((b) => !isWeekBlock(b))
       .map((b) => ({ kind: "block", block: b, source: "exam" }));
+    // A task you planned on this day shows as its block, not twice.
+    const plannedTasks = new Set(onDay.map((b) => b.task_id).filter(Boolean));
     const due: DayItem[] =
       ahead < 0
         ? []
         : tasks
+            .filter((t) => !plannedTasks.has(t.id))
             .filter((t) => t.due_date && t.due_date <= addDays(date, ahead))
             // Done tasks stay on the day they were finished, open ones until they're done.
             .filter((t) =>

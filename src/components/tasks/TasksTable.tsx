@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, Plus, Repeat as RepeatIcon, RotateCcw, Trash2 } from "lucide-react";
+import { AlarmClock, Eye, EyeOff, Plus, Repeat as RepeatIcon, RotateCcw, Trash2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { PRIORITY_RANK } from "@/lib/constants";
 import { dueInfo, type DueTone } from "@/lib/dates";
@@ -177,7 +177,9 @@ export function DueSoon() {
   if (!soon.length) return null;
   return (
     <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
-      <span className="font-medium">⏰ Due soon</span>
+      <span className="flex items-center gap-1.5 font-medium">
+        <AlarmClock size={14} className="text-[var(--st-todo-fg,var(--muted))]" /> Due soon
+      </span>
       {soon.map(({ t, info }) => (
         <span key={t.id} className="rounded-md bg-hover px-2 py-0.5">
           <span style={TONE_STYLE[info.tone]}>{info.label}</span> · {t.title}

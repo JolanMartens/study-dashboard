@@ -79,7 +79,7 @@ export interface Profile {
   /** My Day: how today's progress is drawn. Default: segments. */
   day_progress?: "simple" | "segments" | "liquid" | "stack" | "bunny";
   /** Color of the bunny's meadow: plain green or the theme accent. */
-  day_grass?: "green" | "theme" | null;
+  day_grass?: "green" | "theme" | "off" | null;
   /** Which list course cards open on: chapters (exam time) or lessons (during the year). */
   course_tab?: "chapters" | "lessons" | null;
   /** Which animal pulls the bar in the "Animal" progress style. */
@@ -177,6 +177,8 @@ export interface Course {
   collapsed?: boolean;
   /** Show lessons next to chapters. Missing means your default (Profile.lessons_default). */
   track_lessons?: boolean | null;
+  /** Always open this course on chapters or lessons, whatever the dashboard switch says. */
+  pin_tab?: "chapters" | "lessons" | null;
   /** Lessons from the timetable were added up to this day (YYYY-MM-DD). */
   lessons_synced_until?: string | null;
   sort: number;
@@ -273,6 +275,8 @@ export interface WidgetConfigs {
     dataUrl?: string;
     url?: string;
     rotate?: boolean;
+    /** With rotate: a tall 3:4 polaroid instead of the image's own shape. */
+    portrait?: boolean;
     /** Image width as a percentage of the widget (default 100). */
     width?: number;
     align?: "left" | "center" | "right";
@@ -375,6 +379,8 @@ export interface PlanBlock {
   chapter_id: string | null;
   /** Set when the block is about a lesson instead of a chapter. */
   lesson_id?: string | null;
+  /** Set when the block is a task you dragged onto the planner; ticking it finishes the task. */
+  task_id?: string | null;
   /** "week" for the week planner (My Day); missing for the exam planner. */
   plan?: "week";
   kind: "study" | "review" | "custom";

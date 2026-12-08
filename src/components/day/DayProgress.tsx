@@ -31,7 +31,7 @@ export function DayProgress({
 }: {
   items: ProgressItem[];
   style: ProgressStyle;
-  grass?: "green" | "theme";
+  grass?: "green" | "theme" | "off";
   animal?: AnimalKind;
 }) {
   const total = items.length;
@@ -166,7 +166,7 @@ function BunnyBar({
   p: number;
   total: number;
   done: number;
-  grass: "green" | "theme";
+  grass: "green" | "theme" | "off";
   animal: AnimalKind;
 }) {
   const { shown, moving, forward } = useSteady(p);
@@ -197,7 +197,7 @@ function BunnyBar({
 }
 
 /** Nothing (left) to do: the bunny wanders around a bit of grass, with long pauses. */
-function Meadow({ grass, animal }: { grass: "green" | "theme"; animal: AnimalKind }) {
+function Meadow({ grass, animal }: { grass: "green" | "theme" | "off"; animal: AnimalKind }) {
   const [spot, setSpot] = useState({ x: 50, face: 1, hopping: false });
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -227,7 +227,9 @@ function Meadow({ grass, animal }: { grass: "green" | "theme"; animal: AnimalKin
   return (
     <div className="relative h-7">
       <div
-        className={`dp-grass ${grass === "theme" ? "dp-grass-theme" : ""} absolute inset-x-0 bottom-0 h-2.5 rounded-full`}
+        className={`${
+          grass === "off" ? "bg-accent" : `dp-grass ${grass === "theme" ? "dp-grass-theme" : ""}`
+        } absolute inset-x-0 bottom-0 h-2.5 rounded-full`}
       />
       <div
         className="absolute bottom-1.5 transition-[left] duration-[1400ms] ease-in-out"

@@ -59,7 +59,15 @@ export interface PublicProfile {
   weekMinutes: number;
   todayMinutes: number;
   streak: number;
-  courses: { name: string; icon: string; total: number; ready: number; mastered: number }[];
+  courses: {
+    name: string;
+    icon: string;
+    total: number;
+    ready: number;
+    mastered: number;
+    /** Only for courses where you track lessons. */
+    lessons?: { total: number; done: number; reviewed: number } | null;
+  }[];
   /** Upcoming exam dates, only if you turned that on. */
   exams?: SharedExam[];
   /** A study room you invited some friends to (their uids in `to`). */

@@ -463,6 +463,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const [size, setSize] = useState<{ w?: number; h?: number } | null>(null);
   const def = WIDGET_TYPES.find((t) => t.type === widget.type)!;
   const h = size?.h ?? widget.h;
+  const free = widget.type === "image";
   const w = bar ? (size?.w ?? widget.w ?? 320) : undefined;
   const zones: WidgetZone[] = [
     "right",
@@ -491,6 +492,8 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      // Save what it actually became: a widget that can't shrink further keeps its content height.
+      if (last.h) last.h = free ? last.h : Math.max(last.h, box.offsetHeight);
       if (last.h) update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
       setSize(null);
     };
@@ -545,8 +548,16 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       </div>
       <div
         data-widget-body
-        style={{ height: h }}
-        className={h ? "flex flex-col overflow-hidden rounded-xl [&>*]:min-h-0 [&>*]:flex-1 [&>*]:overflow-auto" : ""}
+        // Images keep the exact size you drag them to. Every other widget can be made taller, but never
+        // shorter than what it shows, so it never needs a scrollbar.
+        style={free ? { height: h } : { minHeight: h }}
+        className={
+          !h
+            ? ""
+            : free
+              ? "flex flex-col overflow-hidden rounded-xl [&>*]:min-h-0 [&>*]:flex-1 [&>*]:overflow-auto"
+              : "flex flex-col rounded-xl [&>*]:flex-1"
+        }
       >
         <WidgetBody widget={widget} onEdit={() => setEditing(true)} />
       </div>
@@ -701,7 +712,12 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
         <div className="group/img relative py-3" style={{ width: `${width}%` }}>
           <div className="rotate-[-4deg] bg-white p-3 pb-10 shadow-lg">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" className="w-full object-cover" draggable={false} />
+            <img
+              src={src}
+              alt=""
+              className={`w-full object-cover ${cfg.portrait ? "aspect-[3/4]" : ""}`}
+              draggable={false}
+            />
           </div>
           {handle}
         </div>
@@ -992,10 +1008,30 @@ function ImageEditor({ widget }: { widget: Widget }) {
           }
         />
       </Field>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" checked={!!cfg.rotate} onChange={(e) => set({ rotate: e.target.checked })} />
-        Polaroid style (white frame, slightly tilted)
-      </label>
+      <Field label="Style">
+        <div className="grid grid-cols-3 gap-1">
+          {(
+            [
+              ["plain", "Plain", { rotate: false, portrait: false }],
+              ["polaroid", "Polaroid", { rotate: true, portrait: false }],
+              ["portrait", "Vertical polaroid", { rotate: true, portrait: true }],
+            ] as const
+          ).map(([id, label, patch]) => {
+            const on = (cfg.rotate ? (cfg.portrait ? "portrait" : "polaroid") : "plain") === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => set(patch)}
+                className={`h-8 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </Field>
       <Field label={`Image size: ${cfg.width ?? 100}% of the widget`}>
         <input
           type="range"

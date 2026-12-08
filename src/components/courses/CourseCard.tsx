@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Link2, NotebookPen, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Link2, NotebookPen, Pin, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { confetti } from "@/lib/confetti";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
@@ -144,7 +144,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
   const { chapters, lessons, update, profile } = useData();
   const [showNote, setShowNote] = useState(false);
   const withLessons = tracksLessons(course, profile);
-  const [tab, setTab] = useCourseTab(profile);
+  const [tab, setTab] = useCourseTab(profile, course);
   const showing = withLessons ? tab : "chapters";
   const lessonList = withLessons ? lessons.filter((l) => l.course_id === course.id) : [];
   const lessonsDone = lessonList.filter((l) => l.status !== "todo").length;
@@ -220,9 +220,9 @@ export function ChapterLessonTabs({
   tab?: "chapters" | "lessons";
   onTab?: (t: "chapters" | "lessons") => void;
 }) {
-  const { profile } = useData();
+  const { profile, update } = useData();
   const withLessons = tracksLessons(course, profile);
-  const [own, setOwn] = useCourseTab(profile);
+  const [own, setOwn] = useCourseTab(profile, course);
   const tab = controlled ?? own;
   const setTab = onTab ?? setOwn;
   const showing = withLessons ? tab : "chapters";
@@ -242,7 +242,7 @@ export function ChapterLessonTabs({
   return (
     <>
       {withLessons && (
-        <div className="mb-2 flex rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
+        <div className="mb-2 flex items-center rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
           {(["chapters", "lessons"] as const).map((t) => (
             <button
               key={t}
@@ -256,6 +256,21 @@ export function ChapterLessonTabs({
               {t}
             </button>
           ))}
+          {/* Pin: always open this course on the list you're looking at. */}
+          <button
+            onClick={() => update("courses", course.id, { pin_tab: course.pin_tab === showing ? null : showing })}
+            aria-pressed={course.pin_tab === showing}
+            title={
+              course.pin_tab === showing
+                ? `Pinned to ${showing}. Click to follow the dashboard switch again`
+                : `Always open this course on ${showing}`
+            }
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+              course.pin_tab ? "text-accent" : "text-muted/60 hover:text-text"
+            }`}
+          >
+            <Pin size={12} className={course.pin_tab === showing ? "fill-current" : ""} />
+          </button>
         </div>
       )}
       <div {...swipeHandlers} className="touch-pan-y">

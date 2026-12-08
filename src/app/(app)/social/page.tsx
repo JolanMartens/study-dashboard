@@ -100,7 +100,7 @@ export default function SocialPage() {
             <span className="font-medium">Share my progress with friends</span>
             <span className="block text-sm text-muted">
               Friends who have your code can see your name, whether you&apos;re studying right now, your study time and
-              streak, and how many chapters per course are ready or mastered. Never your tasks or notes. Turn it off any
+              streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes. Turn it off any
               time and it disappears.
             </span>
           </span>
@@ -257,6 +257,28 @@ export default function SocialPage() {
                     )}
                     {todo > 0 && <div style={{ flexGrow: todo, background: "var(--hover)" }} />}
                   </div>
+                  {c.lessons && c.lessons.total > 0 && (
+                    <div className="mt-1 flex items-center gap-1.5" title="Lessons done or reviewed">
+                      <span className="w-12 shrink-0 text-[10px] text-muted uppercase">Lessons</span>
+                      <div className="flex h-1.5 flex-1 gap-[2px] overflow-hidden rounded-full bg-hover">
+                        {c.lessons.reviewed > 0 && (
+                          <div style={{ flexGrow: c.lessons.reviewed, background: "var(--st-mastered)" }} />
+                        )}
+                        {c.lessons.done > 0 && <div style={{ flexGrow: c.lessons.done, background: "var(--st-ready)" }} />}
+                        {c.lessons.total - c.lessons.done - c.lessons.reviewed > 0 && (
+                          <div
+                            style={{
+                              flexGrow: c.lessons.total - c.lessons.done - c.lessons.reviewed,
+                              background: "var(--hover)",
+                            }}
+                          />
+                        )}
+                      </div>
+                      <span className="text-[10px] tabular-nums text-muted">
+                        {c.lessons.done + c.lessons.reviewed}/{c.lessons.total}
+                      </span>
+                    </div>
+                  )}
                 </div>
               );
             })}

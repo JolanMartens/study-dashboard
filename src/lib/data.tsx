@@ -27,7 +27,7 @@ import type {
   Lesson,
   LessonStatus,
 } from "./types";
-import { NEXT_LESSON_STATUS } from "./lessons";
+import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 
 type Rows = {
@@ -602,6 +602,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   const toggleBlockDone = useCallback(
     (block: PlanBlock): ChapterStatus | null => {
+      const task = block.task_id ? stateRef.current.tasks.find((t) => t.id === block.task_id) : undefined;
+      if (task) {
+        update("blocks", block.id, { done: !block.done });
+        setTaskStatus(task, block.done ? "todo" : "done");
+        return null;
+      }
       const ch = block.chapter_id ? stateRef.current.chapters.find((c) => c.id === block.chapter_id) : undefined;
       const ls = block.lesson_id ? stateRef.current.lessons.find((l) => l.id === block.lesson_id) : undefined;
       if (ls) {
@@ -637,7 +643,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (ch && prev && ch.status === NEXT_CHAPTER_STATUS[prev]) update("chapters", ch.id, { status: prev });
       return null;
     },
-    [update],
+    [update, setTaskStatus],
   );
 
   const shareExams = useCallback(async () => {
@@ -825,12 +831,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .slice(0, 30)
           .map((c) => {
             const ch = s.chapters.filter((x) => x.course_id === c.id);
+            const ls = tracksLessons(c, profile) ? s.lessons.filter((x) => x.course_id === c.id) : [];
             return {
               name: c.name,
               icon: c.icon.startsWith("img:") ? "📘" : c.icon,
               total: ch.length,
               ready: ch.filter((x) => x.status === "ready").length,
               mastered: ch.filter((x) => x.status === "mastered").length,
+              lessons: ls.length
+                ? {
+                    total: ls.length,
+                    done: ls.filter((x) => x.status === "done").length,
+                    reviewed: ls.filter((x) => x.status === "reviewed").length,
+                  }
+                : null,
             };
           }),
         exams: profile.share_exams
@@ -851,7 +865,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       backend.savePublicProfile(user.uid, pub).catch(() => {});
     }, 3000);
     return () => clearTimeout(t);
-  }, [user, profile, studying, state.sessions, state.chapters, state.courses, state.exams]);
+  }, [user, profile, studying, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
 
   const addFriend = useCallback(
     async (code: string) => {

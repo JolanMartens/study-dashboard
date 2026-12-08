@@ -20,11 +20,12 @@ export function tracksLessons(course: Course, profile: Profile | null) {
 export type CourseTab = "chapters" | "lessons";
 
 /**
- * Which list a course card shows. Your saved default (the switch above your courses) wins,
+ * Which list a course card shows. A course you pinned opens on its pinned list; otherwise your
+ * saved default (the switch above your courses) wins,
  * until you flip one card by hand; flipping the default again resets every card to it.
  */
-export function useCourseTab(profile: Profile | null) {
-  const base: CourseTab = profile?.course_tab === "lessons" ? "lessons" : "chapters";
+export function useCourseTab(profile: Profile | null, course?: Course) {
+  const base: CourseTab = course?.pin_tab ?? (profile?.course_tab === "lessons" ? "lessons" : "chapters");
   const [pick, setPick] = useState<{ tab: CourseTab; base: CourseTab } | null>(null);
   const tab = pick && pick.base === base ? pick.tab : base;
   return [tab, (t: CourseTab) => setPick({ tab: t, base })] as const;

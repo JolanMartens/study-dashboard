@@ -2,8 +2,26 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { ArrowRight, CalendarRange, Check, ChevronLeft, ChevronRight, Activity, Settings2, Trash2 } from "lucide-react";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  ArrowRight,
+  CalendarRange,
+  ListTodo,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Activity,
+  Settings2,
+  Trash2,
+} from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { DEFAULT_SLOTS, addDays } from "@/lib/plan";
@@ -12,6 +30,7 @@ import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import { ANIMALS } from "@/components/day/Bunny";
+import { LESSON_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
 import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
 import {
   AddBlock,
@@ -132,7 +151,7 @@ function Today() {
         <DayProgress
           items={progressItems}
           style={profile?.day_progress ?? "segments"}
-          grass={profile?.day_grass === "theme" ? "theme" : "green"}
+          grass={profile?.day_grass ?? "green"}
           animal={profile?.day_animal ?? "bunny"}
         />
         <div className="mt-1.5 text-xs text-muted">
@@ -284,8 +303,11 @@ const shortDate = (iso: string) =>
 // ---------------------------------------------------------------------
 
 function WeekPlanner() {
-  const { profile, setProfile, blocks, update } = useData();
+  const { profile, setProfile, blocks, update, insert, lessons, tasks } = useData();
   const view = profile?.week_view ?? "week";
+  const [dragging, setDragging] = useState<string | null>(null);
+  const lifted = useToPlanEntry(dragging);
+  const [panel, setPanel] = useState(true);
   const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
   const [anchor, setAnchor] = useState(todayISO);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -321,8 +343,29 @@ function WeekPlanner() {
   };
 
   const onDragEnd = (e: DragEndEvent) => {
+    setDragging(null);
     if (!e.over) return;
     const [, date, slot] = String(e.over.id).split("|");
+    const id = String(e.active.id);
+    // From the To plan panel: make a new block on that day.
+    const base = {
+      date,
+      slot: view === "month" ? 0 : Number(slot),
+      done: false,
+      plan: "week" as const,
+      chapter_id: null,
+    };
+    if (id.startsWith(LESSON_DRAG)) {
+      const l = lessons.find((x) => x.id === id.slice(LESSON_DRAG.length));
+      if (l) insert("blocks", { ...base, kind: "study", course_id: l.course_id, lesson_id: l.id });
+      return;
+    }
+    if (id.startsWith(TASK_DRAG)) {
+      const t = tasks.find((x) => x.id === id.slice(TASK_DRAG.length));
+      if (t)
+        insert("blocks", { ...base, kind: "custom", text: t.title, course_id: t.course_id ?? null, task_id: t.id });
+      return;
+    }
     const b = blocks.find((x) => x.id === e.active.id);
     if (!b) return;
     // The month view has one box per day, so a block keeps its part of the day there.
@@ -345,7 +388,18 @@ function WeekPlanner() {
           <ChevronRight size={15} />
         </button>
         <span className="font-semibold">{label}</span>
-        <div className="ml-auto flex rounded-lg bg-hover p-0.5 text-sm">
+        <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too.">
+          Plan the chapters, lessons and tasks you want to get to this week. Drag blocks to move them.
+        </Help>
+        <button
+          className={`btn ml-auto ${panel ? "bg-hover" : ""}`}
+          onClick={() => setPanel((p) => !p)}
+          aria-pressed={panel}
+          title="Lessons you're behind on and open tasks, to drag onto the planner"
+        >
+          <ListTodo size={14} /> To plan
+        </button>
+        <div className="flex rounded-lg bg-hover p-0.5 text-sm">
           {(["week", "month"] as const).map((v) => (
             <button
               key={v}
@@ -357,12 +411,23 @@ function WeekPlanner() {
           ))}
         </div>
       </div>
-      <p className="mb-3 text-sm text-muted">
-        Plan the chapters and lessons you want to keep up with during the year. Drag blocks to move them; today&apos;s
-        blocks show up in Today together with your exam plan. Exams show here too.
-      </p>
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-        <CalendarGrid days={days} from={from} slots={view === "month" ? ["Day"] : slots} onOpen={setOpenDay} />
+      <DndContext
+        sensors={sensors}
+        onDragStart={(e) => setDragging(String(e.active.id))}
+        onDragCancel={() => setDragging(null)}
+        onDragEnd={onDragEnd}
+      >
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <div className="min-w-0 flex-1">
+            <CalendarGrid days={days} from={from} slots={view === "month" ? ["Day"] : slots} onOpen={setOpenDay} />
+          </div>
+          {panel && (
+            <div className="w-full shrink-0 lg:w-52">
+              <ToPlan />
+            </div>
+          )}
+        </div>
+        <DragOverlay dropAnimation={null}>{lifted && <ToPlanCard entry={lifted} lifted />}</DragOverlay>
       </DndContext>
       {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
     </section>
@@ -460,13 +525,16 @@ function DaySettings() {
               <div className="mt-2 flex items-center gap-2">
                 <SettingTitle
                   className="w-12 text-xs text-muted"
-                  help="The color of the grass your animal plays in when you're done."
+                  help="The grass your animal plays in when you're done. Off keeps the plain full bar."
                 >
                   Grass
                 </SettingTitle>
                 <div className="flex gap-1">
-                  {choice("Green", profile?.day_grass !== "theme", () => setProfile({ day_grass: "green" }))}
+                  {choice("Green", !profile?.day_grass || profile.day_grass === "green", () =>
+                    setProfile({ day_grass: "green" }),
+                  )}
                   {choice("Theme color", profile?.day_grass === "theme", () => setProfile({ day_grass: "theme" }))}
+                  {choice("Off", profile?.day_grass === "off", () => setProfile({ day_grass: "off" }))}
                 </div>
               </div>
             )}
