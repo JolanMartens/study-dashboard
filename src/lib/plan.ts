@@ -1,0 +1,101 @@
+import type { Chapter, Exam, PlanBlock } from "./types";
+import { todayISO } from "./dates";
+
+export const DEFAULT_SLOTS = ["Morning", "Afternoon", "Evening"];
+export const SLOT_PRESETS: { label: string; slots: string[] }[] = [
+  { label: "One block per day", slots: ["Day"] },
+  { label: "Morning and afternoon", slots: ["Morning", "Afternoon"] },
+  { label: "Morning, afternoon and evening", slots: ["Morning", "Afternoon", "Evening"] },
+];
+
+export function addDays(iso: string, n: number) {
+  const d = new Date(iso + "T12:00");
+  d.setDate(d.getDate() + n);
+  return todayISO(d);
+}
+
+export function isWeekend(iso: string) {
+  const d = new Date(iso + "T12:00").getDay();
+  return d === 0 || d === 6;
+}
+
+/** The days shown in the planner: from the start day up to the last exam (at most 150 days). */
+export function planDays(from: string, exams: Exam[], weekends: boolean) {
+  const last = exams.reduce((m, e) => (e.date > m ? e.date : m), addDays(from, 13));
+  const days: string[] = [];
+  for (let d = from; d <= last && days.length < 150; d = addDays(d, 1)) {
+    if (weekends || !isWeekend(d) || exams.some((e) => e.date === d)) days.push(d);
+  }
+  return days;
+}
+
+type NewBlock = Omit<PlanBlock, "id" | "sort">;
+
+/**
+ * Suggests a plan: for each exam, the chapters that still need work are spread over the
+ * free parts of the days since the previous exam. Ready chapters get a review block,
+ * mastered ones are skipped, and the last day before the exam is for reviewing the whole course.
+ * Only empty spots are filled, so anything you planned yourself stays.
+ */
+export function autoFill({
+  exams,
+  chapters,
+  blocks,
+  days,
+  slots,
+}: {
+  exams: Exam[];
+  chapters: Chapter[];
+  blocks: PlanBlock[];
+  days: string[];
+  slots: number;
+}): { add: NewBlock[]; notPlaced: { exam: Exam; count: number }[] } {
+  const taken = new Set(blocks.map((b) => `${b.date}|${Math.min(b.slot, slots - 1)}`));
+  const add: NewBlock[] = [];
+  const notPlaced: { exam: Exam; count: number }[] = [];
+  const upcoming = exams
+    .filter((e) => e.course_id && e.date > (days[0] ?? ""))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  let windowStart = days[0];
+  for (const exam of upcoming) {
+    // Study for this exam after the previous one; if they're too close together, use the whole period before it.
+    let windowDays = days.filter((d) => d >= windowStart && d < exam.date);
+    if (windowDays.length < 2) windowDays = days.filter((d) => d < exam.date);
+    windowStart = addDays(exam.date, 1);
+    if (!windowDays.length) continue;
+
+    const free = (d: string) => Array.from({ length: slots }, (_, s) => s).filter((s) => !taken.has(`${d}|${s}`));
+    const take = (d: string, s: number, b: Omit<NewBlock, "date" | "slot">) => {
+      taken.add(`${d}|${s}`);
+      add.push({ ...b, date: d, slot: s });
+    };
+
+    // The last day before the exam: review the whole course.
+    const studyDays = windowDays.length >= 2 ? windowDays.slice(0, -1) : windowDays;
+    if (windowDays.length >= 2) {
+      const last = windowDays[windowDays.length - 1];
+      const alreadyReviewing = blocks.some((b) => b.date === last && b.course_id === exam.course_id);
+      if (!alreadyReviewing)
+        for (const s of free(last))
+          take(last, s, { course_id: exam.course_id, chapter_id: null, kind: "review", done: false });
+    }
+
+    const planned = new Set(blocks.filter((b) => b.chapter_id).map((b) => b.chapter_id));
+    const todo = chapters
+      .filter((c) => c.course_id === exam.course_id && c.status !== "mastered" && !planned.has(c.id))
+      .map((c) => ({ chapter: c, kind: c.status === "ready" ? ("review" as const) : ("study" as const) }));
+    // Study first, reviews of chapters you already know after.
+    todo.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "study" ? -1 : 1));
+
+    const cells = studyDays.flatMap((d) => free(d).map((s) => [d, s] as const));
+    if (!todo.length) continue;
+    const fit = Math.min(todo.length, cells.length);
+    for (let i = 0; i < fit; i++) {
+      const [d, s] = cells[Math.floor((i * cells.length) / fit)];
+      take(d, s, { course_id: exam.course_id, chapter_id: todo[i].chapter.id, kind: todo[i].kind, done: false });
+    }
+    if (todo.length > fit) notPlaced.push({ exam, count: todo.length - fit });
+  }
+  return { add, notPlaced };
+}

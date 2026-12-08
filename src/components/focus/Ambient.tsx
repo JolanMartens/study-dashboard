@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { Pause, Play } from "lucide-react";
+import { AudioLines, AudioWaveform, CloudRain, Flame, Pause, Play, Waves, Wind } from "lucide-react";
 import {
   SERVER_AMBIENT,
   SOUNDS,
@@ -10,7 +10,22 @@ import {
   setAmbientVolume,
   subscribeAmbient,
 } from "@/lib/ambient";
+import type { SoundId } from "@/lib/ambient";
 import type { Widget, WidgetConfigs } from "@/lib/types";
+
+const ICONS: Record<SoundId, React.ElementType> = {
+  rain: CloudRain,
+  ocean: Waves,
+  fire: Flame,
+  wind: Wind,
+  brown: AudioWaveform,
+  white: AudioLines,
+};
+
+function SoundIcon({ id, active }: { id: SoundId; active: boolean }) {
+  const I = ICONS[id];
+  return <I size={16} className={`user-icon shrink-0 ${active ? "text-accent" : "text-muted"}`} aria-hidden />;
+}
 
 export function useAmbient() {
   return useSyncExternalStore(subscribeAmbient, getAmbient, () => SERVER_AMBIENT);
@@ -31,9 +46,7 @@ export function AmbientMixer({ compact = false }: { compact?: boolean }) {
       <div className={compact ? "grid grid-cols-2 gap-x-4 gap-y-2" : "flex flex-col gap-2"}>
         {SOUNDS.map((s) => (
           <label key={s.id} className="flex items-center gap-2 text-sm">
-            <span className="w-5 text-center" aria-hidden>
-              {s.emoji}
-            </span>
+            <SoundIcon id={s.id} active={volumes[s.id] > 0} />
             <span className={`w-24 shrink-0 truncate ${volumes[s.id] > 0 ? "" : "text-muted"}`}>{s.label}</span>
             <input
               type="range"

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, BookOpen, LayoutDashboard, LogOut, Search, Settings, Users } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, LayoutDashboard, LogOut, Search, Settings, Users } from "lucide-react";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider } from "./focus/TimerProvider";
 import { FocusLayer } from "./focus/FocusMode";
@@ -15,6 +15,7 @@ import { Popover, MenuItem } from "./ui";
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/courses", label: "Courses", icon: BookOpen },
+  { href: "/exams", label: "Exams", icon: CalendarCheck },
   { href: "/stats", label: "Stats", icon: BarChart3 },
   { href: "/social", label: "Social", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -39,7 +40,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TimerProvider>
       <div className="min-h-screen">
-        <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
+        <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
           <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
             <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
               <Logo size={22} />

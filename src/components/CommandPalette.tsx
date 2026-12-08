@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarDays,
+  CalendarCheck,
   CheckCircle2,
   Keyboard,
   LayoutDashboard,
@@ -92,6 +93,13 @@ function Palette_({ onClose }: { onClose: () => void }) {
         label: "Courses",
         icon: <BookOpen size={15} />,
         run: () => go("/courses"),
+      },
+      {
+        id: "nav-/exams",
+        group: "Go to",
+        label: "Exams",
+        icon: <CalendarCheck size={15} />,
+        run: () => go("/exams"),
       },
       {
         id: "nav-/stats",

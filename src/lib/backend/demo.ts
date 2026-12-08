@@ -149,6 +149,23 @@ function seed(): DB {
   return {
     sessions,
     images: [],
+    exams: [
+      {
+        id: id(),
+        course_id: courses[1].id,
+        date: iso(new Date(now.getTime() + 9 * 86400000)),
+        time: "08:30",
+        location: "Aula A",
+        sort: 1,
+      },
+      {
+        id: id(),
+        course_id: courses[3].id,
+        date: iso(new Date(now.getTime() + 16 * 86400000)),
+        time: "13:30",
+        sort: 2,
+      },
+    ],
     profile: {
       theme: "light",
       active_term_id: s1,

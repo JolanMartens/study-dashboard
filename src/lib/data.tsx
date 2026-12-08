@@ -14,6 +14,8 @@ import type {
   Repeat,
   Session,
   StoredImage,
+  Exam,
+  PlanBlock,
   Task,
   Term,
   Widget,
@@ -33,6 +35,8 @@ type Rows = {
   widgets: Widget;
   sessions: Session;
   images: StoredImage;
+  exams: Exam;
+  blocks: PlanBlock;
 };
 type State = { [K in TableName]: Rows[K][] };
 
@@ -46,6 +50,8 @@ const EMPTY: State = {
   widgets: [],
   sessions: [],
   images: [],
+  exams: [],
+  blocks: [],
 };
 const DEFAULT_PROFILE: Profile = {
   theme: "light",
@@ -326,8 +332,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         del("courses", courseIds);
       }
       if (table === "courses") courseIds = [id];
+      if (table === "chapters")
+        del(
+          "blocks",
+          s.blocks.filter((b) => b.chapter_id === id).map((b) => b.id),
+        );
       if (courseIds.length) {
         const cs = new Set(courseIds);
+        del(
+          "exams",
+          s.exams.filter((e) => e.course_id && cs.has(e.course_id)).map((e) => e.id),
+        );
+        del(
+          "blocks",
+          s.blocks.filter((b) => b.course_id && cs.has(b.course_id)).map((b) => b.id),
+        );
+        const chs = new Set(s.chapters.filter((c) => cs.has(c.course_id)).map((c) => c.id));
+        del(
+          "blocks",
+          s.blocks
+            .filter((b) => b.chapter_id && chs.has(b.chapter_id) && !(b.course_id && cs.has(b.course_id)))
+            .map((b) => b.id),
+        );
         del(
           "chapters",
           s.chapters.filter((c) => cs.has(c.course_id)).map((c) => c.id),
@@ -673,6 +699,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       widgets: [...state.widgets].sort(bySort),
       sessions: state.sessions,
       images: state.images,
+      exams: [...state.exams].sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? ""))),
+      blocks: [...state.blocks].sort(bySort),
     }),
     [state],
   );

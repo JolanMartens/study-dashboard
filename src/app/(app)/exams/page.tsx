@@ -1,0 +1,635 @@
+"use client";
+
+import { useState } from "react";
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { CSS } from "@dnd-kit/utilities";
+import {
+  CalendarClock,
+  Check,
+  MapPin,
+  Pencil,
+  Plus,
+  Printer,
+  RotateCcw,
+  Settings2,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useData } from "@/lib/data";
+import { daysUntil, todayISO } from "@/lib/dates";
+import { DEFAULT_SLOTS, SLOT_PRESETS, addDays, autoFill, planDays } from "@/lib/plan";
+import type { Chapter, Course, Exam, PlanBlock } from "@/lib/types";
+import { Field, Modal, Popover } from "@/components/ui";
+import { Icon } from "@/components/Icon";
+import { ChapterStatusLabel } from "@/components/courses/CourseCard";
+
+/** Prints in the light theme so the PDF looks clean whatever theme you use. */
+function printPlan() {
+  const el = document.documentElement;
+  const { theme, mode } = el.dataset;
+  el.dataset.theme = "light";
+  el.dataset.mode = "light";
+  const restore = () => {
+    el.dataset.theme = theme;
+    el.dataset.mode = mode;
+    window.removeEventListener("afterprint", restore);
+  };
+  window.addEventListener("afterprint", restore);
+  window.print();
+}
+
+const longDate = (iso: string) =>
+  new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+export default function ExamsPage() {
+  const { exams, blocks, chapters, courses, profile, insert, update, remove } = useData();
+  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const from = profile?.plan_from || todayISO();
+  const weekends = profile?.plan_weekends ?? true;
+  const days = planDays(from, exams, weekends);
+  const [editing, setEditing] = useState<Exam | "new" | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(KeyboardSensor),
+  );
+
+  const onDragEnd = (e: DragEndEvent) => {
+    if (!e.over) return;
+    const [, date, slot] = String(e.over.id).split("|");
+    const b = blocks.find((x) => x.id === e.active.id);
+    if (b && (b.date !== date || Math.min(b.slot, slots.length - 1) !== Number(slot)))
+      update("blocks", b.id, { date, slot: Number(slot) });
+  };
+
+  const runAutoFill = () => {
+    const { add, notPlaced } = autoFill({ exams, chapters, blocks, days, slots: slots.length });
+    add.forEach((b) => insert("blocks", b));
+    const parts = [
+      add.length
+        ? `Planned ${add.length} blocks.`
+        : "Nothing new to plan: every free spot is used or every chapter is planned.",
+    ];
+    for (const n of notPlaced)
+      parts.push(`${n.count} ${n.count === 1 ? "chapter" : "chapters"} didn't fit before ${examName(n.exam)}.`);
+    setMsg(parts.join(" "));
+  };
+
+  const examName = (e: Exam) => e.title || courses.find((c) => c.id === e.course_id)?.name || "the exam";
+
+  const upcoming = exams.filter((e) => e.date >= todayISO());
+  const past = exams.filter((e) => e.date < todayISO());
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
+        <h1 className="page-title text-3xl font-bold">Exams</h1>
+        <div className="ml-auto flex flex-wrap gap-2 print:hidden">
+          <button className="btn btn-primary" onClick={() => setEditing("new")}>
+            <Plus size={14} /> Add exam
+          </button>
+          <button
+            className="btn"
+            onClick={runAutoFill}
+            disabled={!exams.length}
+            title="Fill empty spots with the chapters you still need to study"
+          >
+            <Sparkles size={14} /> Auto-fill
+          </button>
+          <PlanSettings />
+          <button className="btn" onClick={printPlan} title="Save as PDF in the print window">
+            <Printer size={14} /> Export PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Exams */}
+      <section className="mb-8">
+        {exams.length === 0 ? (
+          <button
+            onClick={() => setEditing("new")}
+            className="card flex w-full flex-col items-center gap-1 p-8 text-center text-muted print:hidden"
+          >
+            <CalendarClock size={22} />
+            <span className="font-medium text-text">Add your first exam</span>
+            <span className="text-sm">
+              Then plan which chapters you&apos;ll study on which day, or press Auto-fill.
+            </span>
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {[...upcoming, ...past].map((e) => (
+              <ExamCard key={e.id} exam={e} onEdit={() => setEditing(e)} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {msg && (
+        <div className="mb-4 flex items-center justify-between rounded-md bg-hover px-4 py-2 text-sm print:hidden">
+          <span>{msg}</span>
+          <button className="icon-btn" onClick={() => setMsg(null)} aria-label="Dismiss">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Planner */}
+      <section>
+        <div className="mb-2 flex items-center gap-2">
+          <h2 className="font-semibold">Study plan</h2>
+          <span className="text-sm text-muted">
+            {longDate(days[0])} – {longDate(days[days.length - 1])}
+          </span>
+          {blocks.length > 0 && (
+            <button
+              className="ml-auto text-sm text-muted hover:text-text print:hidden"
+              onClick={() => {
+                const old = blocks.filter((b) => b.date < from);
+                if (old.length && window.confirm(`Remove ${old.length} blocks from before ${longDate(from)}?`))
+                  old.forEach((b) => remove("blocks", b.id));
+                else if (!old.length && window.confirm("Clear the whole study plan? Your exams stay."))
+                  blocks.forEach((b) => remove("blocks", b.id));
+              }}
+            >
+              {blocks.some((b) => b.date < from) ? "Remove old blocks" : "Clear plan"}
+            </button>
+          )}
+        </div>
+        <p className="mb-3 text-sm text-muted print:hidden">
+          Click + to plan a chapter, a review or anything else. Drag blocks to another day or part of the day. Tick a
+          block when it&apos;s done.
+        </p>
+        <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+          <div className="card overflow-x-auto print:overflow-visible print:border-0">
+            <div
+              className="grid min-w-[640px] text-sm"
+              style={{ gridTemplateColumns: `150px repeat(${slots.length}, minmax(0, 1fr))` }}
+            >
+              <div className="sticky top-0 border-b border-line bg-surface px-3 py-2 text-xs font-medium text-muted">
+                Day
+              </div>
+              {slots.map((s, i) => (
+                <div
+                  key={i}
+                  className="border-b border-l border-line bg-surface px-3 py-2 text-xs font-medium text-muted"
+                >
+                  {s}
+                </div>
+              ))}
+              {days.map((d) => (
+                <DayRow key={d} date={d} slots={slots.length} />
+              ))}
+            </div>
+          </div>
+        </DndContext>
+      </section>
+
+      {editing && <ExamModal exam={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Exams
+// ---------------------------------------------------------------------
+
+function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
+  const { courses, chapters, remove } = useData();
+  const course = courses.find((c) => c.id === exam.course_id);
+  const list = chapters.filter((c) => c.course_id === exam.course_id);
+  const done = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
+  const left = daysUntil(exam.date);
+  const isPast = left < 0;
+  return (
+    <div className={`card group relative p-4 ${isPast ? "opacity-60" : ""}`}>
+      <div className="flex items-start gap-2">
+        {course && <Icon value={course.icon} size={18} />}
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold">{exam.title || course?.name || "Exam"}</div>
+          <div className="text-sm text-muted">
+            {longDate(exam.date)}
+            {exam.time && ` · ${exam.time}`}
+          </div>
+          {exam.location && (
+            <div className="flex items-center gap-1 truncate text-xs text-muted">
+              <MapPin size={11} /> {exam.location}
+            </div>
+          )}
+        </div>
+        <span
+          className="shrink-0 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums"
+          style={{
+            background: left <= 3 && !isPast ? "var(--st-todo-bg)" : "var(--hover)",
+            color: left <= 3 && !isPast ? "var(--st-todo-fg)" : "var(--muted)",
+          }}
+        >
+          {isPast ? "done" : left === 0 ? "today" : left === 1 ? "tomorrow" : `${left} days`}
+        </span>
+      </div>
+      {list.length > 0 && (
+        <div className="mt-3">
+          <div className="mb-1 flex justify-between text-xs text-muted">
+            <span>Ready or mastered</span>
+            <span className="tabular-nums">
+              {done}/{list.length}
+            </span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-hover">
+            <div
+              className="h-full rounded-full bg-[var(--st-ready)]"
+              style={{ width: `${(done / list.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+      <div className="absolute right-2 top-2 hidden gap-0.5 rounded-md border border-line bg-surface p-0.5 shadow-sm group-hover:flex print:hidden">
+        <button className="icon-btn" title="Edit" onClick={onEdit}>
+          <Pencil size={13} />
+        </button>
+        <button
+          className="icon-btn"
+          title="Delete"
+          onClick={() => window.confirm("Delete this exam? Your plan stays.") && remove("exams", exam.id)}
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ExamModal({ exam, onClose }: { exam: Exam | null; onClose: () => void }) {
+  const { courses, years, insert, update } = useData();
+  const [courseId, setCourseId] = useState(exam?.course_id ?? courses[0]?.id ?? "");
+  const [title, setTitle] = useState(exam?.title ?? "");
+  const [date, setDate] = useState(exam?.date ?? addDays(todayISO(), 14));
+  const [time, setTime] = useState(exam?.time ?? "08:30");
+  const [location, setLocation] = useState(exam?.location ?? "");
+
+  const save = () => {
+    if (!date || (!courseId && !title.trim())) return;
+    const row = {
+      course_id: courseId || null,
+      title: title.trim() || undefined,
+      date,
+      time,
+      location: location.trim() || undefined,
+    };
+    if (exam) update("exams", exam.id, row);
+    else insert("exams", row);
+    onClose();
+  };
+
+  return (
+    <Modal title={exam ? "Edit exam" : "Add exam"} onClose={onClose} width={420}>
+      <Field label="Course">
+        <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+          <option value="">Other (type a name below)</option>
+          {years.map((y) => (
+            <optgroup key={y.id} label={y.name}>
+              {courses
+                .filter((c) => c.year_id === y.id)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </optgroup>
+          ))}
+        </select>
+      </Field>
+      <Field label={courseId ? "Name (optional, e.g. Partial exam or Oral)" : "Name"}>
+        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Exam" />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="Date">
+          <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
+        </Field>
+        <Field label="Time">
+          <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Room (optional)">
+        <input
+          className="input"
+          value={location}
+          onChange={(e) => setLocation(e.target.value)}
+          placeholder="e.g. Aula A"
+        />
+      </Field>
+      <div className="flex justify-end gap-2">
+        <button className="btn" onClick={onClose}>
+          Cancel
+        </button>
+        <button className="btn btn-primary" onClick={save}>
+          {exam ? "Save" : "Add exam"}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Planner settings: parts of the day, first day, weekends
+// ---------------------------------------------------------------------
+
+function PlanSettings() {
+  const { profile, setProfile } = useData();
+  const slots = profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  const setSlots = (next: string[]) => setProfile({ plan_slots: next });
+  return (
+    <Popover
+      width={320}
+      align="right"
+      trigger={({ toggle }) => (
+        <button className="btn" onClick={toggle}>
+          <Settings2 size={14} /> Day parts
+        </button>
+      )}
+    >
+      {() => (
+        <div className="p-2">
+          <div className="mb-1 text-xs font-medium text-muted">Split each day into</div>
+          <div className="mb-3 flex flex-col gap-1">
+            {SLOT_PRESETS.map((p) => {
+              const active = p.slots.join() === slots.join();
+              return (
+                <button
+                  key={p.label}
+                  onClick={() => setSlots(p.slots)}
+                  className={`flex items-center justify-between rounded-md border px-2.5 py-1.5 text-left text-sm ${active ? "border-accent bg-hover" : "border-line"}`}
+                >
+                  {p.label}
+                  {active && <Check size={14} />}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mb-1 text-xs font-medium text-muted">Or name them yourself (up to 4)</div>
+          <div className="mb-3 flex flex-col gap-1">
+            {slots.map((s, i) => (
+              <div key={i} className="flex gap-1">
+                <input
+                  className="input py-1 text-sm"
+                  defaultValue={s}
+                  onBlur={(e) => {
+                    const v = e.target.value.trim() || s;
+                    if (v !== s) setSlots(slots.map((x, j) => (j === i ? v : x)));
+                  }}
+                />
+                {slots.length > 1 && (
+                  <button
+                    className="icon-btn"
+                    title="Remove (its blocks move to the last part)"
+                    onClick={() => setSlots(slots.filter((_, j) => j !== i))}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+            ))}
+            {slots.length < 4 && (
+              <button className="btn justify-center py-1 text-sm" onClick={() => setSlots([...slots, "Night"])}>
+                <Plus size={13} /> Add a part
+              </button>
+            )}
+          </div>
+          <Field label="Plan starts on">
+            <input
+              type="date"
+              className="input py-1 text-sm"
+              value={profile?.plan_from || todayISO()}
+              onChange={(e) => setProfile({ plan_from: e.target.value || null })}
+            />
+          </Field>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={profile?.plan_weekends ?? true}
+              onChange={(e) => setProfile({ plan_weekends: e.target.checked })}
+            />
+            Plan on weekends
+          </label>
+        </div>
+      )}
+    </Popover>
+  );
+}
+
+// ---------------------------------------------------------------------
+// The planner grid
+// ---------------------------------------------------------------------
+
+function DayRow({ date, slots }: { date: string; slots: number }) {
+  const { exams, courses } = useData();
+  const today = date === todayISO();
+  const dayExams = exams.filter((e) => e.date === date);
+  const monday = new Date(date + "T12:00").getDay() === 1;
+  return (
+    <>
+      <div
+        className={`border-b border-line px-3 py-2 break-inside-avoid ${today ? "bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]" : ""} ${monday ? "border-t-2 border-t-[var(--line)]" : ""}`}
+      >
+        <div className={`text-sm ${today ? "font-semibold text-accent" : "font-medium"}`}>
+          {longDate(date)}
+          {today && <span className="ml-1 text-xs font-normal">today</span>}
+        </div>
+        {dayExams.map((e) => (
+          <div
+            key={e.id}
+            className="mt-1 rounded px-1.5 py-0.5 text-[11px] font-semibold leading-tight"
+            style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
+          >
+            Exam: {e.title || courses.find((c) => c.id === e.course_id)?.name}
+            {e.time && ` · ${e.time}`}
+          </div>
+        ))}
+      </div>
+      {Array.from({ length: slots }, (_, s) => (
+        <Cell key={s} date={date} slot={s} slots={slots} highlight={today} />
+      ))}
+    </>
+  );
+}
+
+function Cell({ date, slot, slots, highlight }: { date: string; slot: number; slots: number; highlight: boolean }) {
+  const { blocks } = useData();
+  const { setNodeRef, isOver } = useDroppable({ id: `cell|${date}|${slot}` });
+  const here = blocks.filter((b) => b.date === date && Math.min(b.slot, slots - 1) === slot);
+  return (
+    <div
+      ref={setNodeRef}
+      className={`group/cell relative flex min-h-12 flex-col gap-1 border-b border-l border-line p-1.5 break-inside-avoid ${
+        isOver ? "bg-hover" : highlight ? "bg-[color-mix(in_srgb,var(--accent)_5%,transparent)]" : ""
+      }`}
+    >
+      {here.map((b) => (
+        <BlockChip key={b.id} block={b} />
+      ))}
+      <AddBlock date={date} slot={slot} />
+    </div>
+  );
+}
+
+function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined) {
+  if (b.kind === "custom") return b.text || "Something else";
+  if (chapter) return chapter.title;
+  return course ? "Whole course" : "Chapter";
+}
+
+function BlockChip({ block }: { block: PlanBlock }) {
+  const { courses, chapters, update, remove } = useData();
+  const course = courses.find((c) => c.id === block.course_id);
+  const chapter = chapters.find((c) => c.id === block.chapter_id);
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
+  const color = course?.color ?? "gray";
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      style={{
+        transform: CSS.Translate.toString(transform),
+        background: `var(--tag-${color}-bg)`,
+        color: `var(--tag-${color}-fg)`,
+        zIndex: isDragging ? 20 : undefined,
+      }}
+      className={`group/chip relative flex cursor-grab touch-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
+        isDragging ? "opacity-80 shadow-lg" : ""
+      }`}
+    >
+      <button
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => update("blocks", block.id, { done: !block.done })}
+        className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
+        title={block.done ? "Mark as not done" : "Mark as done"}
+        aria-pressed={block.done}
+      >
+        {block.done && <Check size={10} strokeWidth={3} />}
+      </button>
+      <div className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}>
+        <div className="font-medium">
+          {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
+          {block.kind === "review" ? "Review: " : ""}
+          {blockLabel(block, course, chapter)}
+        </div>
+        {course && block.kind !== "custom" && <div className="truncate opacity-75">{course.name}</div>}
+      </div>
+      <button
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => remove("blocks", block.id)}
+        className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
+        title="Remove"
+      >
+        <X size={12} />
+      </button>
+    </div>
+  );
+}
+
+function AddBlock({ date, slot }: { date: string; slot: number }) {
+  const { exams, courses, chapters, insert } = useData();
+  // Suggest the course of the next exam after this day.
+  const nextExam = exams.find((e) => e.date >= date && e.course_id);
+  const [courseId, setCourseId] = useState<string>(nextExam?.course_id ?? courses[0]?.id ?? "");
+  const [review, setReview] = useState(false);
+  const [text, setText] = useState("");
+  const examCourseIds = [...new Set(exams.map((e) => e.course_id).filter(Boolean))] as string[];
+  const courseList = [
+    ...courses.filter((c) => examCourseIds.includes(c.id)),
+    ...courses.filter((c) => !examCourseIds.includes(c.id)),
+  ];
+  const list = chapters.filter((c) => c.course_id === courseId);
+  const add = (b: Partial<PlanBlock>, close: () => void) => {
+    insert("blocks", { date, slot, done: false, course_id: null, chapter_id: null, ...b });
+    close();
+  };
+
+  return (
+    <Popover
+      width={320}
+      trigger={({ toggle, open }) => (
+        <button
+          onClick={toggle}
+          className={`flex h-6 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
+            open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
+          }`}
+          title="Plan something"
+          aria-label={`Plan something on ${date}`}
+        >
+          <Plus size={14} />
+        </button>
+      )}
+    >
+      {(close) => (
+        <div className="p-1.5">
+          <select className="input mb-2 py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+            {courseList.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {examCourseIds.includes(c.id) ? " · exam" : ""}
+              </option>
+            ))}
+          </select>
+          <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
+            {[false, true].map((r) => (
+              <button
+                key={String(r)}
+                onClick={() => setReview(r)}
+                className={`rounded px-2 py-1 ${review === r ? "bg-hover font-medium" : "text-muted"}`}
+              >
+                {r ? "Review" : "Study"}
+              </button>
+            ))}
+          </div>
+          <div className="max-h-60 overflow-y-auto">
+            <button
+              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+              onClick={() => add({ course_id: courseId, kind: review ? "review" : "study" }, close)}
+            >
+              <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
+              {review ? "Review the whole course" : "Whole course"}
+            </button>
+            {list.map((ch) => (
+              <button
+                key={ch.id}
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                onClick={() =>
+                  add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
+                }
+              >
+                <ChapterStatusLabel status={ch.status} />
+                <span className="min-w-0 flex-1 truncate">{ch.title}</span>
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 border-t border-line pt-2">
+            <input
+              className="input py-1 text-sm"
+              placeholder="Something else… (press Enter)"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && text.trim()) {
+                  add({ kind: "custom", text: text.trim(), course_id: null }, close);
+                  setText("");
+                }
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </Popover>
+  );
+}

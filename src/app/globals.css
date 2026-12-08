@@ -136,3 +136,22 @@ html[data-density="compact"] {
 html[data-density="compact"] .card.p-4 {
   padding: 0.75rem;
 }
+
+/* Printing (Exams > Export PDF): plain white page, keep the course colors */
+@media print {
+  html,
+  body {
+    background: #fff !important;
+  }
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  @page {
+    margin: 12mm;
+  }
+}

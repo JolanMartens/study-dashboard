@@ -9,7 +9,9 @@ export type TableName =
   | "tasks"
   | "widgets"
   | "sessions"
-  | "images";
+  | "images"
+  | "exams"
+  | "blocks";
 export const TABLES: TableName[] = [
   "contexts",
   "years",
@@ -20,6 +22,8 @@ export const TABLES: TableName[] = [
   "widgets",
   "sessions",
   "images",
+  "exams",
+  "blocks",
 ];
 
 /** A course with its chapters, shared through a code so friends don't have to retype it. */

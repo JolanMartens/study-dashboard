@@ -5,12 +5,12 @@
  */
 
 export const SOUNDS = [
-  { id: "rain", label: "Rain", emoji: "🌧️" },
-  { id: "ocean", label: "Waves", emoji: "🌊" },
-  { id: "fire", label: "Fireplace", emoji: "🔥" },
-  { id: "wind", label: "Wind", emoji: "🍃" },
-  { id: "brown", label: "Brown noise", emoji: "🟤" },
-  { id: "white", label: "White noise", emoji: "⚪" },
+  { id: "rain", label: "Rain", icon: "cloud-rain" },
+  { id: "ocean", label: "Waves", icon: "waves" },
+  { id: "fire", label: "Fireplace", icon: "flame" },
+  { id: "wind", label: "Wind", icon: "wind" },
+  { id: "brown", label: "Brown noise", icon: "audio-waveform" },
+  { id: "white", label: "White noise", icon: "audio-lines" },
 ] as const;
 export type SoundId = (typeof SOUNDS)[number]["id"];
 

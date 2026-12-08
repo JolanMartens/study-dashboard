@@ -49,6 +49,10 @@ export interface Profile {
   bottom_bar?: boolean;
   right_width?: number;
   left_width?: number;
+  /** Exam planner: names of the parts of a day (1 to 4), and the first day to plan from. */
+  plan_slots?: string[];
+  plan_from?: string | null;
+  plan_weekends?: boolean;
 }
 
 export interface Context {
@@ -211,5 +215,29 @@ export interface Widget<T extends WidgetType = WidgetType> {
   /** Size set by dragging the corner (px). Width only applies in the top and bottom bars. */
   w?: number;
   h?: number;
+  sort: number;
+}
+
+/** An exam on the Exams tab. */
+export interface Exam {
+  id: string;
+  course_id: string | null;
+  title?: string;
+  date: string; // YYYY-MM-DD
+  time?: string; // HH:MM
+  location?: string;
+  sort: number;
+}
+
+/** One planned study block on the exam schedule. */
+export interface PlanBlock {
+  id: string;
+  date: string; // YYYY-MM-DD
+  slot: number; // index into Profile.plan_slots
+  course_id: string | null;
+  chapter_id: string | null;
+  kind: "study" | "review" | "custom";
+  text?: string;
+  done: boolean;
   sort: number;
 }

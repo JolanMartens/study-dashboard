@@ -168,7 +168,7 @@ export default function SocialPage() {
         </h2>
         {board.map((p, i) => (
           <div key={p.uid} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
-            <span className="w-6 text-center text-lg">{i === 0 ? "🥇" : i === 1 ? "🥈" : i === 2 ? "🥉" : i + 1}</span>
+            <span className="w-6 text-center text-sm font-semibold tabular-nums text-muted">{i + 1}</span>
             <Avatar p={p} size={30} />
             <span className={`min-w-0 flex-1 truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
             <span className="flex items-center gap-1 text-xs text-muted" title="Streak">

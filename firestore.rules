@@ -16,7 +16,7 @@ service cloud.firestore {
 
       match /{table}/{docId} {
         allow read, write: if isOwner(uid)
-          && table in ['contexts', 'years', 'terms', 'courses', 'chapters', 'tasks', 'widgets', 'sessions', 'images'];
+          && table in ['contexts', 'years', 'terms', 'courses', 'chapters', 'tasks', 'widgets', 'sessions', 'images', 'exams', 'blocks'];
       }
     }
 
