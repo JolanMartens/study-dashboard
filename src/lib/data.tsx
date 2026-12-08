@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
 import { minutesOn, streak, weekMinutes } from "./stats";
+import type { ParsedCourse } from "./importText";
 import { applyDensity, applyFont, applyIconWeight, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
 import type {
@@ -85,6 +86,12 @@ interface DataApi extends State {
   setStudying: (info: { courseId: string | null; until: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
   importSharedCourse: (code: string, yearId: string, period: Course["period"]) => Promise<string>;
+  /** Adds courses from a pasted list. A course that already exists in that year only gets the chapters it's missing. */
+  importCourses: (
+    list: ParsedCourse[],
+    yearId: string,
+    period: Course["period"],
+  ) => { added: string[]; skipped: string[] };
   addFriend: (code: string) => Promise<PublicProfile | null>;
   removeFriend: (uid: string) => void;
 }
@@ -546,6 +553,45 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [insert],
   );
 
+  const importCourses = useCallback(
+    (list: ParsedCourse[], yearId: string, period: Course["period"]) => {
+      const added: string[] = [];
+      const skipped: string[] = [];
+      for (const c of list) {
+        const existing = stateRef.current.courses.find(
+          (x) => x.year_id === yearId && x.name.trim().toLowerCase() === c.name.trim().toLowerCase(),
+        );
+        if (existing) {
+          // Same course already there: only add the chapters it doesn't have yet.
+          const have = stateRef.current.chapters.filter((ch) => ch.course_id === existing.id);
+          const titles = new Set(have.map((ch) => ch.title.trim().toLowerCase()));
+          let sort = nextSort(have);
+          const missing = c.chapters.filter((ch) => !titles.has(ch.title.trim().toLowerCase()));
+          missing.forEach((ch) =>
+            insert("chapters", { course_id: existing.id, title: ch.title, status: ch.status, sort: sort++ }),
+          );
+          skipped.push(missing.length ? `${c.name} (+${missing.length} chapters)` : c.name);
+          continue;
+        }
+        const course = insert("courses", {
+          year_id: yearId,
+          name: c.name,
+          icon: c.icon,
+          color: c.color,
+          period,
+          note: "",
+          sort: nextSort(stateRef.current.courses),
+        });
+        c.chapters.forEach((ch, i) =>
+          insert("chapters", { course_id: course.id, title: ch.title, status: ch.status, sort: i + 1 }),
+        );
+        added.push(c.name);
+      }
+      return { added, skipped };
+    },
+    [insert],
+  );
+
   // ---------- Social ----------
   const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
   const setStudying = useCallback((info: { courseId: string | null; until: Date } | null) => {
@@ -682,6 +728,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setStudying,
     shareCourse,
     importSharedCourse,
+    importCourses,
     addFriend,
     removeFriend,
   };

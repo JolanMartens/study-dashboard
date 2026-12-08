@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { PERIODS, tagStyle } from "@/lib/constants";
+import { parseCourseText } from "@/lib/importText";
 import type { Course, Period, Term, Year } from "@/lib/types";
 import { ChapterList } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
@@ -54,7 +55,7 @@ export default function CoursesPage() {
           </button>
           {year && (
             <button className="btn text-sm" onClick={() => setImporting(true)} title="Add a course a friend shared">
-              <Download size={14} /> Import course
+              <Download size={14} /> Import courses
             </button>
           )}
         </div>
@@ -415,17 +416,42 @@ function ShareButton({ courseId }: { courseId: string }) {
   );
 }
 
+const EXAMPLE = `Complex Digitaal Ontwerp | cpu | blue
+- Topic 1: Complex digitaal ontwerp concepten
+- [active] Topic 2: Design flow en intro tot VHDL
+- [ready] Topic 3: Platformen`;
+
 function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void }) {
-  const { importSharedCourse } = useData();
+  const { importSharedCourse, importCourses } = useData();
+  const [tab, setTab] = useState<"code" | "list">("code");
   const [code, setCode] = useState("");
+  const [text, setText] = useState("");
   const [period, setPeriod] = useState<Period>("s1");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const parsed = tab === "list" ? parseCourseText(text) : [];
+  const chapterCount = parsed.reduce((a, c) => a + c.chapters.length, 0);
 
   const go = async () => {
+    setMsg(null);
+    if (tab === "list") {
+      if (!parsed.length) return;
+      const { added, skipped } = importCourses(parsed, yearId, period);
+      setMsg(
+        [
+          added.length
+            ? `Added ${added.length} ${added.length === 1 ? "course" : "courses"}: ${added.join(", ")}.`
+            : "",
+          skipped.length ? `Already there, missing chapters added: ${skipped.join(", ")}.` : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
+      );
+      if (added.length) setText("");
+      return;
+    }
     if (!code.trim()) return;
     setBusy(true);
-    setMsg(null);
     try {
       const name = await importSharedCourse(code, yearId, period);
       setMsg(`Added "${name}" with all its chapters.`);
@@ -437,21 +463,63 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
   };
 
   return (
-    <Modal title="Import a course" onClose={onClose} width={420}>
-      <p className="mb-3 text-sm text-muted">
-        Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the same
-        course and chapters, with your own progress.
-      </p>
-      <Field label="Share code">
-        <input
-          className="input font-mono uppercase"
-          placeholder="ABC123"
-          value={code}
-          autoFocus
-          onChange={(e) => setCode(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && go()}
-        />
-      </Field>
+    <Modal title="Import courses" onClose={onClose} width={tab === "list" ? 560 : 420}>
+      <div className="mb-3 flex gap-1 border-b border-line">
+        {(
+          [
+            ["code", "Share code"],
+            ["list", "Paste a list"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            onClick={() => {
+              setTab(id);
+              setMsg(null);
+            }}
+            className={`-mb-px border-b-2 px-3 py-1.5 text-sm ${tab === id ? "border-accent font-medium" : "border-transparent text-muted"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "code" ? (
+        <>
+          <p className="mb-3 text-sm text-muted">
+            Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the
+            same course and chapters, with your own progress.
+          </p>
+          <Field label="Share code">
+            <input
+              className="input font-mono uppercase"
+              placeholder="ABC123"
+              value={code}
+              autoFocus
+              onChange={(e) => setCode(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && go()}
+            />
+          </Field>
+        </>
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-muted">
+            One course per line, with its chapters below it starting with a dash. Put [active], [ready] or [mastered] in
+            front of a chapter to set its status. After the course name you can add an icon and a color.
+          </p>
+          <textarea
+            className="input mb-1 h-56 font-mono text-xs"
+            placeholder={EXAMPLE}
+            value={text}
+            autoFocus
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p className="mb-3 text-xs text-muted">
+            {parsed.length
+              ? `${parsed.length} ${parsed.length === 1 ? "course" : "courses"}, ${chapterCount} chapters found.`
+              : "Nothing found yet."}
+          </p>
+        </>
+      )}
       <Field label="Add to">
         <div className="flex gap-1">
           {PERIODS.map((x) => (
@@ -471,7 +539,11 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
         <button className="btn" onClick={onClose}>
           Close
         </button>
-        <button className="btn btn-primary" onClick={go} disabled={busy || !code.trim()}>
+        <button
+          className="btn btn-primary"
+          onClick={go}
+          disabled={busy || (tab === "code" ? !code.trim() : !parsed.length)}
+        >
           {busy ? "Importing…" : "Import"}
         </button>
       </div>
