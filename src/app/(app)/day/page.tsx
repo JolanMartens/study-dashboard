@@ -52,7 +52,7 @@ export default function MyDayPage() {
         <div className="min-w-0 flex-1">
           <div className="mb-6 flex flex-wrap items-center gap-3">
             <h1 className="page-title text-3xl font-bold">My Day</h1>
-            <div className="flex rounded-lg bg-hover p-0.5 text-sm font-medium" role="tablist">
+            <div className="flex rounded-lg bg-hover p-0.5 text-sm font-medium" role="tablist" data-tour="day-tabs">
               {(
                 [
                   ["day", "Today"],
@@ -141,7 +141,7 @@ function Today() {
         <span className="ml-auto text-sm text-muted">{date === today && longDay(date)}</span>
       </div>
 
-      <div className="card mb-6 px-4 py-3">
+      <div className="card mb-6 px-4 py-3" data-tour="day-progress">
         <DayProgress
           items={progressItems}
           style={profile?.day_progress ?? "segments"}
@@ -158,7 +158,7 @@ function Today() {
         </div>
       </div>
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5" data-tour="day-list">
         {groups.map(
           (g) =>
             (g.items.length > 0 || g.id === "planned") && (
@@ -448,7 +448,7 @@ function DaySettings() {
       width={320}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle}>
+        <button className="btn" onClick={toggle} data-tour="day-settings">
           <Settings2 size={14} /> My Day settings
         </button>
       )}

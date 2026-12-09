@@ -98,7 +98,11 @@ interface DataApi extends State {
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   setStudying: (info: { courseId: string | null; until: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
-  importSharedCourse: (code: string, yearId: string, period: Course["period"]) => Promise<string>;
+  importSharedCourse: (
+    code: string,
+    yearId: string,
+    period: Course["period"],
+  ) => Promise<{ name: string; chapters: number; lessons: number }>;
   /** Adds courses from a pasted list. A course that already exists in that year only gets the chapters it's missing. */
   importCourses: (
     list: ParsedCourse[],
@@ -581,10 +585,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const s = stateRef.current;
       const course = s.courses.find((c) => c.id === courseId);
       if (!course || !user) throw new Error("Course not found");
-      const chapters = s.chapters
-        .filter((c) => c.course_id === courseId)
+      const chapterRows = s.chapters.filter((c) => c.course_id === courseId).sort(bySort);
+      const chapters = chapterRows.map((c) => c.title);
+      const index = new Map(chapterRows.map((c, i) => [c.id, i]));
+      // Lessons go along with their date and the chapters they cover, not your ticks.
+      const lessons = s.lessons
+        .filter((l) => l.course_id === courseId)
         .sort(bySort)
-        .map((c) => c.title);
+        .slice(0, 300)
+        .map((l) => ({
+          title: l.title,
+          date: l.date ?? null,
+          chapters: (l.chapter_ids ?? []).map((id) => index.get(id)).filter((i): i is number => i != null),
+        }));
       const code = await getBackend().shareCourse({
         owner: user.uid,
         ownerName: profileRef.current?.display_name || user.name || user.email || "A friend",
@@ -592,6 +605,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         icon: course.icon,
         color: course.color,
         chapters,
+        ...(lessons.length ? { lessons } : {}),
         created_at: new Date().toISOString(),
       });
       setProfile({ shared_codes: [...(profileRef.current?.shared_codes ?? []), code] });
@@ -746,17 +760,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         note: "",
         sort: nextSort(stateRef.current.courses),
       });
-      shared.chapters.forEach((title, i) =>
-        insert("chapters", {
+      const chapterIds = shared.chapters.map(
+        (title, i) =>
+          insert("chapters", {
+            course_id: course.id,
+            title,
+            status: "todo",
+            sort: i + 1,
+          }).id,
+      );
+      const lessons = shared.lessons ?? [];
+      lessons.forEach((l, i) =>
+        insert("lessons", {
           course_id: course.id,
-          title,
+          title: l.title,
+          date: l.date ?? null,
           status: "todo",
+          chapter_ids: (l.chapters ?? []).map((n) => chapterIds[n]).filter(Boolean),
           sort: i + 1,
         }),
       );
-      return shared.name;
+      // A course shared with lessons shows them, even if you track lessons nowhere else.
+      if (lessons.length && !profileRef.current?.lessons_default) update("courses", course.id, { track_lessons: true });
+      return { name: shared.name, chapters: chapterIds.length, lessons: lessons.length };
     },
-    [insert],
+    [insert, update],
   );
 
   const importCourses = useCallback(

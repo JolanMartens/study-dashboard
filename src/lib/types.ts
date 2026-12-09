@@ -121,6 +121,36 @@ export interface Profile {
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */
   room_invite?: { code: string; name: string; to: string[] } | null;
+  /** Saved layouts of the dashboard and My Day together ("Exam period", "Normal week"). */
+  layout_presets?: LayoutPreset[];
+  /** The preset you switched to last. */
+  layout_preset_active?: string | null;
+}
+
+/** Layout settings a preset remembers. */
+export const PRESET_PROFILE_KEYS = [
+  "course_layout",
+  "course_columns",
+  "density",
+  "left_bar",
+  "top_bar",
+  "bottom_bar",
+  "right_width",
+  "left_width",
+  "course_tab",
+  "day_sidebar",
+  "day_progress",
+  "day_animal",
+  "week_view",
+] as const satisfies readonly (keyof Profile)[];
+
+/** A saved layout: every widget (dashboard and My Day) and the layout settings. */
+export interface LayoutPreset {
+  id: string;
+  name: string;
+  widgets: { id: string; type: WidgetType; zone?: WidgetZone; config: Record<string, unknown>; w?: number; h?: number; sort: number }[];
+  profile: Partial<Pick<Profile, (typeof PRESET_PROFILE_KEYS)[number]>>;
+  saved_at: string;
 }
 
 /** A weekly class on the timetable (typed in by hand). */

@@ -36,10 +36,18 @@ export interface SharedCourse {
   icon: string;
   color: string;
   chapters: string[];
+  /** Lessons with their date (MM-DD) and the chapters they cover (indexes into chapters). Older codes have none. */
+  lessons?: SharedLesson[];
   created_at: string;
   /** "exams" for a shared exam schedule (exam days only, no study plan). */
   kind?: "course" | "exams";
   exams?: SharedExam[];
+}
+
+export interface SharedLesson {
+  title: string;
+  date?: string | null;
+  chapters?: number[];
 }
 
 export interface SharedExam {

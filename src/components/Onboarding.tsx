@@ -13,7 +13,8 @@ export function useApplyTemplate() {
   const { widgets, insert, remove, setProfile } = useData();
   return useCallback(
     (t: Template) => {
-      widgets.forEach((w) => remove("widgets", w.id));
+      // Only the dashboard: widgets in My Day's own sidebar stay.
+      widgets.filter((w) => w.zone !== "day").forEach((w) => remove("widgets", w.id));
       t.widgets.forEach((w, i) =>
         insert("widgets", {
           type: w.type,
@@ -56,26 +57,83 @@ export function TemplatePicker({ value, onChange }: { value: string; onChange: (
 // The guided tour: highlights one part of the app at a time
 // ---------------------------------------------------------------------
 
-const STEPS: { target: string; title: string; text: string }[] = [
+interface Step {
+  /** data-tour of the part to highlight; none shows the card in the middle. */
+  target?: string;
+  /** Page the step lives on; the tour opens it first. */
+  path?: string;
+  title: string;
+  text: string;
+  /** Something to choose right in the tour. */
+  extra?: "lessons";
+}
+
+const STEPS: Step[] = [
   {
     target: "nav-/",
+    path: "/",
     title: "Your dashboard",
     text: "Tasks at the top, your course cards with chapters below, and widgets on the side.",
   },
   {
-    target: "nav-/day",
-    title: "My Day",
-    text: "One checklist for today: what you planned, your exam plan and tasks that are due. Plan your week in the Planner tab.",
-  },
-  {
     target: "add-widget",
+    path: "/",
     title: "Widgets",
     text: "Add a focus timer, habits, today's plan and more. Drag a widget by its grip to move it, or its corner to resize.",
   },
   {
+    target: "nav-/day",
+    path: "/day",
+    title: "My Day",
+    text: "Your day on one page. Let's have a quick look around.",
+  },
+  {
+    target: "day-progress",
+    path: "/day",
+    title: "Today's progress",
+    text: "Fills up as you tick things off. Pick how it looks in My Day settings: segments, liquid, or an animal pulling the bar.",
+  },
+  {
+    target: "day-list",
+    path: "/day",
+    title: "One checklist",
+    text: "Everything for today in one list: what you planned, your exam plan and tasks that are due soon. Tick an item when it's done, or hover it to move it to tomorrow.",
+  },
+  {
+    target: "day-tabs",
+    path: "/day",
+    title: "Plan your week",
+    text: "Open Planner to fill each day, split into parts like morning and afternoon. Drag tasks and lessons from the To plan panel onto a day.",
+  },
+  {
+    target: "day-settings",
+    path: "/day",
+    title: "My Day settings",
+    text: "Choose when tasks show up, whether unfinished blocks move to today, the progress style, and if My Day has its own widgets.",
+  },
+  {
     target: "nav-/courses",
+    path: "/courses",
     title: "Courses",
-    text: "Add your courses and chapters, or paste a whole list at once. Click a chapter's label to move it forward.",
+    text: "Every course of the year, grouped by semester. This is where you set them up.",
+  },
+  {
+    target: "add-course",
+    path: "/courses",
+    title: "Add a course",
+    text: "Give it a name, icon and color, then paste its chapters (and lessons) one per line. Click a chapter's label later to move it forward.",
+  },
+  {
+    target: "import-courses",
+    path: "/courses",
+    title: "Or import them",
+    text: "Paste your whole course list at once, or a friend's share code to get their course with its chapters and lessons.",
+  },
+  {
+    path: "/courses",
+    title: "Lessons too?",
+    text: "Chapters are what you plan for exams. Lessons are for keeping up during the year: tick each one off after class. You can change this any time in Settings, or for one course when you edit it.",
+    extra: "lessons",
   },
   {
     target: "nav-/timetable",
@@ -100,50 +158,100 @@ const STEPS: { target: string; title: string; text: string }[] = [
   {
     target: "nav-/settings",
     title: "Make it yours",
-    text: "Themes, fonts, layout, and your data (download or delete) are in Settings. You can restart this tour there.",
+    text: "Themes, fonts, layout presets, and your data (download or delete) are in Settings. You can restart this tour there.",
   },
 ];
 
+/** "Track lessons in all my courses", the same switch as in Settings. */
+function LessonsChoice() {
+  const { profile, setProfile, courses, update } = useData();
+  const on = !!profile?.lessons_default;
+  const set = (v: boolean) => {
+    setProfile({ lessons_default: v });
+    courses.filter((c) => c.track_lessons != null).forEach((c) => update("courses", c.id, { track_lessons: null }));
+  };
+  return (
+    <div className="mb-4 grid grid-cols-2 gap-2">
+      {(
+        [
+          [false, "Chapters only"],
+          [true, "Lessons in all courses"],
+        ] as const
+      ).map(([v, label]) => (
+        <button
+          key={label}
+          onClick={() => set(v)}
+          aria-pressed={on === v}
+          className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm ${
+            on === v ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] font-medium" : "border-line text-muted hover:bg-hover"
+          }`}
+        >
+          {on === v && <Check size={13} className="text-accent" />}
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Tour({ onDone }: { onDone: () => void }) {
+  const router = useRouter();
+  const path = usePathname();
   const [i, setI] = useState(0);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [found, setFound] = useState<{ step: number; rect: DOMRect | null } | null>(null);
   const step = STEPS[i];
+  const rect = found?.step === i ? found.rect : null;
+
+  // Open the step's page first.
+  useEffect(() => {
+    if (step.path && step.path !== path) router.push(step.path);
+  }, [step.path, path, router]);
 
   useEffect(() => {
     let raf = 0;
+    if (!step.target) return;
+    const target = step.target;
     // The first visible match: on phones the top bar links are hidden and the bottom tab bar has them,
     // and pages that live under "More" there point at the More button.
     const visible = (sel: string) =>
       [...document.querySelectorAll(sel)].find((el) => el.getBoundingClientRect().width > 0) ?? null;
     const find = () =>
-      visible(`[data-tour="${step.target}"]`) ??
-      (step.target.startsWith("nav-") ? visible('[data-tour="nav-more"]') : null);
+      visible(`[data-tour="${target}"]`) ?? (target.startsWith("nav-") ? visible('[data-tour="nav-more"]') : null);
     const measure = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const el = find();
-        setRect(el ? el.getBoundingClientRect() : null);
+        setFound({ step: i, rect: el ? el.getBoundingClientRect() : null });
       });
     };
-    // Bring the part into view once, then follow it while the page scrolls.
-    const first = requestAnimationFrame(() => {
+    // Wait for the part to show up (a new page takes a moment), bring it into view once,
+    // then follow it while the page scrolls.
+    let tries = 0;
+    let wait: ReturnType<typeof setTimeout>;
+    let settle: ReturnType<typeof setTimeout>;
+    const first = () => {
       const el = find();
+      if (!el && tries++ < 30) {
+        wait = setTimeout(first, 100);
+        return;
+      }
       const r = el?.getBoundingClientRect();
       if (el && r && (r.top < 60 || r.bottom > window.innerHeight - 20))
         el.scrollIntoView({ block: "center", behavior: "smooth" });
       measure();
-    });
-    const t = setTimeout(measure, 600); // after scrolling
+      settle = setTimeout(measure, 600); // after scrolling
+    };
+    first();
     window.addEventListener("resize", measure);
     window.addEventListener("scroll", measure, true);
     return () => {
       cancelAnimationFrame(raf);
-      cancelAnimationFrame(first);
-      clearTimeout(t);
+      clearTimeout(wait);
+      clearTimeout(settle);
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", measure, true);
     };
-  }, [step.target]);
+  }, [i, step.target, path]);
 
   const next = useCallback(() => (i + 1 < STEPS.length ? setI(i + 1) : onDone()), [i, onDone]);
   const back = useCallback(() => setI(Math.max(0, i - 1)), [i]);
@@ -160,11 +268,12 @@ function Tour({ onDone }: { onDone: () => void }) {
   const pad = 6;
   const vw = typeof window !== "undefined" ? window.innerWidth : 1200;
   const vh = typeof window !== "undefined" ? window.innerHeight : 800;
-  const cardW = Math.min(320, vw - 24);
+  const cardW = Math.min(step.extra ? 360 : 320, vw - 24);
+  const cardH = step.extra ? 300 : 190;
   let left = rect ? rect.left + rect.width / 2 - cardW / 2 : vw / 2 - cardW / 2;
   left = Math.max(12, Math.min(left, vw - cardW - 12));
-  const below = rect ? rect.bottom + pad + 12 : vh / 2 - 80;
-  const placeAbove = rect && below + 190 > vh;
+  const below = rect ? rect.bottom + pad + 12 : Math.max(24, vh / 2 - cardH / 2);
+  const placeAbove = rect && below + cardH > vh;
   const top = placeAbove ? undefined : below;
   const bottom = placeAbove && rect ? vh - rect.top + pad + 12 : undefined;
 
@@ -202,6 +311,7 @@ function Tour({ onDone }: { onDone: () => void }) {
         </div>
         <h3 className="mb-1 font-semibold">{step.title}</h3>
         <p className="mb-4 text-sm text-muted">{step.text}</p>
+        {step.extra === "lessons" && <LessonsChoice />}
         <div className="flex items-center gap-2">
           <button className="text-sm text-muted hover:text-text" onClick={onDone}>
             Skip tour

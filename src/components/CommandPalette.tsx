@@ -27,6 +27,7 @@ import { useData } from "@/lib/data";
 import { THEMES } from "@/lib/themes";
 import { Icon } from "./Icon";
 import { TOGGLE_DONE_EVENT } from "./tasks/TasksTable";
+import { useLayoutPresets } from "./LayoutPresets";
 import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT } from "./focus/TimerProvider";
 
 export const OPEN_PALETTE_EVENT = "palette:open";
@@ -72,6 +73,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
   const path = usePathname();
   const data = useData();
   const { tasks, courses, terms, years, profile, setProfile, insert, setActiveTerm, setTaskStatus, activeTerm } = data;
+  const { presets, active: activePreset, apply: applyPreset } = useLayoutPresets();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -197,6 +199,14 @@ function Palette_({ onClose }: { onClose: () => void }) {
         icon: <LayoutGrid size={15} />,
         run: () => setProfile({ [k]: !profile?.[k] }),
       })),
+      ...presets.map((p) => ({
+        id: `preset-${p.id}`,
+        group: "Layout",
+        label: `Layout: ${p.name}`,
+        hint: p.id === activePreset ? "✓" : undefined,
+        icon: <LayoutGrid size={15} />,
+        run: () => applyPreset(p.id),
+      })),
       ...THEMES.map((t) => ({
         id: `theme-${t.id}`,
         group: "Theme",
@@ -244,7 +254,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
     ];
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, courses, terms, years, profile, activeTerm, path]);
+  }, [tasks, courses, terms, years, profile, activeTerm, path, presets, activePreset, applyPreset]);
 
   const q = query.trim().toLowerCase();
   const results = useMemo(() => {

@@ -56,7 +56,12 @@ export default function CoursesPage() {
             <Plus size={14} /> New year
           </button>
           {year && (
-            <button className="btn text-sm" onClick={() => setImporting(true)} title="Add a course a friend shared">
+            <button
+              className="btn text-sm"
+              onClick={() => setImporting(true)}
+              title="Add a course a friend shared"
+              data-tour="import-courses"
+            >
               <Download size={14} /> Import courses
             </button>
           )}
@@ -97,7 +102,7 @@ function YearView({ year }: { year: Year }) {
                 {p.id === "year" && (
                   <span className="hidden text-xs text-muted sm:inline">· shows in both semesters</span>
                 )}
-                <button className="btn ml-auto py-1 text-xs" onClick={() => setCreating(p.id)}>
+                <button className="btn ml-auto py-1 text-xs" onClick={() => setCreating(p.id)} data-tour="add-course">
                   <Plus size={13} /> Add course
                 </button>
               </div>
@@ -468,7 +473,7 @@ function CourseModal({
   );
 }
 
-/** Creates a share code for a course (name, icon, color and chapter titles; not your progress). */
+/** Creates a share code for a course (name, icon, color, chapters and lessons; not your progress). */
 function ShareButton({ courseId }: { courseId: string }) {
   const { shareCourse } = useData();
   const [code, setCode] = useState<string | null>(null);
@@ -494,7 +499,7 @@ function ShareButton({ courseId }: { courseId: string }) {
     <button
       className="btn"
       disabled={busy}
-      title={err ?? "Get a code so a friend can add this course with its chapters"}
+      title={err ?? "Get a code so a friend can add this course with its chapters and lessons"}
       onClick={async () => {
         setBusy(true);
         try {
@@ -547,8 +552,12 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
     if (!code.trim()) return;
     setBusy(true);
     try {
-      const name = await importSharedCourse(code, yearId, period);
-      setMsg(`Added "${name}" with all its chapters.`);
+      const r = await importSharedCourse(code, yearId, period);
+      const parts = [
+        `${r.chapters} chapter${r.chapters === 1 ? "" : "s"}`,
+        ...(r.lessons ? [`${r.lessons} lesson${r.lessons === 1 ? "" : "s"}`] : []),
+      ];
+      setMsg(`Added "${r.name}" with ${parts.join(" and ")}.`);
       setCode("");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Something went wrong.");
@@ -581,7 +590,7 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
         <>
           <p className="mb-3 text-sm text-muted">
             Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the
-            same course and chapters, with your own progress.
+            same course with its chapters and lessons, with your own progress.
           </p>
           <Field label="Share code">
             <input
