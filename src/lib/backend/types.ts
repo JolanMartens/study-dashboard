@@ -90,12 +90,17 @@ export interface StudyRoom {
   /** Minutes of focus and of break. */
   focus: number;
   brk: number;
-  phase: "focus" | "break";
-  /** When the running phase ends (ms since 1970); null while paused. */
+  /**
+   * "free" is the free timer (a shared stopwatch that counts up). It reuses the same fields, so rooms
+   * need no new database rules: ends_at is the moment the stopwatch read 0:00 (elapsed = now - ends_at)
+   * and remaining is the seconds counted while paused.
+   */
+  phase: "focus" | "break" | "free";
+  /** When the running phase ends (ms since 1970); null while paused. For "free", see phase. */
   ends_at: number | null;
-  /** Seconds left while paused. */
+  /** Seconds left while paused (seconds counted, for "free"). */
   remaining: number;
-  /** Finished focus rounds. */
+  /** Finished focus rounds; for "free", goes up by one each time someone stops and saves. */
   round: number;
   members: Record<string, RoomMember>;
   created_at: string;

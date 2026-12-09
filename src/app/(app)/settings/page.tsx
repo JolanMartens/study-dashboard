@@ -64,6 +64,16 @@ export default function SettingsPage() {
               </button>
             ))}
           </div>
+          {profile?.theme?.startsWith("christmas") && (
+            <div className="mt-3">
+              <Toggle
+                on={profile?.snow !== false}
+                onChange={(v) => setProfile({ snow: v })}
+                label="Falling snow ❄️"
+                hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
+              />
+            </div>
+          )}
         </Row>
         <Row title="Font">
           <div className="flex flex-wrap gap-3">
@@ -128,6 +138,8 @@ export default function SettingsPage() {
         <ContextsSection />
       </Group>
 
+      <TimerSection />
+
       <StartSection />
 
       <PrivacySection />
@@ -140,6 +152,7 @@ const GROUPS = [
   ["appearance", "Appearance"],
   ["dashboard", "Dashboard"],
   ["courses", "Courses & tasks"],
+  ["timer", "Timer"],
   ["start", "Getting started"],
   ["privacy", "Privacy"],
 ] as const;
@@ -307,7 +320,7 @@ function ContextsSection() {
     <Row
       title="Contexts"
       help="The labels you pick for a task, next to your courses. For example Personal, Chores or Lab prep."
-      more="Your courses show up automatically, so you don't need to add them here. Drag to reorder."
+      more="Your courses show up automatically, so you don't need to add them here. Drag to reorder. Tasks in a Sport / exercise context can go in your planner but never count toward your study stats."
     >
       <SortableList
         items={contexts}
@@ -385,6 +398,36 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         <Trash2 size={14} />
       </button>
     </div>
+  );
+}
+
+/** Advanced timer settings: the window that pops up when a focus block or the stopwatch ends. */
+function TimerSection() {
+  const { profile, setProfile } = useData();
+  const review = profile?.session_review !== false;
+  return (
+    <Group id="timer" title="Timer">
+      <Row
+        title="When a session ends"
+        help="Works for the Pomodoro timer, the stopwatch and study rooms."
+        more="Forgot to pause while you ate or chatted? Take that time off before it's saved. Efficiency is your own rating of how well it went; Stats shows when you study best."
+      >
+        <Toggle
+          on={review}
+          onChange={(v) => setProfile({ session_review: v })}
+          label="Let me correct the time I studied"
+          hint="A small window shows the time the timer measured. Change it, or save it as it is. Off saves sessions straight away."
+        />
+        <div className={review ? "" : "pointer-events-none opacity-50"}>
+          <Toggle
+            on={review && profile?.session_efficiency !== false}
+            onChange={(v) => setProfile({ session_efficiency: v })}
+            label="Rate my study efficiency (0-100%)"
+            hint="A red to green slider in the same window. Skip it whenever you like."
+          />
+        </div>
+      </Row>
+    </Group>
   );
 }
 

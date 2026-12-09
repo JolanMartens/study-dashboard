@@ -472,3 +472,100 @@
   --tag-red-bg: #f5d9df;
   --tag-red-fg: #8e2443;
 }
+
+/* Christmas: snowy cream with cranberry red buttons, pine greens and a little gold.
+   The festive extras (snow, lights, emoji) live in globals.css and components/festive. */
+[data-theme="christmas"] {
+  --scheme: light;
+  --bg: #fbf7f1;
+  --surface: #fffefb;
+  --hover: #f4ece2;
+  --line: #ebdfd1;
+  --text: #20342a;
+  --muted: #6e7a70;
+  --accent: #b8242f;
+  --accent-fg: #ffffff;
+  --danger: #c2412d;
+  --title-fill: linear-gradient(90deg, #b8242f, #1f6b45);
+  --flake: #b9d3ea;
+
+  --st-todo-bg: #fbe3e1;
+  --st-todo-fg: #a5222a;
+  --st-todo: #dc3d3d;
+  --st-active-bg: #e4eef8;
+  --st-active-fg: #2a5f91;
+  --st-active: #3f86c8;
+  --st-ready-bg: #e1f1e6;
+  --st-ready-fg: #1f6b45;
+  --st-ready: #2a9259;
+  --st-mastered-bg: #faefcf;
+  --st-mastered-fg: #85620a;
+  --st-mastered: #d9a521;
+
+  --tag-gray-bg: #efebe5;
+  --tag-gray-fg: #625d55;
+  --tag-brown-bg: #f2e5da;
+  --tag-brown-fg: #85553b;
+  --tag-orange-bg: #fae4d1;
+  --tag-orange-fg: #a85a1c;
+  --tag-yellow-bg: #faefcf;
+  --tag-yellow-fg: #85620a;
+  --tag-green-bg: #e1f1e6;
+  --tag-green-fg: #1f6b45;
+  --tag-blue-bg: #e4eef8;
+  --tag-blue-fg: #2a5f91;
+  --tag-purple-bg: #efe5f4;
+  --tag-purple-fg: #6e3f8a;
+  --tag-pink-bg: #f9e1ea;
+  --tag-pink-fg: #9b3360;
+  --tag-red-bg: #fbe3e1;
+  --tag-red-fg: #a5222a;
+}
+
+/* Silent Night: Christmas in the dark, deep pine with red and gold. */
+[data-theme="christmas-night"] {
+  --scheme: dark;
+  --bg: #0e1913;
+  --surface: #14231a;
+  --hover: #1d3225;
+  --line: #24392b;
+  --text: #f2eee4;
+  --muted: #a0b0a3;
+  --accent: #e5484d;
+  --accent-fg: #ffffff;
+  --danger: #f0776a;
+  --title-fill: linear-gradient(90deg, #ff6b6b, #f4c430 55%, #5ccf8a);
+  --flake: #ffffff;
+
+  --st-todo-bg: #42201f;
+  --st-todo-fg: #f8a99a;
+  --st-todo: #ee5f57;
+  --st-active-bg: #1d2c40;
+  --st-active-fg: #a3c3f2;
+  --st-active: #6097e8;
+  --st-ready-bg: #1b3526;
+  --st-ready-fg: #93d6a9;
+  --st-ready: #3fb771;
+  --st-mastered-bg: #3d3218;
+  --st-mastered-fg: #f2d27a;
+  --st-mastered: #e6b53b;
+
+  --tag-gray-bg: #283a2f;
+  --tag-gray-fg: #c4cfc6;
+  --tag-brown-bg: #3f3226;
+  --tag-brown-fg: #ddbba5;
+  --tag-orange-bg: #4b3022;
+  --tag-orange-fg: #f2b07a;
+  --tag-yellow-bg: #463c1c;
+  --tag-yellow-fg: #ead17a;
+  --tag-green-bg: #1f3a2a;
+  --tag-green-fg: #94d6a6;
+  --tag-blue-bg: #1f3349;
+  --tag-blue-fg: #94c4e6;
+  --tag-purple-bg: #392b48;
+  --tag-purple-fg: #cca8ea;
+  --tag-pink-bg: #4a2536;
+  --tag-pink-fg: #f0a8c6;
+  --tag-red-bg: #4d2224;
+  --tag-red-fg: #f6a3a6;
+}

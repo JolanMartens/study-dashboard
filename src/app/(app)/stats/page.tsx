@@ -1,10 +1,11 @@
 "use client";
 
 import { WeekRecap } from "@/components/stats/WeekRecap";
+import { EfficiencyCard } from "@/components/stats/Efficiency";
 import { useMemo, useState } from "react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
-import { dayISO, formatMinutes, streak } from "@/lib/stats";
+import { dayISO, formatMinutes, streak, studyTasks } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 
 const RANGES = [
@@ -40,7 +41,7 @@ function byWeekday(sessions: Session[]) {
 }
 
 export default function StatsPage() {
-  const { sessions, tasks, courses } = useData();
+  const { sessions, tasks, courses, contexts } = useData();
   const [range, setRange] = useState<number>(90);
   const [courseId, setCourseId] = useState<string>("");
 
@@ -58,7 +59,7 @@ export default function StatsPage() {
   const days = byWeekday(filtered);
   const bestHour = hours.indexOf(Math.max(...hours));
   const bestDay = days.indexOf(Math.max(...days));
-  const st = streak(sessions, tasks, 1, false);
+  const st = streak(sessions, studyTasks(tasks, contexts), 1, false);
   const usedCourses = courses.filter((c) => sessions.some((s) => s.course_id === c.id));
 
   return (
@@ -104,6 +105,8 @@ export default function StatsPage() {
           </div>
 
           <WhenChart hours={hours} days={days} bestHour={total ? bestHour : null} bestDay={total ? bestDay : null} />
+
+          <EfficiencyCard sessions={filtered} allMinutes={hours} />
 
           <div className="card mt-6 p-5">
             <h2 className="mb-1 font-semibold">Study days</h2>

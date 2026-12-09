@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Share2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
-import { formatMinutes, weekStart } from "@/lib/stats";
+import { formatMinutes, studyTasks, weekStart } from "@/lib/stats";
 import type { Course } from "@/lib/types";
 import { Icon } from "../Icon";
 
@@ -28,7 +28,7 @@ interface Recap {
 }
 
 function useRecap(from: Date): Recap {
-  const { sessions, chapters, lessons, tasks, courses } = useData();
+  const { sessions, chapters, lessons, tasks: allTasks, courses, contexts } = useData();
   return useMemo(() => {
     const days = Array.from({ length: 7 }, (_, i) => todayISO(new Date(from.getTime() + i * DAY + 3600000)));
     const prevFrom = todayISO(new Date(from.getTime() - 7 * DAY + 3600000));
@@ -38,6 +38,7 @@ function useRecap(from: Date): Recap {
     const prevMinutes = sessions
       .filter((s) => s.date >= prevFrom && s.date < days[0])
       .reduce((a, s) => a + s.minutes, 0);
+    const tasks = studyTasks(allTasks, contexts);
     const inRange = (iso?: string | null) =>
       !!iso && todayISO(new Date(iso)) >= days[0] && todayISO(new Date(iso)) <= days[6];
     const done = chapters.filter((c) => (c.status === "ready" || c.status === "mastered") && inRange(c.status_at));
@@ -67,7 +68,7 @@ function useRecap(from: Date): Recap {
       top,
       bestDay: minutes ? perDay.indexOf(Math.max(...perDay)) : -1,
     };
-  }, [from, sessions, chapters, lessons, tasks, courses]);
+  }, [from, sessions, chapters, lessons, allTasks, courses, contexts]);
 }
 
 function recapText(r: Recap) {

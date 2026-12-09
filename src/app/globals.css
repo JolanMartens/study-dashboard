@@ -48,7 +48,8 @@ body {
   color: var(--text);
 }
 [data-theme="arcade"] .page-title,
-[data-theme="neon"] .page-title {
+[data-theme="neon"] .page-title,
+[data-theme^="christmas"] .page-title {
   background: var(--title-fill);
   -webkit-background-clip: text;
   background-clip: text;
@@ -413,4 +414,136 @@ html[data-density="compact"] .card.p-4 {
     font-size: 1.75rem;
     line-height: 2.1rem;
   }
+}
+
+/* ---------- Christmas themes: festive extras ---------- */
+
+/* An emoji after each page title (data-page is set by the app shell). */
+[data-theme^="christmas"] .page-title::after {
+  display: inline-block;
+  margin-left: 0.35em;
+  color: initial;
+  -webkit-text-fill-color: initial;
+  font-size: 0.85em;
+  animation: festive-bob 3.2s ease-in-out infinite;
+  content: var(--page-emoji, "🎄");
+}
+[data-page="day"] {
+  --page-emoji: "⛄";
+}
+[data-page="courses"] {
+  --page-emoji: "🎁";
+}
+[data-page="timetable"] {
+  --page-emoji: "🔔";
+}
+[data-page="exams"] {
+  --page-emoji: "⭐";
+}
+[data-page="stats"] {
+  --page-emoji: "🦌";
+}
+[data-page="social"] {
+  --page-emoji: "🍪";
+}
+[data-page="settings"] {
+  --page-emoji: "🧦";
+}
+@keyframes festive-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-3px) rotate(-6deg);
+  }
+}
+[data-theme^="christmas"] ::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.festive-flake {
+  position: absolute;
+  top: -12px;
+  border-radius: 9999px;
+  background: var(--flake, #fff);
+  box-shadow: 0 0 4px color-mix(in srgb, var(--flake, #fff) 70%, transparent);
+  animation-name: festive-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+@keyframes festive-fall {
+  to {
+    transform: translate(var(--drift, 0), 105vh);
+  }
+}
+.festive-bulb {
+  display: block;
+  width: 6px;
+  height: 9px;
+  margin-top: 2px;
+  border-radius: 50% 50% 45% 45%;
+  box-shadow: 0 0 6px currentColor;
+  animation: festive-twinkle 2.4s ease-in-out infinite;
+}
+@keyframes festive-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .festive-snow {
+    display: none;
+  }
+  .festive-bulb,
+  [data-theme^="christmas"] .page-title::after {
+    animation: none;
+  }
+}
+@media print {
+  [data-theme^="christmas"] .page-title::after {
+    content: none;
+  }
+}
+
+/* Efficiency slider: red to green */
+.eff-slider {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 10px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, hsl(0 70% 50%), hsl(45 85% 50%) 50%, hsl(120 55% 42%));
+  outline: none;
+  cursor: pointer;
+}
+.eff-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+.eff-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #fff;
+  border: 2px solid var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+.eff-slider.eff-unset {
+  opacity: 0.55;
+}
+.eff-slider.eff-unset::-webkit-slider-thumb {
+  border-style: dashed;
+}
+.eff-slider:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
 }

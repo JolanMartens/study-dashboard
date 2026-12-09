@@ -3,7 +3,18 @@
 import { createContext, useContext, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
-import { CalendarClock, Check, ChevronLeft, ChevronRight, Maximize2, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, restWeekdays } from "@/lib/plan";
@@ -16,6 +27,8 @@ import { Modal, Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 import { useIsPhone } from "@/lib/useIsPhone";
+import { formatEst } from "@/lib/stats";
+import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog } from "./SportDialog";
 
 /**
  * The planner grid, shared by the exam planner and the week planner (My Day).
@@ -294,6 +307,8 @@ export function DayModal({
     month: "long",
   });
   const total = blocks.filter((b) => b.date === date);
+  const estStudy = total.filter((b) => b.kind !== "sport").reduce((a, b) => a + (b.est ?? 0), 0);
+  const estSport = total.filter((b) => b.kind === "sport").reduce((a, b) => a + (b.est ?? 0), 0);
   return (
     <Modal title={title} onClose={onClose} width={620}>
       <div className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted">
@@ -306,6 +321,8 @@ export function DayModal({
         <span className="ml-1">
           {total.length} {total.length === 1 ? "block" : "blocks"} planned
           {total.length > 0 && `, ${total.filter((b) => b.done).length} done`}
+          {estStudy > 0 && ` · ~${formatEst(estStudy)} study`}
+          {estSport > 0 && ` · ~${formatEst(estSport)} sport`}
         </span>
         <label
           className="ml-auto flex items-center gap-1.5 text-sm"
@@ -361,11 +378,13 @@ export function DayModal({
 
 export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
   const { courses, chapters, lessons, exams, update, remove, toggleBlockDone } = useData();
+  const [editing, setEditing] = useState(false);
+  const sport = block.kind === "sport";
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
-  const exam = exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
-  const color = course?.color ?? "gray";
+  const exam = sport ? undefined : exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
+  const color = sport ? SPORT_COLOR : (course?.color ?? "gray");
   return (
     <div className="flex items-start gap-3 rounded-lg border border-line p-2.5">
       <button
@@ -380,9 +399,11 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
         {block.done && <Check size={12} strokeWidth={3} />}
       </button>
       <div className="min-w-0 flex-1">
-        <div className={`font-medium ${block.done ? "text-muted line-through" : ""}`}>
+        <div className={`flex items-center gap-1.5 font-medium ${block.done ? "text-muted line-through" : ""}`}>
+          {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={16} />}
           {blockLabel(block, course, chapter, lesson)}
         </div>
+        {sport && block.note && <p className="mt-0.5 whitespace-pre-line text-sm text-muted">{block.note}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
           <span className="tag" style={{ background: tagBg(color), color: tagFg(color) }}>
             {block.kind === "review" ? (
@@ -391,6 +412,8 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               </>
             ) : block.kind === "study" ? (
               "Study"
+            ) : sport ? (
+              "Sport · not in stats"
             ) : (
               "Other"
             )}
@@ -412,7 +435,17 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               );
             })()}
         </div>
+        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
+          <span>Takes about</span>
+          <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
+        </div>
       </div>
+      {sport && (
+        <button className="icon-btn" title="Edit" onClick={() => setEditing(true)}>
+          <Pencil size={13} />
+        </button>
+      )}
+      {editing && <SportDialog date={block.date} slot={block.slot} block={block} onClose={() => setEditing(false)} />}
       {slots.length > 1 && (
         <select
           className="input w-auto py-0.5 text-xs"
@@ -442,6 +475,7 @@ export function celebrate(status: string | null, el: HTMLElement) {
 
 export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined, lesson?: Lesson) {
   if (b.kind === "custom") return b.text || "Something else";
+  if (b.kind === "sport") return b.text || "Sport";
   if (chapter) return chapter.title;
   if (lesson) return lesson.title;
   return course ? "Whole course" : "Chapter";
@@ -454,7 +488,8 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
-  const color = course?.color ?? "gray";
+  const sport = block.kind === "sport";
+  const color = sport ? SPORT_COLOR : (course?.color ?? "gray");
   return (
     <div
       ref={setNodeRef}
@@ -481,14 +516,18 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
       </button>
       <div
         className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
-        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}`}
+        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
       >
         <div className={`font-medium ${compact ? "truncate" : ""}`}>
+          {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
           {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
           {block.kind === "review" ? "Review: " : ""}
           {blockLabel(block, course, chapter, lesson)}
         </div>
-        {course && block.kind !== "custom" && !compact && <div className="truncate opacity-75">{course.name}</div>}
+        {course && block.kind !== "custom" && !sport && !compact && (
+          <div className="truncate opacity-75">{course.name}</div>
+        )}
+        {block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
       </div>
       <button
         onPointerDown={(e) => e.stopPropagation()}
@@ -513,6 +552,8 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
   const [courseId, setCourseId] = useState<string>(nextExam?.course_id ?? courses[0]?.id ?? "");
   const [review, setReview] = useState(false);
   const [text, setText] = useState("");
+  const [est, setEst] = useState<number | null>(null);
+  const [sportOpen, setSportOpen] = useState(false);
   const examCourseIds = [...new Set(exams.map((e) => e.course_id).filter(Boolean))] as string[];
   const courseList = [
     ...courses.filter((c) => examCourseIds.includes(c.id)),
@@ -529,124 +570,145 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
       course_id: null,
       chapter_id: null,
       ...(kind === "week" ? { plan: "week" as const } : {}),
+      ...(est != null && { est }),
       ...b,
     });
     close();
   };
 
   return (
-    <Popover
-      width={320}
-      trigger={({ toggle, open }) =>
-        labeled ? (
-          <button onClick={toggle} className="btn px-2 py-0.5 text-xs">
-            <Plus size={12} /> Add
-          </button>
-        ) : (
-          <button
-            onClick={toggle}
-            className={`flex h-5 min-w-5 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
-              open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
-            }`}
-            title="Plan something"
-            aria-label={`Plan something on ${date}`}
-          >
-            <Plus size={14} />
-          </button>
-        )
-      }
-    >
-      {(close) => (
-        <div className="p-1.5">
-          <select className="input mb-2 py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-            {courseList.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-                {examCourseIds.includes(c.id) ? " · exam" : ""}
-              </option>
-            ))}
-          </select>
-          <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
-            {[false, true].map((r) => (
-              <button
-                key={String(r)}
-                onClick={() => setReview(r)}
-                className={`rounded px-2 py-1 ${review === r ? "bg-hover font-medium" : "text-muted"}`}
-              >
-                {r ? "Review" : "Study"}
-              </button>
-            ))}
-          </div>
-          {what === "both" && (
+    <>
+      <Popover
+        width={320}
+        trigger={({ toggle, open }) =>
+          labeled ? (
+            <button onClick={toggle} className="btn px-2 py-0.5 text-xs">
+              <Plus size={12} /> Add
+            </button>
+          ) : (
+            <button
+              onClick={toggle}
+              className={`flex h-5 min-w-5 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
+                open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
+              }`}
+              title="Plan something"
+              aria-label={`Plan something on ${date}`}
+            >
+              <Plus size={14} />
+            </button>
+          )
+        }
+      >
+        {(close) => (
+          <div className="p-1.5">
+            <select className="input mb-2 py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
+              {courseList.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                  {examCourseIds.includes(c.id) ? " · exam" : ""}
+                </option>
+              ))}
+            </select>
             <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
-              {[false, true].map((l) => (
+              {[false, true].map((r) => (
                 <button
-                  key={String(l)}
-                  onClick={() => setPickLessons(l)}
-                  className={`rounded px-2 py-1 ${pickLessons === l ? "bg-hover font-medium" : "text-muted"}`}
+                  key={String(r)}
+                  onClick={() => setReview(r)}
+                  className={`rounded px-2 py-1 ${review === r ? "bg-hover font-medium" : "text-muted"}`}
                 >
-                  {l ? "Lessons" : "Chapters"}
+                  {r ? "Review" : "Study"}
                 </button>
               ))}
             </div>
-          )}
-          <div className="max-h-60 overflow-y-auto">
-            <button
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-              onClick={() => add({ course_id: courseId, kind: review ? "review" : "study" }, close)}
-            >
-              <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
-              {review ? "Review the whole course" : "Whole course"}
-            </button>
-            {showLessons && lessonList.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-muted">
-                This course has no lessons yet. Add them on its course card.
-              </p>
+            {what === "both" && (
+              <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
+                {[false, true].map((l) => (
+                  <button
+                    key={String(l)}
+                    onClick={() => setPickLessons(l)}
+                    className={`rounded px-2 py-1 ${pickLessons === l ? "bg-hover font-medium" : "text-muted"}`}
+                  >
+                    {l ? "Lessons" : "Chapters"}
+                  </button>
+                ))}
+              </div>
             )}
-            {showLessons &&
-              lessonList.map((l) => (
-                <button
-                  key={l.id}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                  onClick={() =>
-                    add({ course_id: courseId, lesson_id: l.id, kind: review ? "review" : "study" }, close)
+            <div className="max-h-60 overflow-y-auto">
+              <button
+                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                onClick={() => add({ course_id: courseId, kind: review ? "review" : "study" }, close)}
+              >
+                <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
+                {review ? "Review the whole course" : "Whole course"}
+              </button>
+              {showLessons && lessonList.length === 0 && (
+                <p className="px-2 py-1.5 text-xs text-muted">
+                  This course has no lessons yet. Add them on its course card.
+                </p>
+              )}
+              {showLessons &&
+                lessonList.map((l) => (
+                  <button
+                    key={l.id}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                    onClick={() =>
+                      add({ course_id: courseId, lesson_id: l.id, kind: review ? "review" : "study" }, close)
+                    }
+                  >
+                    <LessonStatusLabel status={l.status} />
+                    <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                    {l.date && <span className="text-xs text-muted">{formatLessonDate(l.date)}</span>}
+                  </button>
+                ))}
+              {!showLessons &&
+                list.map((ch) => (
+                  <button
+                    key={ch.id}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
+                    onClick={() =>
+                      add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
+                    }
+                  >
+                    <ChapterStatusLabel status={ch.status} />
+                    <span className="min-w-0 flex-1 truncate">{ch.title}</span>
+                  </button>
+                ))}
+            </div>
+            <div className="mt-2 border-t border-line pt-2">
+              <input
+                className="input py-1 text-sm"
+                placeholder="Something else… (press Enter)"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && text.trim()) {
+                    add({ kind: "custom", text: text.trim(), course_id: null }, close);
+                    setText("");
                   }
-                >
-                  <LessonStatusLabel status={l.status} />
-                  <span className="min-w-0 flex-1 truncate">{l.title}</span>
-                  {l.date && <span className="text-xs text-muted">{formatLessonDate(l.date)}</span>}
-                </button>
-              ))}
-            {!showLessons &&
-              list.map((ch) => (
-                <button
-                  key={ch.id}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                  onClick={() =>
-                    add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
-                  }
-                >
-                  <ChapterStatusLabel status={ch.status} />
-                  <span className="min-w-0 flex-1 truncate">{ch.title}</span>
-                </button>
-              ))}
+                }}
+              />
+            </div>
+            <div className="mt-2 flex items-center gap-1.5 text-xs text-muted">
+              <span className="shrink-0">Takes</span>
+              <EstPicker compact value={est} onChange={setEst} />
+            </div>
+            {kind === "week" && (
+              <button
+                className="mt-2 flex w-full items-center gap-2 rounded-md border border-dashed border-line px-2 py-1.5 text-left text-sm hover:bg-hover"
+                onClick={() => {
+                  close();
+                  setSportOpen(true);
+                }}
+              >
+                <span aria-hidden>{DEFAULT_SPORT_ICON}</span>
+                Sport or exercise…
+                <span className="ml-auto text-[11px] text-muted">not in stats</span>
+              </button>
+            )}
           </div>
-          <div className="mt-2 border-t border-line pt-2">
-            <input
-              className="input py-1 text-sm"
-              placeholder="Something else… (press Enter)"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && text.trim()) {
-                  add({ kind: "custom", text: text.trim(), course_id: null }, close);
-                  setText("");
-                }
-              }}
-            />
-          </div>
-        </div>
-      )}
-    </Popover>
+        )}
+      </Popover>
+      {sportOpen && <SportDialog date={date} slot={slot} onClose={() => setSportOpen(false)} />}
+    </>
   );
 }

@@ -13,9 +13,12 @@ import {
   ChevronRight,
   Activity,
   Settings2,
+  Pencil,
   Trash2,
+  Clock,
 } from "lucide-react";
 import { useData } from "@/lib/data";
+import type { PlanBlock } from "@/lib/types";
 import { todayISO } from "@/lib/dates";
 import { addDays, slotsFor } from "@/lib/plan";
 import { tagBg, tagFg } from "@/lib/constants";
@@ -24,7 +27,10 @@ import { Icon } from "@/components/Icon";
 import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
 import { ANIMALS } from "@/components/day/Bunny";
 import { SlotEditor } from "@/components/planner/SlotEditor";
-import { LESSON_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
+import { LESSON_DRAG, SPORT_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
+import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog } from "@/components/planner/SportDialog";
+import { formatEst } from "@/lib/stats";
+import { useFestive } from "@/components/festive/Festive";
 import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
 import {
   AddBlock,
@@ -110,7 +116,12 @@ function Today() {
   }, [profile?.day_rollover, blocks, today, update]);
 
   const { groups, all } = useDayItems(date);
+  const festive = useFestive();
   const isDone = isItemDone;
+  // Estimated time still to go today (sport separate: it isn't study time).
+  const openBlocks = all.flatMap((i) => (i.kind === "block" && !i.block.done ? [i.block] : []));
+  const estStudy = openBlocks.filter((b) => b.kind !== "sport").reduce((a, b) => a + (b.est ?? 0), 0);
+  const estSport = openBlocks.filter((b) => b.kind === "sport").reduce((a, b) => a + (b.est ?? 0), 0);
   const done = all.filter(isDone).length;
   const progressItems: ProgressItem[] = all.map((i) => {
     const courseId = i.kind === "block" ? i.block.course_id : i.task.course_id;
@@ -118,8 +129,8 @@ function Today() {
     return {
       id: i.kind === "block" ? i.block.id : i.task.id,
       done: isDone(i),
-      color: course?.color ?? null,
-      label: course?.name,
+      color: i.kind === "block" && i.block.kind === "sport" ? SPORT_COLOR : (course?.color ?? null),
+      label: i.kind === "block" && i.block.kind === "sport" ? i.block.text || "Sport" : course?.name,
     };
   });
 
@@ -149,12 +160,24 @@ function Today() {
           grassOn={!profile?.day_grass_off && profile?.day_grass !== "off"}
           animal={profile?.day_animal ?? "bunny"}
         />
-        <div className="mt-1.5 text-xs text-muted">
-          {all.length === 0
-            ? "Nothing planned yet. Add something below or plan ahead in the Planner."
-            : done === all.length
-              ? "All done for today. Nice work."
-              : `${all.length - done} to go`}
+        <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted">
+          <span>
+            {all.length === 0
+              ? `Nothing planned yet. Add something below or plan ahead in the Planner.${festive ? " ☃️" : ""}`
+              : done === all.length
+                ? festive
+                  ? "All done for today 🎁 Time for hot chocolate ☕"
+                  : "All done for today. Nice work."
+                : `${all.length - done} to go`}
+          </span>
+          {(estStudy > 0 || estSport > 0) && (
+            <span className="flex items-center gap-1" title="Estimated time for what's left">
+              <Clock size={11} />
+              {estStudy > 0 && `~${formatEst(estStudy)} of study left`}
+              {estStudy > 0 && estSport > 0 && " · "}
+              {estSport > 0 && `${festive ? "⛷️" : "🏃"} ${formatEst(estSport)} sport`}
+            </span>
+          )}
         </div>
       </div>
 
@@ -179,7 +202,7 @@ function Today() {
                   {g.id === "planned" && (
                     <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted">
                       <AddBlock date={date} slot={0} labeled />
-                      <span>a chapter, lesson or anything else</span>
+                      <span>a chapter, lesson, sport or anything else</span>
                     </div>
                   )}
                 </div>
@@ -199,7 +222,7 @@ function Today() {
 }
 
 function Row({ item, date }: { item: Item; date: string }) {
-  const { courses, chapters, lessons, profile, toggleBlockDone, setTaskStatus, update, remove } = useData();
+  const { courses, profile, setTaskStatus } = useData();
   const slots = slotsFor(profile, item.kind === "block" && item.source === "planned" ? "week" : "exam");
 
   if (item.kind === "task") {
@@ -228,18 +251,71 @@ function Row({ item, date }: { item: Item; date: string }) {
     );
   }
 
-  const b = item.block;
+  return <BlockRow block={item.block} slots={slots} />;
+}
+
+function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
+  const { courses, chapters, lessons, toggleBlockDone, update, remove } = useData();
+  const [editing, setEditing] = useState(false);
   const course = courses.find((c) => c.id === b.course_id);
   const chapter = chapters.find((c) => c.id === b.chapter_id);
   const lesson = lessons.find((l) => l.id === b.lesson_id);
+  const sport = b.kind === "sport";
   return (
     <div className="group flex items-center gap-3 px-3 py-2 text-sm">
       <Tick done={b.done} onClick={(el) => celebrate(toggleBlockDone(b), el)} />
+      {sport && <Icon value={b.icon || DEFAULT_SPORT_ICON} size={16} />}
       <span className={`min-w-0 flex-1 truncate ${b.done ? "text-muted line-through" : ""}`}>
         {b.kind === "review" && <span className="text-muted">Review: </span>}
         {blockLabel(b, course, chapter, lesson)}
+        {sport && b.note && <span className="ml-2 text-xs text-muted no-underline">{b.note}</span>}
       </span>
-      {course && b.kind !== "custom" && <CourseTag course={course} />}
+      {sport && (
+        <span
+          className="tag hidden shrink-0 sm:inline-flex"
+          style={{ background: tagBg(SPORT_COLOR), color: tagFg(SPORT_COLOR) }}
+          title="Sport never counts toward your study stats"
+        >
+          Sport
+        </span>
+      )}
+      {course && b.kind !== "custom" && !sport && <CourseTag course={course} />}
+      <Popover
+        width={300}
+        align="right"
+        trigger={({ toggle }) =>
+          b.est != null ? (
+            <button onClick={toggle} className="rounded px-1 text-xs text-muted hover:bg-hover hover:text-text">
+              <EstBadge minutes={b.est} />
+            </button>
+          ) : (
+            <button
+              onClick={toggle}
+              className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
+              title="How long will it take?"
+            >
+              <Clock size={13} />
+            </button>
+          )
+        }
+      >
+        {() => (
+          <div className="p-2 text-sm">
+            <div className="mb-1.5 font-medium">How long will it take?</div>
+            <EstPicker value={b.est} onChange={(est) => update("blocks", b.id, { est })} />
+          </div>
+        )}
+      </Popover>
+      {sport && (
+        <button
+          className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
+          title="Edit"
+          onClick={() => setEditing(true)}
+        >
+          <Pencil size={13} />
+        </button>
+      )}
+      {editing && <SportDialog date={b.date} slot={b.slot} block={b} onClose={() => setEditing(false)} />}
       {slots.length > 1 && (
         <span className="shrink-0 text-xs text-muted">{slots[Math.min(b.slot, slots.length - 1)]}</span>
       )}
@@ -298,7 +374,8 @@ const shortDate = (iso: string) =>
 // ---------------------------------------------------------------------
 
 function WeekPlanner() {
-  const { profile, setProfile, blocks, update, insert, lessons, tasks } = useData();
+  const { profile, setProfile, blocks, update, insert, lessons, tasks, contexts } = useData();
+  const [sportAt, setSportAt] = useState<{ date: string; slot: number } | null>(null);
   const view = profile?.week_view ?? "week";
   const [dragging, setDragging] = useState<string | null>(null);
   const lifted = useToPlanEntry(dragging);
@@ -352,10 +429,23 @@ function WeekPlanner() {
       if (l) insert("blocks", { ...base, kind: "study", course_id: l.course_id, lesson_id: l.id });
       return;
     }
+    if (id === SPORT_DRAG) {
+      setSportAt({ date, slot: base.slot });
+      return;
+    }
     if (id.startsWith(TASK_DRAG)) {
       const t = tasks.find((x) => x.id === id.slice(TASK_DRAG.length));
+      // A task in a Sport / exercise context becomes a sport block (kept out of your study stats).
+      const sportCtx = t && contexts.find((c) => c.id === t.context_id && c.type === "sport");
       if (t)
-        insert("blocks", { ...base, kind: "custom", text: t.title, course_id: t.course_id ?? null, task_id: t.id });
+        insert("blocks", {
+          ...base,
+          kind: sportCtx ? "sport" : "custom",
+          text: t.title,
+          course_id: t.course_id ?? null,
+          task_id: t.id,
+          ...(sportCtx && { icon: sportCtx.icon }),
+        });
       return;
     }
     const b = blocks.find((x) => x.id === e.active.id);
@@ -381,7 +471,7 @@ function WeekPlanner() {
         </button>
         <span className="font-semibold">{label}</span>
         <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too.">
-          Plan the chapters, lessons and tasks you want to get to this week. Drag blocks to move them.
+          Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
         </Help>
         <button
           className={`btn ml-auto ${panel ? "bg-hover" : ""}`}
@@ -422,6 +512,7 @@ function WeekPlanner() {
         <DragOverlay dropAnimation={null}>{lifted && <ToPlanCard entry={lifted} lifted />}</DragOverlay>
       </DndContext>
       {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
+      {sportAt && <SportDialog date={sportAt.date} slot={sportAt.slot} onClose={() => setSportAt(null)} />}
     </section>
   );
 }

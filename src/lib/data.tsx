@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
-import { minutesOn, streak, weekMinutes } from "./stats";
+import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
 import { NEXT_CHAPTER_STATUS } from "./constants";
 import type { ParsedCourse } from "./importText";
 import { applyDensity, applyFont, applyIconWeight, applyTheme } from "./themes";
@@ -94,7 +94,8 @@ interface DataApi extends State {
   signOut: () => Promise<void>;
   /** Changes a task's status; finishing a recurring task creates the next one. */
   setTaskStatus: (task: Task, status: Task["status"]) => void;
-  addSession: (minutes: number, courseId: string | null) => void;
+  /** Saves study time. `efficiency` is your own 0-100 rating, if you gave one. */
+  addSession: (minutes: number, courseId: string | null, efficiency?: number | null) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   setStudying: (info: { courseId: string | null; until: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
@@ -567,13 +568,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addSession = useCallback(
-    (minutes: number, courseId: string | null) => {
+    (minutes: number, courseId: string | null, efficiency?: number | null) => {
       if (minutes <= 0) return;
       insert("sessions", {
         course_id: courseId,
         minutes: Math.round(minutes),
         date: todayISO(),
         ended_at: new Date().toISOString(),
+        ...(efficiency != null && { efficiency: Math.round(Math.max(0, Math.min(100, efficiency))) }),
       });
     },
     [insert],
@@ -853,7 +855,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         studying,
         weekMinutes: weekMinutes(s.sessions),
         todayMinutes: minutesOn(s.sessions, today),
-        streak: streak(s.sessions, s.tasks).days,
+        streak: streak(s.sessions, studyTasks(s.tasks, s.contexts)).days,
         courses: [...s.courses]
           .sort(bySort)
           .slice(0, 30)

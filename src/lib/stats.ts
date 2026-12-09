@@ -1,5 +1,5 @@
 import { todayISO } from "./dates";
-import type { Session, Task } from "./types";
+import type { Context, PlanBlock, Session, Task } from "./types";
 
 const DAY = 86400000;
 export const dayISO = (offset: number) => todayISO(new Date(Date.now() + offset * DAY));
@@ -47,4 +47,46 @@ export function formatMinutes(m: number) {
   const h = Math.floor(m / 60);
   const r = m % 60;
   return r ? `${h}h ${r}m` : `${h}h`;
+}
+
+/** Tasks in a Sport / exercise context. They live in your planner but never count as studying. */
+export function isSportTask(t: Pick<Task, "context_id">, contexts: Context[]) {
+  return !!t.context_id && contexts.some((c) => c.id === t.context_id && c.type === "sport");
+}
+/** Your tasks without the sport ones, for anything that counts study work. */
+export function studyTasks(tasks: Task[], contexts: Context[]) {
+  const sport = new Set(contexts.filter((c) => c.type === "sport").map((c) => c.id));
+  return sport.size ? tasks.filter((t) => !t.context_id || !sport.has(t.context_id)) : tasks;
+}
+/** A planner block that is exercise: a sport block, or a block made from a sport task. */
+export function isSportBlock(b: PlanBlock, tasks: Task[], contexts: Context[]) {
+  if (b.kind === "sport") return true;
+  if (!b.task_id) return false;
+  const t = tasks.find((x) => x.id === b.task_id);
+  return !!t && isSportTask(t, contexts);
+}
+
+/** Average efficiency (0-100) of sessions you rated, weighted by their length; null if none are rated. */
+export function avgEfficiency(sessions: Session[]) {
+  let w = 0;
+  let sum = 0;
+  for (const s of sessions)
+    if (s.efficiency != null) {
+      w += s.minutes;
+      sum += s.minutes * s.efficiency;
+    }
+  return w ? sum / w : null;
+}
+
+/** Red (0%) through yellow to green (100%). */
+export function efficiencyColor(pct: number) {
+  const hue = Math.round(Math.max(0, Math.min(100, pct)) * 1.2);
+  return `hsl(${hue} 70% 45%)`;
+}
+
+/** "45m", "2h", "1h 30m": short, for estimates. */
+export function formatEst(m: number) {
+  const h = Math.floor(m / 60);
+  const r = Math.round(m % 60);
+  return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
 }

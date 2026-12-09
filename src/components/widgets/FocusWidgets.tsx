@@ -7,7 +7,7 @@ import { ModeSwitch, TimerButtons } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { tagFg } from "@/lib/constants";
-import { dayISO, formatMinutes, minutesOn, streak, weekStart } from "@/lib/stats";
+import { dayISO, formatMinutes, isSportBlock, minutesOn, streak, studyTasks, weekStart } from "@/lib/stats";
 import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
 import { ColorPicker, Field } from "../ui";
@@ -113,11 +113,11 @@ export function PomodoroEditor({ widget }: { widget: Widget }) {
 // =====================================================================
 
 export function StreakWidget({ widget }: { widget: Widget }) {
-  const { sessions, tasks } = useData();
+  const { sessions, tasks, contexts } = useData();
   const cfg = widget.config as WidgetConfigs["streak"];
   const s = useMemo(
-    () => streak(sessions, tasks, cfg.minMinutes ?? 1, cfg.countTasks ?? true),
-    [sessions, tasks, cfg.minMinutes, cfg.countTasks],
+    () => streak(sessions, studyTasks(tasks, contexts), cfg.minMinutes ?? 1, cfg.countTasks ?? true),
+    [sessions, tasks, contexts, cfg.minMinutes, cfg.countTasks],
   );
   const days = Array.from({ length: 7 }, (_, i) => dayISO(i - 6));
 
@@ -295,9 +295,11 @@ const METRICS: { id: GoalMetric; label: string; unit: string; def: number }[] = 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 function useGoalValue(metric: GoalMetric) {
-  const { sessions, tasks, chapters, lessons, blocks } = useData();
+  const { sessions, tasks: allTasks, chapters, lessons, blocks, contexts } = useData();
   return useCallback(
     (date: string): number => {
+      // Sport tasks and sport blocks aren't study work, so they never count toward a goal.
+      const tasks = studyTasks(allTasks, contexts);
       const on = (at?: string | null) => !!at && todayISO(new Date(at)) === date;
       const tasksDone = () => tasks.filter((t) => on(t.completed_at)).length;
       const chaptersUp = () => chapters.filter((c) => c.status !== "todo" && on(c.status_at)).length;
@@ -311,7 +313,9 @@ function useGoalValue(metric: GoalMetric) {
           return tasksDone() + chaptersUp() + lessonsUp();
         case "myday_done":
           // Planned and exam plan blocks ticked off on that day, plus tasks you finished that day.
-          return blocks.filter((b) => b.date === date && b.done).length + tasksDone();
+          return (
+            blocks.filter((b) => b.date === date && b.done && !isSportBlock(b, allTasks, contexts)).length + tasksDone()
+          );
         case "focus_minutes":
           return minutesOn(sessions, date);
         case "pomodoros":
@@ -329,7 +333,7 @@ function useGoalValue(metric: GoalMetric) {
           return 0;
       }
     },
-    [metric, sessions, tasks, chapters, lessons, blocks],
+    [metric, sessions, allTasks, contexts, chapters, lessons, blocks],
   );
 }
 

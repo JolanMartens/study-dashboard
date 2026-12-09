@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, Check, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
+import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
@@ -30,7 +30,7 @@ function isStudying(p: PublicProfile, now: number) {
 }
 
 export default function SocialPage() {
-  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks } = useData();
+  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts } = useData();
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -73,7 +73,7 @@ export default function SocialPage() {
     photoURL: user?.photoURL ?? null,
     weekMinutes: weekMinutes(sessions),
     todayMinutes: minutesOn(sessions, todayISO()),
-    streak: streak(sessions, tasks).days,
+    streak: streak(sessions, studyTasks(tasks, contexts)).days,
   };
   const board = [me, ...friends].sort((a, b) => b.weekMinutes - a.weekMinutes);
   const studyingNow = friends.filter((f) => isStudying(f, now));

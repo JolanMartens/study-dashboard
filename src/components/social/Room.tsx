@@ -3,9 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
+import { useSaveSession } from "@/components/focus/SessionReview";
 
 /**
- * Study rooms: friends share one focus timer. The room lives in the database
+ * Study rooms: friends share one focus timer (Pomodoro) or one free timer that counts up. The room lives in the database
  * (rooms/{code}); everyone in it sees the same countdown and anyone in the
  * room can start, pause or skip. Each person's focus time is saved in their
  * own account, like the normal focus timer.
@@ -38,14 +39,22 @@ interface RoomApi {
   left: number;
   total: number;
   running: boolean;
+  /** Pomodoro (focus and break) or the free timer (counts up until someone stops it). */
+  mode: "pomodoro" | "free";
+  /** Free timer: seconds counted so far. */
+  elapsed: number;
   here: { uid: string; name: string; photoURL: string | null }[];
-  create: (name: string, focus: number, brk: number) => Promise<void>;
+  create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free") => Promise<void>;
   join: (code: string) => Promise<boolean>;
   leave: () => Promise<void>;
   start: () => void;
   pause: () => void;
   skip: () => void;
   setLengths: (focus: number, brk: number) => void;
+  /** Switches the whole room between Pomodoro and the free timer. */
+  setMode: (mode: "pomodoro" | "free") => void;
+  /** Free timer: everyone's time is saved and the timer goes back to 0:00. */
+  stop: () => void;
 }
 
 const Ctx = createContext<RoomApi | null>(null);
@@ -56,7 +65,8 @@ export function useRoom() {
 }
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
-  const { user, profile, setProfile, addSession } = useData();
+  const { user, profile, setProfile } = useData();
+  const saveSession = useSaveSession();
   const code = profile?.room_code ?? null;
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,8 +79,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const a = acc.current;
     const mins = a.ms / 60000;
     acc.current = { ms: 0, since: null };
-    if (mins >= 1) addSession(Math.round(mins), null);
-  }, [addSession]);
+    if (mins >= 1) saveSession(Math.round(mins), null, "room");
+  }, [saveSession]);
 
   // Follow the room.
   useEffect(() => {
@@ -81,15 +91,18 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         const prev = roomRef.current;
         const t = Date.now();
         const a = acc.current;
-        if (prev && prev.phase === "focus" && prev.ends_at && a.since !== null) {
-          a.ms += Math.max(0, Math.min(t, prev.ends_at) - a.since);
+        if (prev && (prev.phase === "focus" || prev.phase === "free") && prev.ends_at && a.since !== null) {
+          a.ms += Math.max(0, (prev.phase === "focus" ? Math.min(t, prev.ends_at) : t) - a.since);
           a.since = null;
         }
         if (prev && r && prev.phase !== r.phase) {
-          if (prev.phase === "focus") flushFocus();
-          chime();
+          if (prev.phase === "focus" || prev.phase === "free") flushFocus();
+          if (prev.phase !== "free" && r.phase !== "free") chime();
+        } else if (prev && r && prev.phase === "free" && r.round !== prev.round) {
+          // Someone stopped the free timer: save what you studied.
+          flushFocus();
         }
-        if (r && r.phase === "focus" && r.ends_at) a.since = t;
+        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) a.since = t;
         roomRef.current = r;
         setRoom(r);
         setError(r ? null : "This room was closed.");
@@ -121,7 +134,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const n = Date.now();
       setNow(n);
       const r = roomRef.current;
-      if (r?.ends_at && n >= r.ends_at) {
+      if (r?.ends_at && r.phase !== "free" && n >= r.ends_at) {
         const toBreak = r.phase === "focus";
         getBackend()
           .advanceRoom(
@@ -138,8 +151,12 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   }, [code]);
 
   const running = !!room?.ends_at;
-  const total = room ? (room.phase === "focus" ? room.focus : room.brk) * 60 : 0;
-  const left = room ? (room.ends_at ? Math.max(0, Math.round((room.ends_at - now) / 1000)) : room.remaining) : 0;
+  const free = room?.phase === "free";
+  const total = room && !free ? (room.phase === "focus" ? room.focus : room.brk) * 60 : 0;
+  const left =
+    room && !free ? (room.ends_at ? Math.max(0, Math.round((room.ends_at - now) / 1000)) : room.remaining) : 0;
+  const elapsed =
+    room && free ? (room.ends_at ? Math.max(0, Math.floor((now - room.ends_at) / 1000)) : room.remaining) : 0;
   const here = room
     ? Object.entries(room.members)
         .filter(([, m]) => now - m.seen < HERE_MS)
@@ -160,17 +177,19 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     left,
     total,
     running,
+    mode: free ? "free" : "pomodoro",
+    elapsed,
     here,
-    async create(name, focus, brk) {
+    async create(name, focus, brk, mode = "pomodoro") {
       if (!user) return;
       const c = await getBackend().createRoom({
         owner: user.uid,
         name: (name.trim() || "Study room").slice(0, 60),
         focus,
         brk,
-        phase: "focus",
+        phase: mode === "free" ? "free" : "focus",
         ends_at: null,
-        remaining: focus * 60,
+        remaining: mode === "free" ? 0 : focus * 60,
         round: 0,
         members: { [user.uid]: { name: user.name || "Friend", photoURL: user.photoURL, seen: Date.now() } },
         created_at: new Date().toISOString(),
@@ -198,7 +217,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       if (!code || !user) return;
       const r = roomRef.current;
       const a = acc.current;
-      if (r?.phase === "focus" && a.since !== null) a.ms += Date.now() - a.since;
+      if ((r?.phase === "focus" || r?.phase === "free") && a.since !== null) a.ms += Date.now() - a.since;
       flushFocus();
       setProfile({ room_code: null, room_invite: null });
       setRoom(null);
@@ -212,14 +231,26 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     start() {
       if (!room || room.ends_at) return;
+      if (room.phase === "free") return update({ ends_at: Date.now() - room.remaining * 1000 });
       update({ ends_at: Date.now() + room.remaining * 1000 });
     },
     pause() {
       if (!room?.ends_at) return;
+      if (room.phase === "free")
+        return update({ ends_at: null, remaining: Math.max(0, Math.floor((Date.now() - room.ends_at) / 1000)) });
       update({ ends_at: null, remaining: Math.max(1, Math.round((room.ends_at - Date.now()) / 1000)) });
     },
+    stop() {
+      if (!room || room.phase !== "free") return;
+      update({ ends_at: null, remaining: 0, round: room.round + 1 });
+    },
+    setMode(mode) {
+      if (!room || (mode === "free") === (room.phase === "free")) return;
+      if (mode === "free") update({ phase: "free", ends_at: null, remaining: 0 });
+      else update({ phase: "focus", ends_at: null, remaining: room.focus * 60 });
+    },
     skip() {
-      if (!room) return;
+      if (!room || room.phase === "free") return;
       if (room.phase === "focus")
         update({
           phase: "break",
@@ -234,7 +265,9 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const f = Math.min(180, Math.max(1, focus));
       const b = Math.min(60, Math.max(1, brk));
       update(
-        room.ends_at ? { focus: f, brk: b } : { focus: f, brk: b, remaining: (room.phase === "focus" ? f : b) * 60 },
+        room.ends_at || room.phase === "free"
+          ? { focus: f, brk: b }
+          : { focus: f, brk: b, remaining: (room.phase === "focus" ? f : b) * 60 },
       );
     },
   };
@@ -285,6 +318,64 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
         {mm}:{ss}
+      </text>
+    </svg>
+  );
+}
+
+/** The room's free timer: hours and minutes big, seconds small; the ring fills once per hour. */
+export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
+  const { elapsed: e } = useRoom();
+  const pct = (e % 3600) / 3600;
+  const c = size / 2;
+  const R = c - stroke / 2 - 1;
+  const C = 2 * Math.PI * R;
+  const h = Math.floor(e / 3600);
+  const m = Math.floor((e % 3600) / 60);
+  const sec = e % 60;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className="shrink-0"
+      role="img"
+      aria-label={`${h} hours ${m} minutes`}
+    >
+      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
+      <circle
+        cx={c}
+        cy={c}
+        r={R}
+        fill="none"
+        stroke="var(--accent)"
+        strokeWidth={stroke}
+        strokeLinecap="round"
+        strokeDasharray={C}
+        strokeDashoffset={C * (1 - pct)}
+        transform={`rotate(-90 ${c} ${c})`}
+        style={{ transition: "stroke-dashoffset .5s linear" }}
+      />
+      <text
+        x={c}
+        y={c + size * 0.04}
+        textAnchor="middle"
+        fontSize={size * 0.19}
+        fontWeight="700"
+        fill="var(--text)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {h}:{String(m).padStart(2, "0")}
+      </text>
+      <text
+        x={c}
+        y={c + size * 0.2}
+        textAnchor="middle"
+        fontSize={size * 0.09}
+        fill="var(--muted)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {String(sec).padStart(2, "0")}s
       </text>
     </svg>
   );

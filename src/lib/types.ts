@@ -1,7 +1,8 @@
 export type TaskStatus = "todo" | "active" | "done";
 export type Priority = "urgent" | "high" | "normal" | "low";
 export type ChapterStatus = "todo" | "active" | "ready" | "mastered";
-export type ContextType = "academic" | "personal" | "project";
+/** "sport": exercise and training. Tasks and planner items with it never count toward your study stats. */
+export type ContextType = "academic" | "personal" | "project" | "sport";
 export type Period = "s1" | "s2" | "year";
 export type TermKind = "s1" | "s2" | "custom";
 export type WidgetType =
@@ -117,6 +118,12 @@ export interface Profile {
   timetable_links?: Record<string, string | null>;
   /** Set for new accounts until they finish (or skip) the welcome and tour. */
   onboarding_pending?: boolean;
+  /** Christmas themes: gently falling snow (default on). */
+  snow?: boolean;
+  /** When a focus block or the stopwatch ends: a window to correct the time (default on). */
+  session_review?: boolean;
+  /** In that window, also rate how well you studied (0-100%). Default on. */
+  session_efficiency?: boolean;
   /** The study room you are in (Social tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */
@@ -148,7 +155,15 @@ export const PRESET_PROFILE_KEYS = [
 export interface LayoutPreset {
   id: string;
   name: string;
-  widgets: { id: string; type: WidgetType; zone?: WidgetZone; config: Record<string, unknown>; w?: number; h?: number; sort: number }[];
+  widgets: {
+    id: string;
+    type: WidgetType;
+    zone?: WidgetZone;
+    config: Record<string, unknown>;
+    w?: number;
+    h?: number;
+    sort: number;
+  }[];
   profile: Partial<Pick<Profile, (typeof PRESET_PROFILE_KEYS)[number]>>;
   saved_at: string;
 }
@@ -274,6 +289,8 @@ export interface Session {
   minutes: number;
   date: string; // YYYY-MM-DD, local
   ended_at: string;
+  /** How well you studied, 0-100 (your own rating when the session ended). Missing if you didn't rate it. */
+  efficiency?: number | null;
   sort: number;
 }
 
@@ -422,8 +439,14 @@ export interface PlanBlock {
   task_id?: string | null;
   /** "week" for the week planner (My Day); missing for the exam planner. */
   plan?: "week";
-  kind: "study" | "review" | "custom";
+  /** "sport": exercise you planned. Never counts toward your study stats. */
+  kind: "study" | "review" | "custom" | "sport";
   text?: string;
+  /** Sport blocks: a description and an icon (emoji or icon id). */
+  note?: string;
+  icon?: string;
+  /** How long you think it will take, in minutes. */
+  est?: number | null;
   done: boolean;
   /** The chapter's status before this block was ticked off, so un-ticking can put it back. */
   prev_status?: ChapterStatus | LessonStatus | null;

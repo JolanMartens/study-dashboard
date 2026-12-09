@@ -1,0 +1,273 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { Check, RotateCcw, Trash2, X } from "lucide-react";
+import { useData } from "@/lib/data";
+import { efficiencyColor, formatMinutes } from "@/lib/stats";
+import { useFestive } from "@/components/festive/Festive";
+
+/**
+ * When a focus block, the stopwatch or a study room session ends, a small window asks for the
+ * time you really studied (the timer keeps running when you walk away) and, if you like, how well
+ * it went (efficiency, 0-100%). Turn it off in Settings > Timer; then sessions save straight away.
+ */
+
+type Source = "pomodoro" | "stopwatch" | "room";
+interface Pending {
+  id: string;
+  minutes: number;
+  courseId: string | null;
+  source: Source;
+  endedAt: string;
+}
+type SaveFn = (minutes: number, courseId: string | null, source: Source) => void;
+
+const STORE = "session-review-queue";
+const Ctx = createContext<SaveFn | null>(null);
+
+/** Saves study time from a timer: through the review window when it's on, straight away otherwise. */
+export function useSaveSession() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useSaveSession must be used inside <SessionReviewProvider>");
+  return v;
+}
+
+export const EFFICIENCY_WORDS = [
+  { min: 0, label: "Barely focused", emoji: "😵‍💫" },
+  { min: 20, label: "Lots of distractions", emoji: "😕" },
+  { min: 40, label: "So-so", emoji: "😐" },
+  { min: 60, label: "Pretty good", emoji: "🙂" },
+  { min: 80, label: "In the zone", emoji: "🔥" },
+];
+export const efficiencyWord = (pct: number) => [...EFFICIENCY_WORDS].reverse().find((w) => pct >= w.min)!;
+
+export function SessionReviewProvider({ children }: { children: React.ReactNode }) {
+  const { profile, addSession } = useData();
+  const review = profile?.session_review !== false;
+  const reviewRef = useRef(review);
+  useEffect(() => {
+    reviewRef.current = review;
+  }, [review]);
+
+  // Kept in this browser so a refresh doesn't lose a session that's waiting for you.
+  const [queue, setQueue] = useState<Pending[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(STORE) ?? "[]");
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify(queue));
+    } catch {}
+  }, [queue]);
+
+  const save = useCallback<SaveFn>(
+    (minutes, courseId, source) => {
+      if (minutes < 1) return;
+      if (!reviewRef.current) return addSession(minutes, courseId);
+      setQueue((q) => [
+        ...q,
+        {
+          id: Math.random().toString(36).slice(2),
+          minutes: Math.round(minutes),
+          courseId,
+          source,
+          endedAt: new Date().toISOString(),
+        },
+      ]);
+    },
+    [addSession],
+  );
+
+  const current = queue[0];
+  const done = (id: string) => setQueue((q) => q.filter((p) => p.id !== id));
+
+  return (
+    <Ctx.Provider value={save}>
+      {children}
+      {current && (
+        <ReviewDialog
+          key={current.id}
+          pending={current}
+          rate={profile?.session_efficiency !== false}
+          left={queue.length - 1}
+          onSave={(minutes, courseId, efficiency) => {
+            if (minutes >= 1) addSession(minutes, courseId, efficiency);
+            done(current.id);
+          }}
+          onDiscard={() => done(current.id)}
+        />
+      )}
+    </Ctx.Provider>
+  );
+}
+
+const CUTS = [5, 10, 15, 30, 60];
+
+function ReviewDialog({
+  pending,
+  rate,
+  left,
+  onSave,
+  onDiscard,
+}: {
+  pending: Pending;
+  rate: boolean;
+  left: number;
+  onSave: (minutes: number, courseId: string | null, efficiency: number | null) => void;
+  onDiscard: () => void;
+}) {
+  const { courses } = useData();
+  const festive = useFestive();
+  const [minutes, setMinutes] = useState(pending.minutes);
+  const [courseId, setCourseId] = useState(pending.courseId);
+  const [eff, setEff] = useState<number | null>(null);
+  const max = Math.max(pending.minutes, minutes, 1);
+  const saveRef = useRef(() => onSave(minutes, courseId, eff));
+  useEffect(() => {
+    saveRef.current = () => onSave(minutes, courseId, eff);
+  });
+
+  // Escape keeps the session as it is now, so nothing gets lost by accident.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && saveRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  const what = pending.source === "stopwatch" ? "Stopwatch" : pending.source === "room" ? "Study room" : "Focus block";
+  const ended = new Date(pending.endedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const word = eff != null ? efficiencyWord(eff) : null;
+
+  return (
+    <div
+      data-modal-open
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/30 sm:items-start sm:p-4 sm:pt-[12vh]"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="session-review-title"
+        className="modal-panel w-full max-w-[440px] overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-xl sm:rounded-xl"
+      >
+        <div className="mb-1 flex items-center justify-between">
+          <h2 id="session-review-title" className="text-lg font-semibold">
+            {festive ? "🎄 " : ""}How long did you really study?
+          </h2>
+          <button className="icon-btn" onClick={() => saveRef.current()} aria-label="Close and save">
+            <X size={18} />
+          </button>
+        </div>
+        <p className="mb-4 text-sm text-muted">
+          {what} ended at {ended} after {formatMinutes(pending.minutes)}. Take off the time you were away.
+          {left > 0 && ` ${left} more after this one.`}
+        </p>
+
+        <div className="mb-2 flex items-center gap-3">
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="number"
+              className="input w-20 py-1 text-center text-base font-semibold tabular-nums"
+              min={0}
+              max={24 * 60}
+              value={minutes}
+              onChange={(e) => setMinutes(Math.max(0, Math.min(24 * 60, Math.round(Number(e.target.value) || 0))))}
+              aria-label="Minutes studied"
+            />
+            min
+          </label>
+          <span className="text-sm font-medium tabular-nums">= {formatMinutes(minutes)}</span>
+          {minutes !== pending.minutes && (
+            <button
+              className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-text"
+              onClick={() => setMinutes(pending.minutes)}
+            >
+              <RotateCcw size={12} /> Timer&apos;s time
+            </button>
+          )}
+        </div>
+        <input
+          type="range"
+          className="mb-2 w-full accent-[var(--accent)]"
+          min={0}
+          max={max}
+          step={1}
+          value={minutes}
+          onChange={(e) => setMinutes(Number(e.target.value))}
+          aria-label="Minutes studied"
+        />
+        <div className="mb-4 flex flex-wrap gap-1">
+          {CUTS.filter((c) => c < pending.minutes).map((c) => (
+            <button
+              key={c}
+              className="rounded-md border border-line px-2 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+              onClick={() => setMinutes((m) => Math.max(0, m - c))}
+            >
+              −{c >= 60 ? "1h" : `${c}m`}
+            </button>
+          ))}
+        </div>
+
+        {courses.length > 0 && (
+          <label className="mb-4 flex items-center gap-2 text-sm">
+            <span className="w-16 shrink-0 text-muted">Course</span>
+            <select
+              className="input py-1 text-sm"
+              value={courseId ?? ""}
+              onChange={(e) => setCourseId(e.target.value || null)}
+            >
+              <option value="">No course</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {rate && (
+          <div className="mb-5">
+            <div className="mb-1 flex items-baseline justify-between text-sm">
+              <span className="font-medium">How efficient was it?</span>
+              {eff != null ? (
+                <span className="font-semibold tabular-nums" style={{ color: efficiencyColor(eff) }}>
+                  {word!.emoji} {eff}% · {word!.label}
+                </span>
+              ) : (
+                <span className="text-xs text-muted">Drag to rate</span>
+              )}
+            </div>
+            <input
+              type="range"
+              className={`eff-slider w-full ${eff == null ? "eff-unset" : ""}`}
+              min={0}
+              max={100}
+              step={5}
+              value={eff ?? 50}
+              onChange={(e) => setEff(Number(e.target.value))}
+              onClick={(e) => eff == null && setEff(Number((e.target as HTMLInputElement).value))}
+              aria-label="Study efficiency in percent"
+            />
+            <div className="mt-0.5 flex justify-between text-[11px] text-muted">
+              <span>0%</span>
+              <span>50%</span>
+              <span>100%</span>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button className="btn text-muted" onClick={onDiscard} title="Throw this session away">
+            <Trash2 size={14} /> Don&apos;t save
+          </button>
+          <button className="btn btn-primary ml-auto" onClick={() => saveRef.current()} disabled={minutes < 1}>
+            <Check size={14} /> Save {formatMinutes(minutes)}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

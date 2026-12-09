@@ -7,7 +7,7 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
-import { formatMinutes, minutesOn, streak, weekMinutes } from "@/lib/stats";
+import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import type { Chapter, Exam, Lesson, Profile, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
@@ -245,7 +245,7 @@ export function CountEditor({ widget, label, def }: { widget: Widget; label: str
 // =====================================================================
 
 export function FriendsWidget({ widget }: { widget: Widget }) {
-  const { profile, user, sessions, tasks } = useData();
+  const { profile, user, sessions, tasks, contexts } = useData();
   const cfg = widget.config as WidgetConfigs["friends"];
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [now, setNow] = useState(() => Date.now());
@@ -273,7 +273,7 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     uid: user?.uid ?? "me",
     name: "You",
     weekMinutes: weekMinutes(sessions),
-    streak: streak(sessions, tasks).days,
+    streak: streak(sessions, studyTasks(tasks, contexts)).days,
     todayMinutes: minutesOn(sessions, todayISO()),
   };
   const board = [me, ...friends].sort((a, b) => b.weekMinutes - a.weekMinutes).slice(0, cfg.count ?? 3);

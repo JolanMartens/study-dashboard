@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/lib/data";
 import type { WidgetConfigs } from "@/lib/types";
+import { useSaveSession } from "./SessionReview";
 
 /**
  * The focus (Pomodoro) timer lives here, above every page, so the widget,
@@ -94,7 +95,8 @@ export function useTimer() {
 }
 
 export function TimerProvider({ children }: { children: React.ReactNode }) {
-  const { widgets, addSession, setStudying } = useData();
+  const { widgets, setStudying } = useData();
+  const saveSession = useSaveSession();
   const cfg = (widgets.find((w) => w.type === "pomodoro")?.config ?? {}) as WidgetConfigs["pomodoro"];
   const settings = useMemo(
     () => ({
@@ -166,7 +168,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     (s: TimerState, completed: boolean): TimerState => {
       if (s.phase === "focus") {
         const mins = completed ? minutesFor("focus") : s.startedAt ? (Date.now() - s.startedAt) / 60000 : 0;
-        if (mins >= 1) addSession(mins, s.courseId);
+        if (mins >= 1) saveSession(mins, s.courseId, "pomodoro");
         setStudying(null);
         const round = completed ? s.round + 1 : s.round;
         const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
@@ -187,7 +189,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         startedAt: null,
       };
     },
-    [addSession, setStudying, minutesFor, settings.rounds],
+    [saveSession, setStudying, minutesFor, settings.rounds],
   );
 
   // Tick, and finish the phase when time is up.
@@ -199,7 +201,16 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (s.endsAt && Date.now() >= s.endsAt) {
         if (settings.sound) beep();
         if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          new Notification(s.phase === "focus" ? "Focus done. Take a break!" : "Break's over. Back to it!");
+          const xmas = document.documentElement.dataset.theme?.startsWith("christmas");
+          new Notification(
+            s.phase === "focus"
+              ? xmas
+                ? "Focus done 🎄 Grab a cookie and take a break!"
+                : "Focus done. Take a break!"
+              : xmas
+                ? "Break's over ⛄ Back to it!"
+                : "Break's over. Back to it!",
+          );
         }
         setState(finishPhase(s, true));
       }
@@ -268,10 +279,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const swFinish = useCallback(() => {
     const s = swRef.current;
     const ms = s.acc + (s.startedAt ? Date.now() - s.startedAt : 0);
-    if (ms >= 60000) addSession(Math.round(ms / 60000), stateRef.current.courseId);
+    if (ms >= 60000) saveSession(Math.round(ms / 60000), stateRef.current.courseId, "stopwatch");
     setSw({ startedAt: null, acc: 0 });
     setStudying(null);
-  }, [addSession, setStudying]);
+  }, [saveSession, setStudying]);
   const swDiscard = useCallback(() => {
     setSw({ startedAt: null, acc: 0 });
     setStudying(null);

@@ -31,6 +31,7 @@ export const CONTEXT_TYPES: { id: ContextType; label: string }[] = [
   { id: "academic", label: "Academic" },
   { id: "personal", label: "Personal" },
   { id: "project", label: "Project" },
+  { id: "sport", label: "Sport / exercise" },
 ];
 
 export const PERIODS: { id: Period; label: string; short: string }[] = [

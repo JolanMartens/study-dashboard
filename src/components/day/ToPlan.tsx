@@ -13,17 +13,19 @@ import { Help } from "@/components/ui";
 /** Drag ids for things that aren't blocks yet. */
 export const LESSON_DRAG = "lesson:";
 export const TASK_DRAG = "task:";
+/** The "Add sport" card: drop it on a day and a window asks what you'll do. */
+export const SPORT_DRAG = "sport:new";
 
 const SHOWN = 5;
 
-type Entry = { id: string; title: string; course?: Course; meta: string; late?: boolean };
+type Entry = { id: string; title: string; course?: Course; icon?: string; meta: string; late?: boolean };
 
 /**
  * A side panel next to the week planner with what still needs a place: lessons you're behind on
  * and open tasks. Drag one onto a day to plan it.
  */
 export function ToPlan() {
-  const { lessons, tasks, courses, blocks, profile } = useData();
+  const { lessons, tasks, courses, blocks, profile, contexts } = useData();
   const today = todayISO();
   const planned = new Set(
     blocks.filter((b) => b.date >= today && !b.done).flatMap((b) => [b.lesson_id, b.task_id].filter(Boolean)),
@@ -49,6 +51,7 @@ export function ToPlan() {
       id: TASK_DRAG + t.id,
       title: t.title,
       course: courses.find((c) => c.id === t.course_id),
+      icon: contexts.find((c) => c.id === t.context_id && c.type === "sport")?.icon,
       meta: t.due_date ? dueLabel(t.due_date, today) : "",
       late: !!t.due_date && t.due_date < today,
     }));
@@ -63,6 +66,13 @@ export function ToPlan() {
       </div>
       <Section title="Lessons behind" items={behind} empty="You're up to date with your lessons." />
       <Section title="Open tasks" items={open} empty="No open tasks." />
+      <div className="border-t border-line pt-3">
+        <div className="mb-1 flex items-center gap-1 text-xs font-medium text-muted">
+          Quick add
+          <Help>Drag onto a day, then fill in what you&apos;ll do. Sport never counts toward your study stats.</Help>
+        </div>
+        <DragItem entry={{ id: SPORT_DRAG, title: "Add sport", icon: "🏃", meta: "drag" }} />
+      </div>
     </aside>
   );
 }
@@ -120,12 +130,16 @@ function DragItem({ entry }: { entry: Entry }) {
 export function ToPlanCard({ entry, lifted }: { entry: Entry; lifted?: boolean }) {
   return (
     <div
-      className={`flex cursor-grab items-center gap-1.5 rounded-md border border-line bg-surface px-1.5 py-1 text-xs ${
-        lifted ? "cursor-grabbing shadow-lg" : "hover:border-accent"
-      }`}
+      className={`flex cursor-grab items-center gap-1.5 rounded-md border bg-surface px-1.5 py-1 text-xs ${
+        entry.id === SPORT_DRAG ? "border-dashed border-[var(--tag-green-fg)] font-medium" : "border-line"
+      } ${lifted ? "cursor-grabbing shadow-lg" : "hover:border-accent"}`}
     >
       <GripVertical size={11} className="shrink-0 text-muted/60" />
-      {entry.course && <Icon value={entry.course.icon} size={12} />}
+      {entry.icon ? (
+        <Icon value={entry.icon} size={12} />
+      ) : (
+        entry.course && <Icon value={entry.course.icon} size={12} />
+      )}
       <span className="min-w-0 flex-1 truncate">{entry.title}</span>
       {entry.meta && (
         <span className={`shrink-0 tabular-nums ${entry.late ? "text-[var(--st-todo-fg)]" : "text-muted"}`}>
@@ -140,6 +154,7 @@ export function ToPlanCard({ entry, lifted }: { entry: Entry; lifted?: boolean }
 export function useToPlanEntry(id: string | null): Entry | null {
   const { lessons, tasks, courses } = useData();
   if (!id) return null;
+  if (id === SPORT_DRAG) return { id, title: "Add sport", icon: "🏃", meta: "" };
   if (id.startsWith(LESSON_DRAG)) {
     const l = lessons.find((x) => x.id === id.slice(LESSON_DRAG.length));
     return l ? { id, title: l.title, course: courses.find((c) => c.id === l.course_id), meta: "", late: false } : null;

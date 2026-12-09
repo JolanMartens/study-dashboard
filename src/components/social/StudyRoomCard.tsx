@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, DoorOpen, Pause, Play, Send, Settings2, SkipForward, Users } from "lucide-react";
-import { RoomRing, useRoom } from "./Room";
+import { Check, Copy, DoorOpen, Pause, Play, Send, Settings2, SkipForward, Square, Users } from "lucide-react";
+import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
 import { Popover } from "../ui";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -29,6 +29,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   const [name, setName] = useState("");
   const [focus, setFocus] = useState(50);
   const [brk, setBrk] = useState(10);
+  const [mode, setMode] = useState<"pomodoro" | "free">("pomodoro");
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -83,8 +84,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
         </h2>
         {inviteList}
         <p className="mb-4 text-sm text-muted">
-          Study together: everyone in the room shares one focus timer and sees who&apos;s there. Your focus time is
-          saved in your own stats.
+          Study together: everyone in the room shares one timer (Pomodoro or a free timer that counts up) and sees
+          who&apos;s there. Your study time is saved in your own stats.
         </p>
         <div className="grid gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-line p-3">
@@ -95,30 +96,37 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <div className="mb-2 flex items-center gap-2 text-sm">
-              <label className="flex items-center gap-1">
-                <input
-                  type="number"
-                  className="input w-16 py-1"
-                  min={1}
-                  max={180}
-                  value={focus}
-                  onChange={(e) => setFocus(Number(e.target.value) || 1)}
-                />
-                min focus
-              </label>
-              <label className="flex items-center gap-1">
-                <input
-                  type="number"
-                  className="input w-16 py-1"
-                  min={1}
-                  max={60}
-                  value={brk}
-                  onChange={(e) => setBrk(Number(e.target.value) || 1)}
-                />
-                min break
-              </label>
-            </div>
+            <ModeSwitch mode={mode} onChange={setMode} className="mb-2" />
+            {mode === "free" ? (
+              <p className="mb-2 text-xs text-muted">
+                Counts up until someone presses Stop. Everyone&apos;s time is saved then.
+              </p>
+            ) : (
+              <div className="mb-2 flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    className="input w-16 py-1"
+                    min={1}
+                    max={180}
+                    value={focus}
+                    onChange={(e) => setFocus(Number(e.target.value) || 1)}
+                  />
+                  min focus
+                </label>
+                <label className="flex items-center gap-1">
+                  <input
+                    type="number"
+                    className="input w-16 py-1"
+                    min={1}
+                    max={60}
+                    value={brk}
+                    onChange={(e) => setBrk(Number(e.target.value) || 1)}
+                  />
+                  min break
+                </label>
+              </div>
+            )}
             <button
               className="btn btn-primary w-full justify-center"
               disabled={busy}
@@ -126,7 +134,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                 setBusy(true);
                 setMsg(null);
                 try {
-                  await r.create(name, Math.min(180, Math.max(1, focus)), Math.min(60, Math.max(1, brk)));
+                  await r.create(name, Math.min(180, Math.max(1, focus)), Math.min(60, Math.max(1, brk)), mode);
                 } catch (e) {
                   setMsg(e instanceof Error ? e.message : "Could not create the room.");
                 } finally {
@@ -169,6 +177,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   }
 
   const room = r.room;
+  const free = r.mode === "free";
   return (
     <section className="card mb-6 p-5" data-room>
       {inviteList}
@@ -176,7 +185,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
         <h2 className="flex items-center gap-2 font-semibold">
           <Users size={16} /> {room.name}
         </h2>
-        <span className="text-xs text-muted">round {room.round + (room.phase === "focus" ? 1 : 0)}</span>
+        {!free && <span className="text-xs text-muted">round {room.round + (room.phase === "focus" ? 1 : 0)}</span>}
+        <ModeSwitch mode={r.mode} onChange={r.setMode} small />
         <div className="ml-auto flex items-center gap-1">
           <span className="text-xs text-muted">Code</span>
           <code className="rounded bg-hover px-1.5 py-0.5 font-mono text-sm font-semibold tracking-wider">
@@ -193,43 +203,45 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
           </button>
-          <Popover
-            align="right"
-            width={230}
-            trigger={({ toggle }) => (
-              <button className="icon-btn" title="Timer lengths" onClick={toggle}>
-                <Settings2 size={14} />
-              </button>
-            )}
-          >
-            {() => (
-              <div className="space-y-2 p-3 text-sm">
-                <label className="flex items-center justify-between gap-2">
-                  Focus (min)
-                  <input
-                    type="number"
-                    className="input w-20 py-1"
-                    min={1}
-                    max={180}
-                    defaultValue={room.focus}
-                    onBlur={(e) => r.setLengths(Number(e.target.value) || room.focus, room.brk)}
-                  />
-                </label>
-                <label className="flex items-center justify-between gap-2">
-                  Break (min)
-                  <input
-                    type="number"
-                    className="input w-20 py-1"
-                    min={1}
-                    max={60}
-                    defaultValue={room.brk}
-                    onBlur={(e) => r.setLengths(room.focus, Number(e.target.value) || room.brk)}
-                  />
-                </label>
-                <p className="text-xs text-muted">Changes apply to everyone in the room.</p>
-              </div>
-            )}
-          </Popover>
+          {!free && (
+            <Popover
+              align="right"
+              width={230}
+              trigger={({ toggle }) => (
+                <button className="icon-btn" title="Timer lengths" onClick={toggle}>
+                  <Settings2 size={14} />
+                </button>
+              )}
+            >
+              {() => (
+                <div className="space-y-2 p-3 text-sm">
+                  <label className="flex items-center justify-between gap-2">
+                    Focus (min)
+                    <input
+                      type="number"
+                      className="input w-20 py-1"
+                      min={1}
+                      max={180}
+                      defaultValue={room.focus}
+                      onBlur={(e) => r.setLengths(Number(e.target.value) || room.focus, room.brk)}
+                    />
+                  </label>
+                  <label className="flex items-center justify-between gap-2">
+                    Break (min)
+                    <input
+                      type="number"
+                      className="input w-20 py-1"
+                      min={1}
+                      max={60}
+                      defaultValue={room.brk}
+                      onBlur={(e) => r.setLengths(room.focus, Number(e.target.value) || room.brk)}
+                    />
+                  </label>
+                  <p className="text-xs text-muted">Changes apply to everyone in the room.</p>
+                </div>
+              )}
+            </Popover>
+          )}
           <button className="btn py-1 text-sm" onClick={() => r.leave()}>
             <DoorOpen size={14} /> Leave
           </button>
@@ -237,21 +249,29 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
       </div>
 
       <div className="flex flex-wrap items-center gap-6">
-        <RoomRing />
+        {free ? <RoomStopwatchRing /> : <RoomRing />}
         <div className="min-w-0 flex-1">
           <div
             className="mb-1 text-sm font-semibold uppercase tracking-wide"
-            style={{ color: room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)" }}
+            style={{
+              color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
+            }}
           >
-            {room.phase === "focus" ? "Focus" : "Break"}
-            {!r.running && " · paused"}
+            {free ? "Free timer" : room.phase === "focus" ? "Focus" : "Break"}
+            {!r.running && (free ? (r.elapsed ? " · paused" : "") : " · paused")}
           </div>
           <p className="mb-3 text-sm text-muted">
-            {room.phase === "focus"
+            {free
               ? r.running
-                ? "Heads down. The break starts by itself."
-                : "Press start when everyone is ready."
-              : "Stretch, drink some water. Focus waits for someone to press start."}
+                ? "Counting up. Press Stop when you're done: everyone's time is saved."
+                : r.elapsed
+                  ? "Paused. Start again, or Stop to save the time."
+                  : "Press start when everyone is ready. It counts up until someone stops it."
+              : room.phase === "focus"
+                ? r.running
+                  ? "Heads down. The break starts by itself."
+                  : "Press start when everyone is ready."
+                : "Stretch, drink some water. Focus waits for someone to press start."}
           </p>
           <div className="mb-4 flex gap-2">
             {r.running ? (
@@ -263,13 +283,24 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                 <Play size={14} /> Start
               </button>
             )}
-            <button
-              className="btn"
-              onClick={r.skip}
-              title={room.phase === "focus" ? "Go to the break" : "Back to focus"}
-            >
-              <SkipForward size={14} /> Skip
-            </button>
+            {free ? (
+              <button
+                className="btn"
+                onClick={r.stop}
+                disabled={!r.elapsed}
+                title="Save everyone's time and start again from 0:00"
+              >
+                <Square size={13} /> Stop &amp; save
+              </button>
+            ) : (
+              <button
+                className="btn"
+                onClick={r.skip}
+                title={room.phase === "focus" ? "Go to the break" : "Back to focus"}
+              >
+                <SkipForward size={14} /> Skip
+              </button>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">Here now ({r.here.length})</span>
@@ -335,5 +366,40 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
       )}
       {r.error && <p className="mt-3 text-sm text-muted">{r.error}</p>}
     </section>
+  );
+}
+
+/** Pomodoro | Free timer switch for a study room. */
+function ModeSwitch({
+  mode,
+  onChange,
+  small = false,
+  className = "",
+}: {
+  mode: "pomodoro" | "free";
+  onChange: (m: "pomodoro" | "free") => void;
+  small?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={`flex rounded-lg bg-hover p-0.5 ${small ? "text-xs" : "text-sm"} ${className}`} role="tablist">
+      {(
+        [
+          ["pomodoro", "Pomodoro"],
+          ["free", "Free timer"],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          role="tab"
+          aria-selected={mode === id}
+          onClick={() => onChange(id)}
+          className={`flex-1 rounded-md px-2.5 py-0.5 ${mode === id ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
+          title={id === "free" ? "A shared stopwatch that counts up" : "Focus and break blocks"}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
