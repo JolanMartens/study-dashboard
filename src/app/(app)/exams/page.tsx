@@ -1,8 +1,9 @@
 "use client";
 
+import { useDragSensors } from "@/components/dragSensors";
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
-import { DndContext, PointerSensor, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import {
   CalendarClock,
   Copy,
@@ -100,10 +101,7 @@ export default function ExamsPage() {
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
+  const sensors = useDragSensors(5);
 
   const onDragEnd = (e: DragEndEvent) => {
     if (!e.over) return;

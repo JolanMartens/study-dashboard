@@ -15,6 +15,7 @@ import { formatLessonDate } from "@/lib/lessons";
 import { Modal, Popover } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 /**
  * The planner grid, shared by the exam planner and the week planner (My Day).
@@ -91,6 +92,21 @@ export function CalendarGrid({
       return (wd === 0 || wd === 6) && (exams.some((e) => e.date === d) || blocks.some((b) => b.date === d));
     });
   const cols = hideWeekends ? 5 : 7;
+  const isPhone = useIsPhone();
+  if (isPhone) {
+    // Phones get a list, one day under the other, instead of a grid that's too wide to read
+    const list = days.filter((d) => {
+      const wd = new Date(d + "T12:00").getDay();
+      return !hideWeekends || (wd !== 0 && wd !== 6);
+    });
+    return (
+      <div className="card overflow-hidden print:border-0">
+        {list.map((d) => (
+          <DayCell key={d} date={d} slots={slots} active firstOfRow phone onOpen={() => onOpen(d)} />
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="card overflow-x-auto print:overflow-visible print:border-0">
       <div className="grid min-w-[760px]" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
@@ -124,12 +140,15 @@ export function DayCell({
   slots,
   active,
   firstOfRow,
+  phone = false,
   onOpen,
 }: {
   date: string;
   slots: string[];
   active: boolean;
   firstOfRow: boolean;
+  /** One row in the phone list: shows the weekday and no fixed height */
+  phone?: boolean;
   onOpen: () => void;
 }) {
   const { exams, courses, profile } = useData();
@@ -142,7 +161,7 @@ export function DayCell({
   const ex = examColors(profile?.plan_exam_color);
   return (
     <div
-      className={`relative flex min-h-32 flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
+      className={`relative flex ${phone ? "min-h-0 last:border-b-0" : "min-h-32"} flex-col border-b border-line break-inside-avoid ${firstOfRow ? "" : "border-l"} ${
         !active ? "bg-hover/40" : ""
       } ${today && !examDay ? "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]" : ""}`}
       style={
@@ -171,6 +190,7 @@ export function DayCell({
         >
           {d.getDate()}
         </span>
+        {phone && <span className="text-sm font-medium">{WEEK[(d.getDay() + 6) % 7]}</span>}
         {showMonth && <span className="text-xs text-muted">{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
         {rest && <span className="text-[10px] font-medium uppercase tracking-wide text-muted">Rest</span>}
         <Maximize2
@@ -194,7 +214,12 @@ export function DayCell({
           </span>
         </button>
       ))}
-      <div className="flex flex-auto flex-col gap-px p-1">
+      <div
+        className={phone && slots.length <= 3 ? "grid gap-1 p-1" : "flex flex-auto flex-col gap-px p-1"}
+        style={
+          phone && slots.length <= 3 ? { gridTemplateColumns: `repeat(${slots.length}, minmax(0, 1fr))` } : undefined
+        }
+      >
         {slots.map((name, s) => (
           <SlotArea key={s} date={date} slot={s} slots={slots.length} name={slots.length > 1 ? name : null} />
         ))}
@@ -441,7 +466,7 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
         color: tagFg(color),
         zIndex: isDragging ? 20 : undefined,
       }}
-      className={`group/chip relative flex cursor-grab touch-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
+      className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
         isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
       }`}
     >

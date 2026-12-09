@@ -85,7 +85,7 @@ function YearView({ year }: { year: Year }) {
   };
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div>
         {PERIODS.map((p) => {
           const list = yearCourses.filter((c) => c.period === p.id);
@@ -94,7 +94,9 @@ function YearView({ year }: { year: Year }) {
               <div className="mb-2 flex items-center gap-2">
                 <h2 className="font-semibold">{p.label}</h2>
                 <span className="text-sm text-muted">{list.length}</span>
-                {p.id === "year" && <span className="text-xs text-muted">· shows in both semesters</span>}
+                {p.id === "year" && (
+                  <span className="hidden text-xs text-muted sm:inline">· shows in both semesters</span>
+                )}
                 <button className="btn ml-auto py-1 text-xs" onClick={() => setCreating(p.id)}>
                   <Plus size={13} /> Add course
                 </button>

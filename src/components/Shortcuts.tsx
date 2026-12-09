@@ -89,7 +89,7 @@ export function Shortcuts() {
       <button
         onClick={() => setOpen(true)}
         title="Keyboard shortcuts (?)"
-        className="fixed bottom-4 right-4 z-30 print:hidden flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-md hover:text-text"
+        className="fixed bottom-4 right-4 z-30 hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-md hover:text-text print:hidden md:flex"
       >
         <Keyboard size={16} />
       </button>

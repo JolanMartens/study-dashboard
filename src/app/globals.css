@@ -361,3 +361,56 @@ html[data-density="compact"] .card.p-4 {
     animation: none !important;
   }
 }
+
+/* ---------- Phones and touch screens ---------- */
+
+/* Things that only appear on hover (edit/delete buttons, handles) stay visible on touch screens,
+   where there is no hover. */
+@media (hover: none) {
+  .opacity-0[class*="group-hover"] {
+    opacity: 0.55;
+  }
+  .hidden[class*="group-hover:flex"] {
+    display: flex;
+  }
+}
+
+/* Bigger tap targets for fingers */
+@media (pointer: coarse) {
+  .icon-btn {
+    min-width: 32px;
+    min-height: 32px;
+  }
+  .btn {
+    min-height: 38px;
+  }
+  /* 16px stops iPhones from zooming in when you tap a text field */
+  .input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    min-width: 18px;
+    min-height: 18px;
+  }
+}
+
+/* Long-pressing a draggable block shouldn't pop up the iOS copy/look-up menu */
+.touch-manipulation.select-none {
+  -webkit-touch-callout: none;
+}
+
+@media (max-width: 639px) {
+  /* Bottom sheets sit above the iPhone home indicator */
+  .modal-panel {
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+  /* Page titles a little smaller so the buttons next to them fit */
+  .page-title {
+    font-size: 1.75rem;
+    line-height: 2.1rem;
+  }
+}

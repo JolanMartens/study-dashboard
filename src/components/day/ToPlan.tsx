@@ -108,7 +108,7 @@ function DragItem({ entry }: { entry: Entry }) {
       ref={setNodeRef}
       {...attributes}
       {...listeners}
-      className={`touch-none ${isDragging ? "opacity-40" : ""}`}
+      className={`touch-manipulation select-none ${isDragging ? "opacity-40" : ""}`}
       title={entry.course ? `${entry.title} · ${entry.course.name}` : entry.title}
     >
       <ToPlanCard entry={entry} />

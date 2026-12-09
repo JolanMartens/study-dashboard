@@ -292,7 +292,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
   return (
     <div
       data-modal-open
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 px-3 pt-3 sm:px-4 sm:pt-[12vh]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="w-full max-w-xl overflow-hidden rounded-xl border border-line bg-surface shadow-2xl">
@@ -351,7 +351,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
             );
           })}
         </div>
-        <div className="flex gap-3 border-t border-line px-4 py-2 text-[11px] text-muted">
+        <div className="hidden gap-3 border-t border-line px-4 py-2 text-[11px] text-muted sm:flex">
           <span>↑↓ to choose</span>
           <span>Enter to run</span>
           <span className="ml-auto">Ctrl K to open anywhere</span>

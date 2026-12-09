@@ -170,15 +170,20 @@ export default function SocialPage() {
           <Trophy size={16} color="var(--st-mastered)" /> This week
         </h2>
         {board.map((p, i) => (
-          <div key={p.uid} className="flex items-center gap-3 border-b border-line py-2 last:border-0">
+          <div key={p.uid} className="flex items-center gap-2 border-b border-line py-2 last:border-0 sm:gap-3">
             <span className="w-6 text-center text-sm font-semibold tabular-nums text-muted">{i + 1}</span>
             <Avatar p={p} size={30} />
-            <span className={`min-w-0 flex-1 truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
+            <span className="min-w-0 flex-1">
+              <span className={`block truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
+              <span className="block text-xs text-muted sm:hidden">today {formatMinutes(p.todayMinutes)}</span>
+            </span>
             <span className="flex items-center gap-1 text-xs text-muted" title="Streak">
               <Flame size={13} color="var(--st-mastered)" /> {p.streak}
             </span>
-            <span className="w-20 text-right text-xs text-muted">today {formatMinutes(p.todayMinutes)}</span>
-            <span className="w-20 text-right font-semibold tabular-nums">{formatMinutes(p.weekMinutes)}</span>
+            <span className="hidden w-20 text-right text-xs text-muted sm:inline">
+              today {formatMinutes(p.todayMinutes)}
+            </span>
+            <span className="w-16 text-right font-semibold tabular-nums sm:w-20">{formatMinutes(p.weekMinutes)}</span>
           </div>
         ))}
         {friends.length === 0 && (

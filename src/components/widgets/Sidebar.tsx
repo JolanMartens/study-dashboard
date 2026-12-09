@@ -1,17 +1,14 @@
 "use client";
 
+import { useDragSensors } from "@/components/dragSensors";
 import { askConfirm } from "../Dialogs";
 import { createContext, useContext, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
   closestCenter,
   pointerWithin,
   useDroppable,
-  useSensor,
-  useSensors,
   type CollisionDetection,
   type DragEndEvent,
 } from "@dnd-kit/core";
@@ -282,12 +279,7 @@ export function WidgetBoard({ children }: { children: React.ReactNode }) {
   const { widgets, reorder, update } = useData();
   const zoneOf = useZoneOf();
   const [dragging, setDragging] = useState<string | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
+  const sensors = useDragSensors(4, sortableKeyboardCoordinates);
 
   // Find the area under the pointer, then the closest widget inside it.
   const collision: CollisionDetection = (args) => {

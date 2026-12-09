@@ -67,27 +67,29 @@ export function TasksTable() {
   const row = (t: Task) => (
     <div
       key={t.id}
-      className={`group grid grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] items-center border-b border-line text-sm hover:bg-hover/50 ${
+      className={`group flex flex-wrap items-center border-b border-line py-1 text-sm hover:bg-hover/50 sm:grid sm:py-0 sm:grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] ${
         t.status === "done" ? "opacity-60" : ""
       }`}
     >
       <div className="px-2 py-1.5">
         <StatusPicker value={t.status} onChange={(s) => setStatus(t, s)} />
       </div>
-      <div className={`truncate px-2 py-1.5 ${t.status === "done" ? "line-through" : ""}`}>
+      {/* Phones: status, title and delete on the first line, the rest on a second line */}
+      <div className={`min-w-0 flex-1 truncate px-2 py-1.5 ${t.status === "done" ? "line-through" : ""}`}>
         <InlineEdit value={t.title} onSave={(title) => update("tasks", t.id, { title })} />
       </div>
-      <div className="min-w-0 truncate px-2 py-1.5">
+      <div className="order-5 basis-full sm:hidden" />
+      <div className="order-5 min-w-0 max-w-[45%] truncate px-2 py-1 sm:order-none sm:max-w-none sm:py-1.5">
         <ContextPicker task={t} onChange={(v) => update("tasks", t.id, v)} />
       </div>
-      <div className="px-2 py-1.5">
+      <div className="order-5 px-2 py-1 sm:order-none sm:py-1.5">
         <PriorityPicker value={t.priority} onChange={(priority) => update("tasks", t.id, { priority })} />
       </div>
-      <div className="flex items-center gap-2 px-2 py-1.5">
+      <div className="order-5 flex items-center gap-2 px-2 py-1 sm:order-none sm:py-1.5">
         <DueCell task={t} onChange={(due_date) => update("tasks", t.id, { due_date })} />
         <RepeatPicker task={t} onChange={(repeat) => update("tasks", t.id, { repeat })} />
       </div>
-      <div className="flex justify-end pr-1 opacity-0 group-hover:opacity-100">
+      <div className="order-3 flex justify-end pr-1 opacity-0 group-hover:opacity-100 sm:order-none">
         {t.status === "done" ? (
           <button className="icon-btn" title="Move back to To-do" onClick={() => setStatus(t, "todo")}>
             <RotateCcw size={14} />
@@ -112,8 +114,8 @@ export function TasksTable() {
         </button>
       </div>
       <div className="overflow-x-auto">
-        <div className="min-w-[700px]">
-          <div className="grid grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] border-b border-line text-xs text-muted">
+        <div className="sm:min-w-[700px]">
+          <div className="hidden grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] border-b border-line text-xs text-muted sm:grid">
             <div className="px-2 py-1.5">Status</div>
             <div className="px-2 py-1.5">Task</div>
             <div className="px-2 py-1.5">Context</div>

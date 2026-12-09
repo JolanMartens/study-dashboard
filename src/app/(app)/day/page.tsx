@@ -1,16 +1,9 @@
 "use client";
 
+import { useDragSensors } from "@/components/dragSensors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  DndContext,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
+import { DndContext, DragOverlay, type DragEndEvent } from "@dnd-kit/core";
 import {
   ArrowRight,
   CalendarRange,
@@ -313,10 +306,7 @@ function WeekPlanner() {
   const slots = slotsFor(profile, "week");
   const [anchor, setAnchor] = useState(todayISO);
   const [openDay, setOpenDay] = useState<string | null>(null);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
-  );
+  const sensors = useDragSensors(5);
 
   const { days, from, label } = useMemo(() => {
     if (view === "week") {

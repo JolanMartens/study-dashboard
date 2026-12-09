@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { themeBootScript } from "@/lib/themes";
 import { DataProvider } from "@/lib/data";
 import { isConfigured } from "@/lib/backend/env";
@@ -8,6 +8,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "studydough",
   description: "Tasks, courses and progress in one place",
+  // "Add to Home Screen" on iPhone opens it like an app, without the Safari bars
+  appleWebApp: { capable: true, title: "studydough", statusBarStyle: "default" },
+};
+
+// viewportFit "cover" lets the bottom tab bar sit above the iPhone home indicator (safe-area insets).
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

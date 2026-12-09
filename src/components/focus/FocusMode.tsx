@@ -98,6 +98,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
   const { state, rounds, setCourse, mode } = useTimer();
   const termCourses = coursesForTerm(activeTerm);
   const pipSupported = typeof window !== "undefined" && !!window.documentPictureInPicture;
+  const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
   const rank = (p: string) => PRIORITIES.findIndex((x) => x.id === p);
   const upNext = tasks
     .filter((t) => t.status !== "done" && (!state.courseId || t.course_id === state.courseId))
@@ -113,22 +114,25 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
     <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-label="Focus mode">
       <div className="absolute right-4 top-4 flex gap-1">
         <button
-          className="btn"
+          className={`btn ${pipSupported ? "" : "hidden sm:inline-flex"}`}
           title={pipSupported ? "Keep a small timer on top of other windows" : "Works in Chrome and Edge"}
           disabled={!pipSupported}
           onClick={onPip}
         >
           <PictureInPicture2 size={15} /> {pipOpen ? "Timer popped out" : "Pop out timer"}
         </button>
-        <button
-          className="btn"
-          title="Full screen"
-          onClick={() =>
-            document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
-          }
-        >
-          <Expand size={15} />
-        </button>
+        {/* iPhones have no full screen for web pages */}
+        {fullscreenSupported && (
+          <button
+            className="btn"
+            title="Full screen"
+            onClick={() =>
+              document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+            }
+          >
+            <Expand size={15} />
+          </button>
+        )}
         <button className="btn" onClick={onClose} title="Leave focus mode (Esc)">
           <X size={15} /> Exit
         </button>

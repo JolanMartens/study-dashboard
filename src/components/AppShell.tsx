@@ -24,6 +24,7 @@ import { RoomProvider, useRoom } from "./social/Room";
 import { FocusLayer } from "./focus/FocusMode";
 import { Logo, Wordmark } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
+import { MobileNav } from "./MobileNav";
 import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
@@ -72,7 +73,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </span>
               </Link>
               {/* Labels only show when there's room for all of them; otherwise icons with a tooltip. */}
-              <nav className="flex min-w-0 gap-0.5 xl:gap-1">
+              <nav className="hidden min-w-0 gap-0.5 md:flex xl:gap-1">
                 {NAV.map(({ href, label, icon: Icon }) => {
                   const active = href === "/" ? path === "/" : path.startsWith(href);
                   return (
@@ -160,7 +161,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           )}
-          <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">{children}</main>
+          <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
+            {children}
+          </main>
+          <MobileNav items={NAV} />
           <Shortcuts />
           <CommandPalette />
           <FocusLayer />
@@ -181,7 +185,7 @@ function RoomPill() {
     <Link
       href="/social"
       title={`Study room: ${room.name}`}
-      className="mr-1 hidden max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
+      className="mr-1 flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
     >
       <span
         className={`h-2 w-2 rounded-full ${running ? "animate-pulse" : ""}`}

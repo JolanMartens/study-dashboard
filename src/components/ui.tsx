@@ -156,11 +156,12 @@ export function Modal({
   return (
     <div
       data-modal-open
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-4 pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-start sm:p-4 sm:pt-[10vh]"
       onMouseDown={onClose}
     >
+      {/* On phones it slides up from the bottom as a sheet; from sm up it's a centered dialog */}
       <div
-        className="max-h-[80vh] w-full overflow-y-auto rounded-xl border border-line bg-surface p-5 shadow-xl"
+        className="modal-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-xl sm:max-h-[80vh] sm:rounded-xl"
         style={{ maxWidth: width }}
         onMouseDown={(e) => e.stopPropagation()}
       >

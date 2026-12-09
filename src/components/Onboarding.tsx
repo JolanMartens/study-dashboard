@@ -111,7 +111,13 @@ function Tour({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     let raf = 0;
-    const find = () => document.querySelector(`[data-tour="${step.target}"]`);
+    // The first visible match: on phones the top bar links are hidden and the bottom tab bar has them,
+    // and pages that live under "More" there point at the More button.
+    const visible = (sel: string) =>
+      [...document.querySelectorAll(sel)].find((el) => el.getBoundingClientRect().width > 0) ?? null;
+    const find = () =>
+      visible(`[data-tour="${step.target}"]`) ??
+      (step.target.startsWith("nav-") ? visible('[data-tour="nav-more"]') : null);
     const measure = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {

@@ -31,6 +31,7 @@ import {
 import type { ClassEntry, ClassKind, TagColor, TimetableFeed } from "@/lib/types";
 import { ColorPicker, Field, Modal } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 const HOUR_PX = 52;
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -47,6 +48,12 @@ export default function TimetablePage() {
   const hasWeekend = events.some((e) => e.start.getDay() === 0 || e.start.getDay() === 6);
   const showWeekend = !!profile?.timetable_weekend || hasWeekend;
   const days = Array.from({ length: showWeekend ? 7 : 5 }, (_, i) => addDaysDate(week, i));
+  // Phones show one day at a time, picked from a row of day buttons
+  const isPhone = useIsPhone();
+  const [pickedDay, setPickedDay] = useState(() => (new Date().getDay() + 6) % 7);
+  const dayIdx = Math.min(pickedDay, days.length - 1);
+  const shown = isPhone ? [days[dayIdx]] : days;
+  const cols = `${isPhone ? 44 : 52}px repeat(${shown.length}, minmax(0, 1fr))`;
 
   const timed = events.filter((e) => !e.allDay);
   const allDay = events.filter((e) => e.allDay);
@@ -87,7 +94,7 @@ export default function TimetablePage() {
         </button>
         <span className="ml-1 font-medium">{weekLabel}</span>
         {loading && <RefreshCw size={13} className="animate-spin text-muted" aria-label="Loading calendars" />}
-        <label className="ml-auto flex items-center gap-2 text-sm text-muted">
+        <label className="flex items-center gap-2 text-sm text-muted sm:ml-auto">
           <input
             type="checkbox"
             checked={!!profile?.timetable_weekend}
@@ -121,15 +128,38 @@ export default function TimetablePage() {
         </div>
       )}
 
+      {isPhone && (
+        <div className="mb-3 flex gap-1">
+          {days.map((d, i) => {
+            const today = d.toDateString() === new Date().toDateString();
+            const count = events.filter((e) => !e.allDay && e.start.toDateString() === d.toDateString()).length;
+            return (
+              <button
+                key={d.getTime()}
+                onClick={() => setPickedDay(i)}
+                className={`flex flex-1 flex-col items-center rounded-lg border py-1.5 text-xs ${
+                  i === dayIdx ? "border-accent bg-accent text-accent-fg" : "border-line"
+                }`}
+              >
+                <span className={i === dayIdx ? "" : "text-muted"}>{WEEKDAYS[(d.getDay() + 6) % 7]}</span>
+                <span className={`text-sm tabular-nums ${today || i === dayIdx ? "font-semibold" : "font-medium"}`}>
+                  {d.getDate()}
+                </span>
+                <span
+                  className={`mt-0.5 h-1 w-1 rounded-full ${count ? (i === dayIdx ? "bg-accent-fg" : "bg-accent") : ""}`}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="card overflow-x-auto p-0">
-        <div className="min-w-[640px]">
+        <div className={isPhone ? "" : "min-w-[640px]"}>
           {/* Day headers */}
-          <div
-            className="grid border-b border-line"
-            style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)` }}
-          >
+          <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
             <div />
-            {days.map((d) => {
+            {shown.map((d) => {
               const today = d.toDateString() === new Date().toDateString();
               return (
                 <div key={d.getTime()} className="border-l border-line px-2 py-2 text-sm">
@@ -148,12 +178,9 @@ export default function TimetablePage() {
 
           {/* All-day events */}
           {allDay.length > 0 && (
-            <div
-              className="grid border-b border-line"
-              style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)` }}
-            >
+            <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
               <div className="px-1 py-1 text-[10px] text-muted">All day</div>
-              {days.map((d) => (
+              {shown.map((d) => (
                 <div key={d.getTime()} className="flex flex-col gap-0.5 border-l border-line p-1">
                   {allDay
                     .filter((e) => e.start <= d && e.end > d)
@@ -173,7 +200,7 @@ export default function TimetablePage() {
           )}
 
           {/* Hours */}
-          <div className="relative grid" style={{ gridTemplateColumns: `52px repeat(${days.length}, 1fr)` }}>
+          <div className="relative grid" style={{ gridTemplateColumns: cols }}>
             <div>
               {hours.map((h) => (
                 <div key={h} className="relative text-right text-[11px] text-muted" style={{ height: HOUR_PX }}>
@@ -183,7 +210,7 @@ export default function TimetablePage() {
                 </div>
               ))}
             </div>
-            {days.map((d) => (
+            {shown.map((d) => (
               <DayColumn
                 key={d.getTime()}
                 day={d}
