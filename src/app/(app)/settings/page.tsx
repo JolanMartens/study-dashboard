@@ -13,6 +13,7 @@ import type { Context, ContextType, TagColor } from "@/lib/types";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, Help, InlineEdit, Modal, Popover, SettingTitle, Tag } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
+import { AvatarCrop } from "@/components/AvatarCrop";
 import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
 import { LayoutPresetList } from "@/components/LayoutPresets";
@@ -69,7 +70,7 @@ export default function SettingsPage() {
               <Toggle
                 on={profile?.snow !== false}
                 onChange={(v) => setProfile({ snow: v })}
-                label="Falling snow ❄️"
+                label="Falling snow"
                 hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
               />
             </div>
@@ -161,20 +162,31 @@ const GROUPS = [
 function ProfileSection() {
   const { user, profile, setProfile } = useData();
   const [err, setErr] = useState<string | null>(null);
+  const [cropping, setCropping] = useState<string | null>(null);
   const initial = (user?.name || user?.email || "?").trim()[0]?.toUpperCase();
   const pick = async (file?: File) => {
     if (!file) return;
     setErr(null);
     try {
-      // Kept small: it's stored with your settings and shown to friends.
-      setProfile({ photo: await shrinkImage(file, 160) });
+      // First a working copy for the crop window; the saved picture is small (stored with your settings).
+      setCropping(await shrinkImage(file, 1200));
     } catch {
       setErr("Could not read that image.");
     }
   };
   return (
     <Group id="profile" title="Profile">
-      <Row title="Name and picture" help="How you show up in the app, on the Social tab and in study rooms.">
+      {cropping && (
+        <AvatarCrop
+          src={cropping}
+          onCancel={() => setCropping(null)}
+          onDone={(photo) => {
+            setProfile({ photo });
+            setCropping(null);
+          }}
+        />
+      )}
+      <Row title="Name and picture" help="How you show up in the app, on the Friends tab and in study rooms.">
         <div className="flex items-center gap-4">
           {user?.photoURL ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -206,7 +218,15 @@ function ProfileSection() {
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn cursor-pointer">
                 <Camera size={14} /> Change picture
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    pick(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
               </label>
               {profile?.photo && (
                 <button className="btn text-muted" onClick={() => setProfile({ photo: null })}>
@@ -580,7 +600,7 @@ function PrivacySection() {
           <Modal title="Delete your account?" onClose={() => !busy && setConfirming(false)} width={440}>
             <p className="mb-3 text-sm">
               This permanently deletes your account ({user?.email}) and everything in it: tasks, courses, chapters,
-              notes, exams, your plan, widgets, photos, study time, your Social summary and courses you shared. It
+              notes, exams, your plan, widgets, photos, study time, your Friends summary and courses you shared. It
               can&apos;t be undone.
             </p>
             <p className="mb-3 text-sm text-muted">Tip: download your data first if you want to keep a copy.</p>

@@ -71,7 +71,7 @@ export function ToPlan() {
           Quick add
           <Help>Drag onto a day, then fill in what you&apos;ll do. Sport never counts toward your study stats.</Help>
         </div>
-        <DragItem entry={{ id: SPORT_DRAG, title: "Add sport", icon: "🏃", meta: "drag" }} />
+        <DragItem entry={{ id: SPORT_DRAG, title: "Add sport", icon: "tabler:run:green", meta: "drag" }} />
       </div>
     </aside>
   );
@@ -131,7 +131,9 @@ export function ToPlanCard({ entry, lifted }: { entry: Entry; lifted?: boolean }
   return (
     <div
       className={`flex cursor-grab items-center gap-1.5 rounded-md border bg-surface px-1.5 py-1 text-xs ${
-        entry.id === SPORT_DRAG ? "border-dashed border-[var(--tag-green-fg)] font-medium" : "border-line"
+        entry.id === SPORT_DRAG
+          ? "border-dashed border-[var(--tag-green-fg)] bg-[var(--tag-green-bg)]! font-medium text-[var(--tag-green-fg)]"
+          : "border-line"
       } ${lifted ? "cursor-grabbing shadow-lg" : "hover:border-accent"}`}
     >
       <GripVertical size={11} className="shrink-0 text-muted/60" />
@@ -154,7 +156,7 @@ export function ToPlanCard({ entry, lifted }: { entry: Entry; lifted?: boolean }
 export function useToPlanEntry(id: string | null): Entry | null {
   const { lessons, tasks, courses } = useData();
   if (!id) return null;
-  if (id === SPORT_DRAG) return { id, title: "Add sport", icon: "🏃", meta: "" };
+  if (id === SPORT_DRAG) return { id, title: "Add sport", icon: "tabler:run:green", meta: "" };
   if (id.startsWith(LESSON_DRAG)) {
     const l = lessons.find((x) => x.id === id.slice(LESSON_DRAG.length));
     return l ? { id, title: l.title, course: courses.find((c) => c.id === l.course_id), meta: "", late: false } : null;

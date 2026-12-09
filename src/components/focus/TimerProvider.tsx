@@ -436,24 +436,14 @@ export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; strok
       />
       <text
         x={c}
-        y={c + size * 0.04}
+        y={c + size * 0.06}
         textAnchor="middle"
-        fontSize={size * 0.19}
+        fontSize={size * (h >= 10 ? 0.15 : 0.17)}
         fontWeight="700"
         fill="var(--text)"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
-        {h}:{String(m).padStart(2, "0")}
-      </text>
-      <text
-        x={c}
-        y={c + size * 0.2}
-        textAnchor="middle"
-        fontSize={size * 0.09}
-        fill="var(--muted)"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {String(sec).padStart(2, "0")}s
+        {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
       </text>
     </svg>
   );

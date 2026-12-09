@@ -64,7 +64,12 @@ export function studyItems(courseId: string, what: PlanWhat, chapters: Chapter[]
       .map((l) => ({
         chapter_id: null,
         lesson_id: l.id,
-        need: l.status === "todo" ? ("study" as const) : l.status === "done" ? ("review" as const) : null,
+        need:
+          l.status === "todo" || l.status === "ongoing"
+            ? ("study" as const)
+            : l.status === "done"
+              ? ("review" as const)
+              : null,
       }));
   return chs.map((c) => ({
     chapter_id: c.id,

@@ -63,7 +63,7 @@ function useRecap(from: Date): Recap {
       sessions: inWeek.length,
       chapters: done.length,
       mastered: done.filter((c) => c.status === "mastered").length,
-      lessons: lessons.filter((l) => l.status !== "todo" && inRange(l.status_at)).length,
+      lessons: lessons.filter((l) => (l.status === "done" || l.status === "reviewed") && inRange(l.status_at)).length,
       tasks: tasks.filter((t) => inRange(t.completed_at)).length,
       top,
       bestDay: minutes ? perDay.indexOf(Math.max(...perDay)) : -1,

@@ -26,9 +26,6 @@ export function confetti(from: { x: number; y: number }, size: "small" | "big" =
   const colors = ["--st-todo", "--st-active", "--st-ready", "--st-mastered", "--accent"].map(
     (v) => css.getPropertyValue(v).trim() || "#3b82f6",
   );
-  // Christmas themes: snowflakes, stars and presents mixed into the confetti.
-  const festive = document.documentElement.dataset.theme?.startsWith("christmas");
-  const EMOJI = ["❄️", "⭐", "🎁", "🎄", "✨"];
   const count = size === "big" ? 110 : 28;
   const power = size === "big" ? 13 : 8;
   const duration = size === "big" ? 900 : 600;
@@ -46,7 +43,6 @@ export function confetti(from: { x: number; y: number }, size: "small" | "big" =
       rot: Math.random() * Math.PI,
       vr: (Math.random() - 0.5) * 0.4,
       color: colors[Math.floor(Math.random() * colors.length)],
-      emoji: festive && Math.random() < 0.45 ? EMOJI[Math.floor(Math.random() * EMOJI.length)] : null,
     };
   });
 
@@ -64,15 +60,8 @@ export function confetti(from: { x: number; y: number }, size: "small" | "big" =
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      if (p.emoji) {
-        ctx.font = `${10 + p.w * 1.6}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(p.emoji, 0, 0);
-      } else {
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-      }
+      ctx.fillStyle = p.color;
+      ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
       ctx.restore();
     }
     if (t < duration) requestAnimationFrame(frame);

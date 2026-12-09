@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
-import { useFestive } from "@/components/festive/Festive";
 
 /**
  * When a focus block, the stopwatch or a study room session ends, a small window asks for the
@@ -33,11 +32,11 @@ export function useSaveSession() {
 }
 
 export const EFFICIENCY_WORDS = [
-  { min: 0, label: "Barely focused", emoji: "😵‍💫" },
-  { min: 20, label: "Lots of distractions", emoji: "😕" },
-  { min: 40, label: "So-so", emoji: "😐" },
-  { min: 60, label: "Pretty good", emoji: "🙂" },
-  { min: 80, label: "In the zone", emoji: "🔥" },
+  { min: 0, label: "Barely focused" },
+  { min: 20, label: "Lots of distractions" },
+  { min: 40, label: "So-so" },
+  { min: 60, label: "Pretty good" },
+  { min: 80, label: "In the zone" },
 ];
 export const efficiencyWord = (pct: number) => [...EFFICIENCY_WORDS].reverse().find((w) => pct >= w.min)!;
 
@@ -120,7 +119,6 @@ function ReviewDialog({
   onDiscard: () => void;
 }) {
   const { courses } = useData();
-  const festive = useFestive();
   const [minutes, setMinutes] = useState(pending.minutes);
   const [courseId, setCourseId] = useState(pending.courseId);
   const [eff, setEff] = useState<number | null>(null);
@@ -154,7 +152,7 @@ function ReviewDialog({
       >
         <div className="mb-1 flex items-center justify-between">
           <h2 id="session-review-title" className="text-lg font-semibold">
-            {festive ? "🎄 " : ""}How long did you really study?
+            How long did you really study?
           </h2>
           <button className="icon-btn" onClick={() => saveRef.current()} aria-label="Close and save">
             <X size={18} />
@@ -234,7 +232,7 @@ function ReviewDialog({
               <span className="font-medium">How efficient was it?</span>
               {eff != null ? (
                 <span className="font-semibold tabular-nums" style={{ color: efficiencyColor(eff) }}>
-                  {word!.emoji} {eff}% · {word!.label}
+                  {eff}% · {word!.label}
                 </span>
               ) : (
                 <span className="text-xs text-muted">Drag to rate</span>

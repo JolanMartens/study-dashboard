@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { Gift, TreePine } from "lucide-react";
 import { useData } from "@/lib/data";
 
 /**
  * Christmas touches for the Christmas themes: falling snow, a string of lights under the top bar,
- * a little emoji next to each page title and in the menu, and a countdown to Christmas.
+ * a candy-cane box around the page you're on (globals.css) and a countdown to Christmas.
  * Everything here only shows while a Christmas theme is picked.
  */
 
@@ -15,26 +16,6 @@ export const isFestiveTheme = (theme?: string | null) => !!theme && theme.starts
 export function useFestive() {
   const { profile } = useData();
   return isFestiveTheme(profile?.theme);
-}
-
-/** Menu emoji per page (also used next to the page titles, see globals.css). */
-export const FESTIVE_EMOJI: Record<string, string> = {
-  "/": "🎄",
-  "/day": "⛄",
-  "/courses": "🎁",
-  "/timetable": "🔔",
-  "/exams": "⭐",
-  "/stats": "🦌",
-  "/social": "🍪",
-  "/settings": "🧦",
-};
-
-/** Sets data-page on <html> so the page title can get its emoji, whatever the page. */
-export function usePageAttribute(path: string) {
-  useEffect(() => {
-    const page = path === "/" ? "dashboard" : path.split("/")[1] || "dashboard";
-    document.documentElement.dataset.page = page;
-  }, [path]);
 }
 
 /** Gently falling snow over the whole app. Never catches clicks; off with reduced motion. */
@@ -128,9 +109,13 @@ export function ChristmasCountdown() {
       className="hidden items-center gap-1 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs font-medium lg:flex"
       title={text}
     >
-      <span aria-hidden>{days <= 0 ? "🎄" : "🎅"}</span>
+      {days <= 0 ? (
+        <TreePine size={13} className="text-[var(--st-ready)]" aria-hidden />
+      ) : (
+        <Gift size={13} className="text-accent" aria-hidden />
+      )}
       <span className="hidden 2xl:inline">{text}</span>
-      <span className="2xl:hidden tabular-nums">{days <= 0 ? "🎁" : `${days}d`}</span>
+      <span className="tabular-nums 2xl:hidden">{days <= 0 ? "" : `${days}d`}</span>
     </span>
   );
 }

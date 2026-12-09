@@ -57,7 +57,7 @@ export function makeCode(len = 6) {
  *   users/{uid}                 -> profile (theme, active term, columns)
  *   users/{uid}/{table}/{id}    -> tasks, courses, chapters, years, terms, contexts, widgets, sessions, images
  *   shared/{code}               -> a course someone shared (readable by any signed-in user with the code)
- *   public_profiles/{uid}       -> what you show friends on the Social tab (only if you turn sharing on)
+ *   public_profiles/{uid}       -> what you show friends on the Friends tab (only if you turn sharing on)
  *   rooms/{code}                -> a study room with a shared focus timer (anyone signed in with the code)
  * See firestore.rules for the security rules.
  */

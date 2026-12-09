@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CalendarDays, Link2, Plus, Trash2, X } from "lucide-react";
+import { CalendarDays, ChevronDown, Link2, Plus, Trash2, X } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { LESSON_STATUSES, NEXT_LESSON_STATUS, formatLessonDate, isBehind } from "@/lib/lessons";
 import type { Course, Lesson, LessonStatus } from "@/lib/types";
@@ -177,22 +177,32 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
       <Popover
         width={150}
         trigger={({ toggle }) => (
-          <button
-            title="Click: next status · Right-click: choose"
-            onClick={() => {
-              const next = NEXT_LESSON_STATUS[lesson.status];
-              update("lessons", lesson.id, {
-                status: next,
-                ...(next !== "todo" && { status_at: new Date().toISOString() }),
-              });
-            }}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              toggle();
-            }}
-          >
-            <LessonStatusLabel status={lesson.status} />
-          </button>
+          <span className="flex items-center">
+            <button
+              title="Click: next status · Right-click or the arrow: choose (also Ongoing)"
+              onClick={() => {
+                const next = NEXT_LESSON_STATUS[lesson.status];
+                update("lessons", lesson.id, {
+                  status: next,
+                  ...(next !== "todo" && { status_at: new Date().toISOString() }),
+                });
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault();
+                toggle();
+              }}
+            >
+              <LessonStatusLabel status={lesson.status} />
+            </button>
+            <button
+              className="-ml-0.5 flex h-5 w-4 items-center justify-center text-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
+              title="Choose a status"
+              aria-label="Choose a status"
+              onClick={toggle}
+            >
+              <ChevronDown size={12} />
+            </button>
+          </span>
         )}
       >
         {(close) =>

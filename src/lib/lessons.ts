@@ -4,11 +4,13 @@ import { todayISO } from "./dates";
 
 export const LESSON_STATUSES: { id: LessonStatus; label: string; palette: string }[] = [
   { id: "todo", label: "To do", palette: "todo" },
+  { id: "ongoing", label: "Ongoing", palette: "active" },
   { id: "done", label: "Done", palette: "ready" },
   { id: "reviewed", label: "Reviewed", palette: "mastered" },
 ];
 export const NEXT_LESSON_STATUS: Record<LessonStatus, LessonStatus> = {
   todo: "done",
+  ongoing: "done",
   done: "reviewed",
   reviewed: "todo",
 };
@@ -43,7 +45,7 @@ export function lessonISO(mmdd: string, today = todayISO()) {
 }
 
 export function isBehind(l: Lesson, today = todayISO()) {
-  return l.status === "todo" && !!l.date && lessonISO(l.date, today) < today;
+  return (l.status === "todo" || l.status === "ongoing") && !!l.date && lessonISO(l.date, today) < today;
 }
 
 export function formatLessonDate(mmdd: string) {

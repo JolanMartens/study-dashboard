@@ -591,7 +591,7 @@ function ShareExams() {
             <span>
               Show my exam dates to friends
               <span className="block text-xs text-muted">
-                On their Social tab{profile?.share_profile ? "" : " (turn on sharing in Social first)"}.
+                On their Friends tab{profile?.share_profile ? "" : " (turn on sharing in Friends first)"}.
               </span>
             </span>
           </label>

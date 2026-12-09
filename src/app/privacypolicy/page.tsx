@@ -60,14 +60,15 @@ export default function PrivacyPolicyPage() {
             <strong>Settings:</strong> theme, font, layout and similar choices.
           </li>
           <li>
-            <strong>Social tab (only if you turn it on):</strong> a summary that friends with your friend code can see:
+            <strong>Friends tab (only if you turn it on):</strong> a summary that friends with your friend code can see:
             your name, photo, study time this week and today, streak, chapter counts per course, and whether your focus
             timer is running. If you quick-invite friends to a study room, the room code and name are added too. Your
             tasks, notes and plan are never shared.
           </li>
           <li>
             <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color,
-            chapter titles and lesson titles and dates, or your exam days, stored under a code so a friend can import them.
+            chapter titles and lesson titles and dates, or your exam days, stored under a code so a friend can import
+            them.
           </li>
           <li>
             <strong>Timetable:</strong> classes you type in, and calendar links you add (for example from TimeEdit). To
@@ -92,7 +93,7 @@ export default function PrivacyPolicyPage() {
             6(1)(b), performance of a contract).
           </li>
           <li>
-            The Social tab, study rooms and sharing, which only happen when you switch them on (article 6(1)(a),
+            The Friends tab, study rooms and sharing, which only happen when you switch them on (article 6(1)(a),
             consent). You can withdraw this at any time by turning sharing off.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
@@ -142,7 +143,7 @@ export default function PrivacyPolicyPage() {
         <H>5. How long we keep it</H>
         <p>
           Your data is kept as long as you have an account. You can delete single items at any time, and you can delete
-          your whole account in Settings → Privacy &amp; your data. That removes your study data, your Social summary,
+          your whole account in Settings → Privacy &amp; your data. That removes your study data, your Friends summary,
           courses you shared, your place in a study room and your login straight away. Copies in our providers&apos;
           backups disappear as those backups expire.
         </p>
@@ -183,8 +184,8 @@ export default function PrivacyPolicyPage() {
         <H>8. Security</H>
         <p>
           All traffic is encrypted (HTTPS). Database rules make sure each account can only read and write its own data;
-          the only exceptions are the Social summary and shared courses you choose to publish, which can only be read by
-          signed-in people who know the code.
+          the only exceptions are the Friends summary and shared courses you choose to publish, which can only be read
+          by signed-in people who know the code.
         </p>
 
         <H>9. Children</H>

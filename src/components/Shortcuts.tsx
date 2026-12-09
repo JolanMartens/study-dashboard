@@ -25,7 +25,7 @@ const LIST: { keys: string[]; what: string }[] = [
   { keys: ["4"], what: "Go to Timetable" },
   { keys: ["5"], what: "Go to Exams" },
   { keys: ["6"], what: "Go to Stats" },
-  { keys: ["7"], what: "Go to Social" },
+  { keys: ["7"], what: "Go to Friends" },
   { keys: ["8"], what: "Go to Settings" },
   { keys: ["?"], what: "Show this list" },
   { keys: ["Esc"], what: "Close a window or menu" },
@@ -72,7 +72,7 @@ export function Shortcuts() {
         return;
       }
       // Same order as the top bar.
-      const pages = ["/", "/day", "/courses", "/timetable", "/exams", "/stats", "/social", "/settings"];
+      const pages = ["/", "/day", "/courses", "/timetable", "/exams", "/stats", "/friends", "/settings"];
       if (k >= "1" && k <= "8" && k.length === 1) return void go(pages[Number(k) - 1]);
     };
     const onShow = () => setOpen(true);

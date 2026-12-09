@@ -303,7 +303,8 @@ function useGoalValue(metric: GoalMetric) {
       const on = (at?: string | null) => !!at && todayISO(new Date(at)) === date;
       const tasksDone = () => tasks.filter((t) => on(t.completed_at)).length;
       const chaptersUp = () => chapters.filter((c) => c.status !== "todo" && on(c.status_at)).length;
-      const lessonsUp = () => lessons.filter((l) => l.status !== "todo" && on(l.status_at)).length;
+      const lessonsUp = () =>
+        lessons.filter((l) => (l.status === "done" || l.status === "reviewed") && on(l.status_at)).length;
       switch (metric) {
         case "lessons_up":
           return lessonsUp();

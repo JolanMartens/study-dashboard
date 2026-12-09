@@ -156,7 +156,7 @@ export function Modal({
   return (
     <div
       data-modal-open
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:items-start sm:p-4 sm:pt-[10vh]"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 text-base font-normal tracking-normal normal-case text-text sm:items-start sm:p-4 sm:pt-[10vh]"
       onMouseDown={onClose}
     >
       {/* On phones it slides up from the bottom as a sheet; from sm up it's a centered dialog */}
@@ -346,15 +346,21 @@ export function Help({
   label?: string;
 }) {
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  // Hovering shows it; clicking pins it open until you click elsewhere.
+  const [pinned, setPinned] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const W = 260;
 
   useEffect(() => {
     if (!pos) return;
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (!btn.current?.contains(t) && !panel.current?.contains(t)) setPos(null);
+      if (!btn.current?.contains(t) && !panel.current?.contains(t)) {
+        setPos(null);
+        setPinned(false);
+      }
     };
     // Window capture runs before the document listeners of a surrounding popover, so Escape only closes this.
     const onKey = (e: KeyboardEvent) => {
@@ -362,9 +368,13 @@ export function Help({
         e.stopImmediatePropagation();
         e.stopPropagation();
         setPos(null);
+        setPinned(false);
       }
     };
-    const close = () => setPos(null);
+    const close = () => {
+      setPos(null);
+      setPinned(false);
+    };
     document.addEventListener("mousedown", onDown);
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("resize", close);
@@ -377,10 +387,7 @@ export function Help({
     };
   }, [pos]);
 
-  const toggle = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (pos) return setPos(null);
+  const place = () => {
     const r = btn.current?.getBoundingClientRect();
     if (!r) return;
     const vw = window.innerWidth;
@@ -389,6 +396,28 @@ export function Help({
     if (window.innerHeight - r.bottom > 200) setPos({ left, top: r.bottom + 6 });
     else setPos({ left, bottom: window.innerHeight - r.top + 6 });
   };
+  const toggle = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (pos && pinned) {
+      setPos(null);
+      setPinned(false);
+      return;
+    }
+    setPinned(true);
+    if (!pos) place();
+  };
+  const cancelHide = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current);
+  };
+  const hoverIn = () => {
+    cancelHide();
+    if (!pos && window.matchMedia?.("(hover: hover)").matches) place();
+  };
+  const hoverOut = () => {
+    cancelHide();
+    if (!pinned) hideTimer.current = setTimeout(() => setPos(null), 150);
+  };
 
   return (
     <>
@@ -396,10 +425,12 @@ export function Help({
         ref={btn}
         type="button"
         onClick={toggle}
+        onMouseEnter={hoverIn}
+        onMouseLeave={hoverOut}
         aria-label={label}
         aria-expanded={!!pos}
         title={label}
-        className={`inline-flex shrink-0 items-center justify-center rounded-full align-middle transition-colors hover:text-text ${pos ? "text-accent" : "text-muted/70"}`}
+        className={`inline-flex shrink-0 items-center justify-center rounded-full align-middle transition-colors hover:text-text ${pinned ? "text-accent" : pos ? "text-text" : "text-muted/70"}`}
       >
         <CircleHelp size={14} />
       </button>
@@ -409,6 +440,8 @@ export function Help({
             ref={panel}
             data-keep-popover
             role="tooltip"
+            onMouseEnter={cancelHide}
+            onMouseLeave={hoverOut}
             className="fixed z-[70] rounded-lg border border-line bg-surface p-3 text-left text-sm font-normal text-text normal-case shadow-lg"
             style={{ left: pos.left, top: pos.top, bottom: pos.bottom, width: Math.min(W, window.innerWidth - 16) }}
           >

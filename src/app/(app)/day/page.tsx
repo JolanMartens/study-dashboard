@@ -7,13 +7,15 @@ import { DndContext, DragOverlay, type DragEndEvent } from "@dnd-kit/core";
 import {
   ArrowRight,
   CalendarRange,
-  ListTodo,
   Check,
   ChevronLeft,
   ChevronRight,
   Activity,
   Settings2,
   Pencil,
+  Pin,
+  PanelRightClose,
+  PanelRightOpen,
   Trash2,
   Clock,
 } from "lucide-react";
@@ -28,7 +30,7 @@ import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/da
 import { ANIMALS } from "@/components/day/Bunny";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { LESSON_DRAG, SPORT_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
-import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog } from "@/components/planner/SportDialog";
+import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SportDialog, sportColor } from "@/components/planner/SportDialog";
 import { formatEst } from "@/lib/stats";
 import { useFestive } from "@/components/festive/Festive";
 import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
@@ -48,8 +50,9 @@ const longDay = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
 export default function MyDayPage() {
-  const { profile } = useData();
-  const [tab, setTab] = useState<"day" | "planner">("day");
+  const { profile, setProfile } = useData();
+  const pinned = profile?.day_tab_pin ?? null;
+  const [tab, setTab] = useState<"day" | "planner">(pinned ?? "day");
   const sidebar = profile?.day_sidebar ?? "dashboard";
 
   return (
@@ -75,6 +78,18 @@ export default function MyDayPage() {
                   {label}
                 </button>
               ))}
+              <button
+                onClick={() => setProfile({ day_tab_pin: pinned === tab ? null : tab })}
+                className={`ml-0.5 flex items-center rounded-md px-1.5 ${pinned ? "text-accent" : "text-muted hover:text-text"}`}
+                title={
+                  pinned === tab
+                    ? `My Day always opens on ${tab === "day" ? "Today" : "Planner"}. Click to unpin.`
+                    : `Always open My Day on ${tab === "day" ? "Today" : "Planner"}`
+                }
+                aria-pressed={pinned === tab}
+              >
+                {pinned === tab ? <Pin size={13} className="fill-current" /> : <Pin size={13} />}
+              </button>
             </div>
             <div className="ml-auto">
               <DaySettings />
@@ -129,7 +144,7 @@ function Today() {
     return {
       id: i.kind === "block" ? i.block.id : i.task.id,
       done: isDone(i),
-      color: i.kind === "block" && i.block.kind === "sport" ? SPORT_COLOR : (course?.color ?? null),
+      color: i.kind === "block" && i.block.kind === "sport" ? sportColor(i.block.icon) : (course?.color ?? null),
       label: i.kind === "block" && i.block.kind === "sport" ? i.block.text || "Sport" : course?.name,
     };
   });
@@ -175,7 +190,7 @@ function Today() {
               <Clock size={11} />
               {estStudy > 0 && `~${formatEst(estStudy)} of study left`}
               {estStudy > 0 && estSport > 0 && " · "}
-              {estSport > 0 && `${festive ? "⛷️" : "🏃"} ${formatEst(estSport)} sport`}
+              {estSport > 0 && `${formatEst(estSport)} sport`}
             </span>
           )}
         </div>
@@ -273,7 +288,7 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
       {sport && (
         <span
           className="tag hidden shrink-0 sm:inline-flex"
-          style={{ background: tagBg(SPORT_COLOR), color: tagFg(SPORT_COLOR) }}
+          style={{ background: tagBg(sportColor(b.icon)), color: tagFg(sportColor(b.icon)) }}
           title="Sport never counts toward your study stats"
         >
           Sport
@@ -301,7 +316,7 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
       >
         {() => (
           <div className="p-2 text-sm">
-            <div className="mb-1.5 font-medium">How long will it take?</div>
+            <div className="mb-1.5 font-medium">Estimated time</div>
             <EstPicker value={b.est} onChange={(est) => update("blocks", b.id, { est })} />
           </div>
         )}
@@ -473,24 +488,37 @@ function WeekPlanner() {
         <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too.">
           Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
         </Help>
-        <button
-          className={`btn ml-auto ${panel ? "bg-hover" : ""}`}
-          onClick={() => setPanel((p) => !p)}
-          aria-pressed={panel}
-          title="Lessons you're behind on and open tasks, to drag onto the planner"
+        {/* With the panel open, this corner and the panel below it form one tinted shape. */}
+        <div
+          className={`ml-auto flex items-center gap-2 ${
+            panel ? "lg:-mb-3 lg:w-60 lg:justify-between lg:rounded-t-xl lg:p-1.5 lg:pb-3" : ""
+          }`}
+          style={panel ? { background: "var(--toplan-tint)" } : undefined}
         >
-          <ListTodo size={14} /> To plan
-        </button>
-        <div className="flex rounded-lg bg-hover p-0.5 text-sm">
-          {(["week", "month"] as const).map((v) => (
-            <button
-              key={v}
-              onClick={() => setProfile({ week_view: v })}
-              className={`rounded-md px-3 py-1 capitalize ${view === v ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
-            >
-              {v}
-            </button>
-          ))}
+          <button
+            className={`btn whitespace-nowrap ${panel ? "border-accent text-accent" : ""}`}
+            onClick={() => setPanel((p) => !p)}
+            aria-pressed={panel}
+            aria-expanded={panel}
+            title={
+              panel
+                ? "Hide the To plan panel"
+                : "Show lessons you're behind on and open tasks, to drag onto the planner"
+            }
+          >
+            {panel ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />} To plan
+          </button>
+          <div className="flex rounded-lg bg-hover p-0.5 text-sm">
+            {(["week", "month"] as const).map((v) => (
+              <button
+                key={v}
+                onClick={() => setProfile({ week_view: v })}
+                className={`rounded-md px-3 py-1 capitalize ${view === v ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
       <DndContext
@@ -504,7 +532,10 @@ function WeekPlanner() {
             <CalendarGrid days={days} from={from} slots={view === "month" ? ["Day"] : slots} onOpen={setOpenDay} />
           </div>
           {panel && (
-            <div className="w-full shrink-0 lg:w-52">
+            <div
+              className="w-full shrink-0 rounded-xl p-2.5 lg:w-60 lg:rounded-t-none"
+              style={{ background: "var(--toplan-tint)" }}
+            >
               <ToPlan />
             </div>
           )}
@@ -524,19 +555,30 @@ function WeekPlanner() {
 function DaySettings() {
   const { profile, setProfile } = useData();
   const ahead = profile?.day_tasks ?? 1;
-  const choice = (label: string, active: boolean, onClick: () => void) => (
-    <button
-      key={label}
-      onClick={onClick}
-      className={`h-8 rounded-md border px-2 text-xs ${active ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
-      aria-pressed={active}
-    >
-      {label}
-    </button>
+  const animalStyle = profile?.day_progress === "bunny";
+  const grass = profile?.day_grass;
+  const colorChoice = grass === "theme" ? "theme" : grass?.startsWith("#") ? "custom" : "green";
+  /** One setting per line: its name (with help) on the left, its dropdown or switch on the right. */
+  const line = (title: React.ReactNode, control: React.ReactNode, help?: string, more?: React.ReactNode) => (
+    <div className="flex min-h-8 items-center gap-3">
+      <SettingTitle className="min-w-0 flex-1" help={help} more={more}>
+        {title}
+      </SettingTitle>
+      <div className="flex w-40 shrink-0 justify-end">{control}</div>
+    </div>
+  );
+  const select = <T extends string>(value: T, options: [T, string][], onChange: (v: T) => void) => (
+    <select className="input w-40 py-1 text-sm" value={value} onChange={(e) => onChange(e.target.value as T)}>
+      {options.map(([v, label]) => (
+        <option key={v} value={v}>
+          {label}
+        </option>
+      ))}
+    </select>
   );
   return (
     <Popover
-      width={320}
+      width={360}
       align="right"
       trigger={({ toggle }) => (
         <button className="btn" onClick={toggle} data-tour="day-settings">
@@ -545,148 +587,121 @@ function DaySettings() {
       )}
     >
       {() => (
-        <div className="flex flex-col gap-4 p-3 text-sm">
-          <div>
-            <SettingTitle
-              help="When a task with a due date shows up on Today."
-              more="Overdue tasks stay on Today until you tick them off, whatever you pick here."
-            >
-              Tasks with a due date
-            </SettingTitle>
-            <div className="flex flex-wrap gap-1">
-              {choice("Don't show", ahead < 0, () => setProfile({ day_tasks: -1 }))}
-              {choice("On the day", ahead === 0, () => setProfile({ day_tasks: 0 }))}
-              {[1, 2, 3, 7].map((n) =>
-                choice(`${n} ${n === 1 ? "day" : "days"} before`, ahead === n, () => setProfile({ day_tasks: n })),
-              )}
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2">
+        <div className="flex flex-col gap-2 p-3 text-sm">
+          {line(
+            "Tasks with a due date",
+            select(
+              String(ahead),
+              [
+                ["-1", "Don't show"],
+                ["0", "On the day"],
+                ["1", "1 day before"],
+                ["2", "2 days before"],
+                ["3", "3 days before"],
+                ["7", "7 days before"],
+              ],
+              (v) => setProfile({ day_tasks: Number(v) }),
+            ),
+            "When a task with a due date shows up on Today.",
+            "Overdue tasks stay on Today until you tick them off, whatever you pick here.",
+          )}
+          {line(
+            "Carry over unfinished blocks",
             <input
               type="checkbox"
               checked={!!profile?.day_rollover}
               onChange={(e) => setProfile({ day_rollover: e.target.checked })}
-            />
-            <span>Carry over unfinished blocks</span>
-            <Help more="Only blocks from the week planner, up to two weeks back. Exam plan blocks stay on their own day.">
-              Blocks you planned on an earlier day but didn&apos;t tick off move to today.
-            </Help>
-          </label>
+            />,
+            "Blocks you planned on an earlier day but didn't tick off move to today.",
+            "Only blocks from the week planner, up to two weeks back. Exam plan blocks stay on their own day.",
+          )}
 
-          <div>
-            <SettingTitle
-              icon={<Activity size={12} />}
-              help="How the progress bar at the top of Today looks."
-              more="Course colors splits the bar by course. With Animal, a bunny, dachshund or piggy pulls the bar along as you tick things off, and plays in the grass when you're done."
-            >
-              Progress style
-            </SettingTitle>
-            <div className="flex flex-wrap gap-1">
-              {PROGRESS_STYLES.map((st) =>
-                choice(st.label, (profile?.day_progress ?? "segments") === st.id, () =>
-                  setProfile({ day_progress: st.id }),
-                ),
-              )}
-            </div>
-            {profile?.day_progress === "bunny" && (
-              <div className="mt-2 flex items-center gap-2">
-                <SettingTitle
-                  className="w-12 text-xs text-muted"
-                  help="Who pulls the bar along as you tick things off."
-                >
-                  Animal
-                </SettingTitle>
-                <div className="flex flex-wrap gap-1">
-                  {ANIMALS.map((a) =>
-                    choice(a.label, (profile?.day_animal ?? "bunny") === a.id, () => setProfile({ day_animal: a.id })),
-                  )}
-                </div>
-              </div>
+          <div className="mt-1 border-t border-line pt-2" />
+          {line(
+            <span className="flex items-center gap-1">
+              <Activity size={12} /> Progress style
+            </span>,
+            select(
+              profile?.day_progress ?? "segments",
+              PROGRESS_STYLES.map((st) => [st.id, st.label]),
+              (v) => setProfile({ day_progress: v }),
+            ),
+            "How the progress bar at the top of Today looks.",
+            "Course colors splits the bar by course. With Animal, a bunny, dachshund, piggy or reindeer pulls the bar along as you tick things off. The fish swims through water instead.",
+          )}
+          {animalStyle &&
+            line(
+              "Animal",
+              select(
+                profile?.day_animal ?? "bunny",
+                ANIMALS.map((a) => [a.id, a.label]),
+                (v) => setProfile({ day_animal: v }),
+              ),
+              "Who pulls the bar along as you tick things off.",
             )}
-            {profile?.day_progress === "bunny" && (
-              <>
-                <div className="mt-2 flex items-center gap-2">
-                  <SettingTitle
-                    className="w-12 text-xs text-muted"
-                    help="The color of the bar your animal pulls and of its grass."
-                  >
-                    Color
-                  </SettingTitle>
-                  <div className="flex flex-wrap items-center gap-1">
-                    {choice("Theme", profile?.day_grass === "theme", () => setProfile({ day_grass: "theme" }))}
-                    {choice(
-                      "Green",
-                      !profile?.day_grass || profile.day_grass === "green" || profile.day_grass === "off",
-                      () => setProfile({ day_grass: "green" }),
-                    )}
-                    <label
-                      className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs ${
-                        profile?.day_grass?.startsWith("#")
-                          ? "border-accent bg-hover font-semibold"
-                          : "border-line text-muted"
-                      }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded-full border border-line"
-                        style={{
-                          background: profile?.day_grass?.startsWith("#")
-                            ? profile.day_grass
-                            : "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
-                        }}
-                      />
-                      Custom
-                      <input
-                        type="color"
-                        className="sr-only"
-                        value={profile?.day_grass?.startsWith("#") ? profile.day_grass : "#7c5cff"}
-                        onChange={(e) => setProfile({ day_grass: e.target.value })}
-                      />
-                    </label>
-                  </div>
-                </div>
-                <label className="mt-2 flex items-center gap-2 text-sm">
+          {animalStyle &&
+            profile?.day_animal !== "fish" &&
+            line(
+              "Bar and grass color",
+              <div className="flex items-center gap-1.5">
+                {colorChoice === "custom" && (
                   <input
-                    type="checkbox"
-                    checked={!profile?.day_grass_off && profile?.day_grass !== "off"}
-                    onChange={(e) =>
-                      setProfile({
-                        day_grass_off: !e.target.checked,
-                        ...(profile?.day_grass === "off" && { day_grass: "green" }),
-                      })
-                    }
+                    type="color"
+                    className="h-7 w-7 cursor-pointer rounded border border-line bg-transparent"
+                    value={grass!}
+                    onChange={(e) => setProfile({ day_grass: e.target.value })}
+                    aria-label="Your color"
                   />
-                  <span>Grass when you&apos;re done</span>
-                  <Help>Your animal plays in the grass once everything is ticked off. Off keeps a plain full bar.</Help>
-                </label>
-              </>
+                )}
+                {select(
+                  colorChoice,
+                  [
+                    ["green", "Green"],
+                    ["theme", "Theme"],
+                    ["custom", "Custom"],
+                  ],
+                  (v) => setProfile({ day_grass: v === "custom" ? (grass?.startsWith("#") ? grass : "#7c5cff") : v }),
+                )}
+              </div>,
+              "The color of the bar your animal pulls and of its grass.",
             )}
-          </div>
+          {animalStyle &&
+            profile?.day_animal !== "fish" &&
+            line(
+              "Grass when you're done",
+              <input
+                type="checkbox"
+                checked={!profile?.day_grass_off && profile?.day_grass !== "off"}
+                onChange={(e) =>
+                  setProfile({
+                    day_grass_off: !e.target.checked,
+                    ...(profile?.day_grass === "off" && { day_grass: "green" }),
+                  })
+                }
+              />,
+              "Your animal plays in the grass once everything is ticked off. Off keeps a plain full bar.",
+            )}
 
-          <div className="border-t border-line pt-3">
+          <div className="mt-1 border-t border-line pt-2" />
+          {line(
+            <span className="flex items-center gap-1">
+              <CalendarRange size={12} /> Sidebar
+            </span>,
+            select(
+              profile?.day_sidebar ?? "dashboard",
+              [
+                ["dashboard", "Same as dashboard"],
+                ["own", "Its own widgets"],
+                ["none", "None"],
+              ],
+              (v) => setProfile({ day_sidebar: v }),
+            ),
+            "Which widgets show next to My Day.",
+            'With its own widgets, use "Add widget" in the My Day sidebar.',
+          )}
+
+          <div className="mt-1 border-t border-line pt-3">
             <SlotEditor slots={slotsFor(profile, "week")} onChange={(next) => setProfile({ week_slots: next })} />
-          </div>
-
-          <div>
-            <SettingTitle
-              icon={<CalendarRange size={12} />}
-              help="Which widgets show next to My Day."
-              more={
-                <>
-                  With its own widgets, use &quot;Add widget&quot; in the My Day sidebar. Rest days are shared with Plan
-                  settings on the Exams page.
-                </>
-              }
-            >
-              Sidebar
-            </SettingTitle>
-            <div className="flex flex-wrap gap-1">
-              {choice("Same as dashboard", (profile?.day_sidebar ?? "dashboard") === "dashboard", () =>
-                setProfile({ day_sidebar: "dashboard" }),
-              )}
-              {choice("Its own widgets", profile?.day_sidebar === "own", () => setProfile({ day_sidebar: "own" }))}
-              {choice("None", profile?.day_sidebar === "none", () => setProfile({ day_sidebar: "none" }))}
-            </div>
           </div>
         </div>
       )}

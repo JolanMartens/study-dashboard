@@ -57,7 +57,7 @@ export interface SharedExam {
   location?: string;
 }
 
-/** What friends can see about you when you turn on sharing (Social tab). */
+/** What friends can see about you when you turn on sharing (Friends tab). */
 export interface PublicProfile {
   uid: string;
   name: string;
@@ -83,7 +83,7 @@ export interface PublicProfile {
   updated_at: string;
 }
 
-/** A study room: friends share one focus timer (Social tab). Lives at rooms/{code}. */
+/** A study room: friends share one focus timer (Friends tab). Lives at rooms/{code}. */
 export interface StudyRoom {
   owner: string;
   name: string;

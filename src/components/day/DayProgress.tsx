@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TagColor } from "@/lib/types";
 import { tagFg } from "@/lib/constants";
-import { Animal, type AnimalKind } from "./Bunny";
+import { Animal, Fish, type AnimalKind } from "./Bunny";
 
 export type ProgressStyle = "simple" | "segments" | "liquid" | "stack" | "bunny";
 export const PROGRESS_STYLES: { id: ProgressStyle; label: string }[] = [
@@ -55,7 +55,8 @@ export function DayProgress({
         {style === "segments" && <Segments items={items} all={all} />}
         {style === "liquid" && <Liquid p={p} />}
         {style === "stack" && <Stack items={items} />}
-        {style === "bunny" && (
+        {style === "bunny" && animal === "fish" && <Sea p={p} fish all={all} />}
+        {style === "bunny" && animal !== "fish" && (
           <BunnyBar p={p} total={total} done={done} grass={grass} grassOn={grassOn} animal={animal} />
         )}
       </div>
@@ -96,17 +97,38 @@ function Segments({ items, all }: { items: ProgressItem[]; all: boolean }) {
 }
 
 function Liquid({ p }: { p: number }) {
-  // Starts as cool water and turns into your theme color as the day fills up.
-  const color = `color-mix(in srgb, var(--accent) ${Math.round(35 + p * 65)}%, #6fc3e8)`;
+  return <Sea p={p} />;
+}
+
+/**
+ * Sea water: deep blue with a soft wave on top and only a few slow bubbles. With `fish`, the bar is
+ * taller and a fish swims at the front of the water, pushing it along as you tick things off.
+ */
+function Sea({ p, fish = false, all = false }: { p: number; fish?: boolean; all?: boolean }) {
+  const { shown, moving, forward } = useSteady(p);
+  const w = fish ? shown : p;
   return (
-    <div className="relative h-4 overflow-hidden rounded-full bg-hover">
+    <div className={`relative overflow-hidden rounded-full bg-hover ${fish ? "h-6" : "h-4"}`}>
       <div
-        className="dp-liquid absolute inset-y-0 left-0 rounded-full transition-[width] duration-1000 ease-out"
-        style={{ width: `${p * 100}%`, background: color }}
+        className={`dp-sea absolute inset-y-0 left-0 rounded-full ${fish ? "" : "transition-[width] duration-1000 ease-out"}`}
+        style={{ width: `${w * 100}%` }}
       >
         <div className="dp-wave absolute inset-x-0 top-0 h-full" />
-        <div className="dp-bubbles absolute inset-0" />
+        <div className="dp-sea-bubbles absolute inset-0" />
       </div>
+      {fish && (
+        <div
+          className={`absolute top-1/2 -translate-y-1/2 ${all && !moving ? "dp-fish-roam" : ""}`}
+          style={all && !moving ? undefined : { left: `max(2px, calc(${w * 100}% - 30px))` }}
+        >
+          <div
+            className={moving ? "dp-fish-swim-fast" : "dp-fish-swim"}
+            style={{ transform: moving && !forward ? "scaleX(-1)" : undefined }}
+          >
+            <Fish />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

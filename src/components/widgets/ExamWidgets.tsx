@@ -282,13 +282,13 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
         <h3 className="text-sm font-semibold">{cfg.title || "Friends"}</h3>
-        <Link href="/social" className="text-xs text-muted hover:text-text">
-          Social
+        <Link href="/friends" className="text-xs text-muted hover:text-text">
+          Friends
         </Link>
       </div>
       {!key ? (
-        <Link href="/social" className="block py-2 text-sm text-muted hover:text-text">
-          Add friends on the Social tab to see them here.
+        <Link href="/friends" className="block py-2 text-sm text-muted hover:text-text">
+          Add friends on the Friends tab to see them here.
         </Link>
       ) : (
         <>

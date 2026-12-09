@@ -10,8 +10,8 @@ export const THEMES = [
   { id: "bordeaux", name: "Bordeaux", mode: "light" },
   { id: "wine", name: "Wine", mode: "dark" },
   { id: "rose", name: "Rosé", mode: "light" },
-  { id: "christmas", name: "Christmas 🎄", mode: "light" },
-  { id: "christmas-night", name: "Silent Night ✨", mode: "dark" },
+  { id: "christmas", name: "Christmas", mode: "light" },
+  { id: "christmas-night", name: "Silent Night", mode: "dark" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];

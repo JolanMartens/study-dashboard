@@ -19,6 +19,7 @@
 
 html {
   color-scheme: var(--scheme, light);
+  --toplan-tint: color-mix(in srgb, var(--accent) 9%, var(--bg));
 }
 body {
   background: var(--bg);
@@ -238,6 +239,76 @@ html[data-density="compact"] .card.p-4 {
     background-position-y: -16px;
   }
 }
+/* Sea water for the Liquid style and the fish */
+.dp-sea {
+  background: linear-gradient(180deg, #6fd3e8 0%, #2b8fd0 55%, #1b5f9e 100%);
+  box-shadow: inset 0 -3px 5px rgb(0 0 0 / 0.12);
+}
+.dp-sea-bubbles {
+  background-image:
+    radial-gradient(circle at 30% 80%, rgb(255 255 255 / 0.45) 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 75% 60%, rgb(255 255 255 / 0.35) 0 1px, transparent 1.5px);
+  background-size: 120px 24px;
+  animation: dp-bubbles 7s linear infinite;
+}
+.dp-fish-swim {
+  animation: dp-fish-bob 2.4s ease-in-out infinite;
+}
+.dp-fish-swim-fast {
+  animation: dp-fish-bob 0.6s ease-in-out infinite;
+}
+.dp-fish-swim .dp-fish-tail,
+.dp-fish-swim-fast .dp-fish-tail {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: dp-fish-tail 0.5s ease-in-out infinite alternate;
+}
+.dp-fish-swim-fast .dp-fish-tail {
+  animation-duration: 0.18s;
+}
+@keyframes dp-fish-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -1.5px;
+  }
+}
+@keyframes dp-fish-tail {
+  from {
+    transform: scaleX(1) skewY(-8deg);
+  }
+  to {
+    transform: scaleX(0.8) skewY(8deg);
+  }
+}
+/* All done: the fish swims back and forth through the full water */
+.dp-fish-roam {
+  animation: dp-fish-roam 14s ease-in-out infinite;
+}
+@keyframes dp-fish-roam {
+  0% {
+    left: 8%;
+    transform: translateY(-50%) scaleX(1);
+  }
+  45% {
+    left: calc(92% - 26px);
+    transform: translateY(-50%) scaleX(1);
+  }
+  50% {
+    left: calc(92% - 26px);
+    transform: translateY(-50%) scaleX(-1);
+  }
+  95% {
+    left: 8%;
+    transform: translateY(-50%) scaleX(-1);
+  }
+  100% {
+    left: 8%;
+    transform: translateY(-50%) scaleX(1);
+  }
+}
 .dp-liquid {
   box-shadow: inset 0 -3px 4px rgb(0 0 0 / 0.08);
 }
@@ -358,6 +429,11 @@ html[data-density="compact"] .card.p-4 {
   .dp-wave,
   .dp-bubbles,
   .dp-sprite,
+  .dp-sea-bubbles,
+  .dp-fish-swim,
+  .dp-fish-swim-fast,
+  .dp-fish-roam,
+  .dp-fish *,
   .dp-bunny * {
     animation: none !important;
   }
@@ -418,45 +494,22 @@ html[data-density="compact"] .card.p-4 {
 
 /* ---------- Christmas themes: festive extras ---------- */
 
-/* An emoji after each page title (data-page is set by the app shell). */
-[data-theme^="christmas"] .page-title::after {
-  display: inline-block;
-  margin-left: 0.35em;
-  color: initial;
-  -webkit-text-fill-color: initial;
-  font-size: 0.85em;
-  animation: festive-bob 3.2s ease-in-out infinite;
-  content: var(--page-emoji, "🎄");
+/* The page you're on gets a candy-cane box in the top bar (and a soft glow) */
+[data-theme^="christmas"] header nav a[aria-current="page"] {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--accent) 10%, var(--surface)),
+        color-mix(in srgb, var(--accent) 10%, var(--surface))
+      )
+      padding-box,
+    repeating-linear-gradient(-45deg, var(--accent) 0 5px, #fff 5px 10px) border-box;
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-[data-page="day"] {
-  --page-emoji: "⛄";
-}
-[data-page="courses"] {
-  --page-emoji: "🎁";
-}
-[data-page="timetable"] {
-  --page-emoji: "🔔";
-}
-[data-page="exams"] {
-  --page-emoji: "⭐";
-}
-[data-page="stats"] {
-  --page-emoji: "🦌";
-}
-[data-page="social"] {
-  --page-emoji: "🍪";
-}
-[data-page="settings"] {
-  --page-emoji: "🧦";
-}
-@keyframes festive-bob {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0);
-  }
-  50% {
-    transform: translateY(-3px) rotate(-6deg);
-  }
+[data-theme="christmas-night"] header nav a[aria-current="page"] {
+  color: #fff;
 }
 [data-theme^="christmas"] ::selection {
   background: color-mix(in srgb, var(--accent) 25%, transparent);
@@ -500,14 +553,8 @@ html[data-density="compact"] .card.p-4 {
   .festive-snow {
     display: none;
   }
-  .festive-bulb,
-  [data-theme^="christmas"] .page-title::after {
+  .festive-bulb {
     animation: none;
-  }
-}
-@media print {
-  [data-theme^="christmas"] .page-title::after {
-    content: none;
   }
 }
 

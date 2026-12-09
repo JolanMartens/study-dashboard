@@ -147,7 +147,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
   const [tab, setTab] = useCourseTab(profile, course);
   const showing = withLessons ? tab : "chapters";
   const lessonList = withLessons ? lessons.filter((l) => l.course_id === course.id) : [];
-  const lessonsDone = lessonList.filter((l) => l.status !== "todo").length;
+  const lessonsDone = lessonList.filter((l) => l.status === "done" || l.status === "reviewed").length;
   const list = chapters.filter((c) => c.course_id === course.id);
   const mastered = list.filter((c) => c.status === "mastered").length;
   const readyOrBetter = list.filter((c) => c.status === "ready" || c.status === "mastered").length;

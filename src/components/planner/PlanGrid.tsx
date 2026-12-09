@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarClock,
+  Dumbbell,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { addDays, isRestDay, restWeekdays } from "@/lib/plan";
+import { addDays, isRestDay, restWeekdays, slotsFor } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { isCustomColor, tagBg, tagFg } from "@/lib/constants";
 import type { Chapter, Course, Lesson, PlanBlock, TagColor } from "@/lib/types";
@@ -28,7 +29,7 @@ import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { formatEst } from "@/lib/stats";
-import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog } from "./SportDialog";
+import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog, sportColor } from "./SportDialog";
 
 /**
  * The planner grid, shared by the exam planner and the week planner (My Day).
@@ -384,7 +385,7 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
   const exam = sport ? undefined : exams.find((e) => e.course_id === block.course_id && e.date >= block.date);
-  const color = sport ? SPORT_COLOR : (course?.color ?? "gray");
+  const color = sport ? sportColor(block.icon) : (course?.color ?? "gray");
   return (
     <div className="flex items-start gap-3 rounded-lg border border-line p-2.5">
       <button
@@ -435,8 +436,8 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               );
             })()}
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted">
-          <span>Takes about</span>
+        <div className="mt-2 text-xs text-muted">
+          <div className="mb-1">Estimated time</div>
           <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
         </div>
       </div>
@@ -489,55 +490,71 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
   const lesson = lessons.find((l) => l.id === block.lesson_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
   const sport = block.kind === "sport";
-  const color = sport ? SPORT_COLOR : (course?.color ?? "gray");
+  const color = sport ? sportColor(block.icon) : (course?.color ?? "gray");
+  const kind = usePlanKind();
+  const [open, setOpen] = useState(false);
+  // A drop ends with a click on the chip; don't open it then.
+  const lastDrag = useRef(0);
+  const wasDragging = useRef(false);
+  useEffect(() => {
+    if (wasDragging.current && !isDragging) lastDrag.current = Date.now();
+    wasDragging.current = isDragging;
+  }, [isDragging]);
   return (
-    <div
-      ref={setNodeRef}
-      {...attributes}
-      {...listeners}
-      style={{
-        transform: CSS.Translate.toString(transform),
-        background: tagBg(color),
-        color: tagFg(color),
-        zIndex: isDragging ? 20 : undefined,
-      }}
-      className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
-        isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
-      }`}
-    >
-      <button
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
-        className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
-        title={block.done ? "Mark as not done" : "Mark as done"}
-        aria-pressed={block.done}
-      >
-        {block.done && <Check size={10} strokeWidth={3} />}
-      </button>
+    <>
       <div
-        className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
-        title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
+        ref={setNodeRef}
+        {...attributes}
+        {...listeners}
+        onClick={(e) => {
+          if (e.defaultPrevented || Date.now() - lastDrag.current < 300) return;
+          setOpen(true);
+        }}
+        style={{
+          transform: CSS.Translate.toString(transform),
+          background: tagBg(color),
+          color: tagFg(color),
+          zIndex: isDragging ? 20 : undefined,
+        }}
+        className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
+          isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
+        }`}
       >
-        <div className={`font-medium ${compact ? "truncate" : ""}`}>
-          {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
-          {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
-          {block.kind === "review" ? "Review: " : ""}
-          {blockLabel(block, course, chapter, lesson)}
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
+          className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
+          title={block.done ? "Mark as not done" : "Mark as done"}
+          aria-pressed={block.done}
+        >
+          {block.done && <Check size={10} strokeWidth={3} />}
+        </button>
+        <div
+          className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
+          title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
+        >
+          <div className={`font-medium ${compact ? "truncate" : ""}`}>
+            {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
+            {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
+            {block.kind === "review" ? "Review: " : ""}
+            {blockLabel(block, course, chapter, lesson)}
+          </div>
+          {course && block.kind !== "custom" && !sport && !compact && (
+            <div className="truncate opacity-75">{course.name}</div>
+          )}
+          {block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
         </div>
-        {course && block.kind !== "custom" && !sport && !compact && (
-          <div className="truncate opacity-75">{course.name}</div>
-        )}
-        {block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => remove("blocks", block.id)}
+          className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
+          title="Remove"
+        >
+          <X size={12} />
+        </button>
       </div>
-      <button
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => remove("blocks", block.id)}
-        className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
-        title="Remove"
-      >
-        <X size={12} />
-      </button>
-    </div>
+      {open && <BlockModal block={block} slots={slotsFor(profile, kind)} onClose={() => setOpen(false)} />}
+    </>
   );
 }
 
@@ -609,30 +626,27 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
                 </option>
               ))}
             </select>
-            <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
-              {[false, true].map((r) => (
-                <button
-                  key={String(r)}
-                  onClick={() => setReview(r)}
-                  className={`rounded px-2 py-1 ${review === r ? "bg-hover font-medium" : "text-muted"}`}
-                >
-                  {r ? "Review" : "Study"}
-                </button>
-              ))}
+            {/* Two small switches on one line instead of two big ones */}
+            <div className="mb-2 flex gap-1.5 text-xs">
+              <Segmented
+                options={[
+                  [false, "Study"],
+                  [true, "Review"],
+                ]}
+                value={review}
+                onChange={setReview}
+              />
+              {what === "both" && (
+                <Segmented
+                  options={[
+                    [false, "Chapters"],
+                    [true, "Lessons"],
+                  ]}
+                  value={pickLessons}
+                  onChange={setPickLessons}
+                />
+              )}
             </div>
-            {what === "both" && (
-              <div className="mb-2 grid grid-cols-2 rounded-md border border-line p-0.5 text-sm">
-                {[false, true].map((l) => (
-                  <button
-                    key={String(l)}
-                    onClick={() => setPickLessons(l)}
-                    className={`rounded px-2 py-1 ${pickLessons === l ? "bg-hover font-medium" : "text-muted"}`}
-                  >
-                    {l ? "Lessons" : "Chapters"}
-                  </button>
-                ))}
-              </div>
-            )}
             <div className="max-h-60 overflow-y-auto">
               <button
                 className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
@@ -688,21 +702,22 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
                 }}
               />
             </div>
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-              <span className="shrink-0">Takes</span>
+            <div className="mt-2 border-t border-line pt-2">
+              <div className="mb-1 text-xs font-medium text-muted">Estimated time</div>
               <EstPicker compact value={est} onChange={setEst} />
             </div>
             {kind === "week" && (
               <button
-                className="mt-2 flex w-full items-center gap-2 rounded-md border border-dashed border-line px-2 py-1.5 text-left text-sm hover:bg-hover"
+                className="mt-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium"
+                style={{ background: tagBg(SPORT_COLOR), color: tagFg(SPORT_COLOR) }}
                 onClick={() => {
                   close();
                   setSportOpen(true);
                 }}
               >
-                <span aria-hidden>{DEFAULT_SPORT_ICON}</span>
-                Sport or exercise…
-                <span className="ml-auto text-[11px] text-muted">not in stats</span>
+                <Dumbbell size={15} />
+                Add sport or exercise
+                <span className="ml-auto text-[11px] font-normal opacity-80">not in stats</span>
               </button>
             )}
           </div>
@@ -710,5 +725,60 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
       </Popover>
       {sportOpen && <SportDialog date={date} slot={slot} onClose={() => setSportOpen(false)} />}
     </>
+  );
+}
+
+/** A small two-way switch (Study | Review). */
+function Segmented<T>({ options, value, onChange }: { options: [T, string][]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="flex flex-1 rounded-md bg-hover p-0.5">
+      {options.map(([v, label]) => (
+        <button
+          key={label}
+          onClick={() => onChange(v)}
+          aria-pressed={value === v}
+          className={`flex-1 rounded px-1.5 py-0.5 ${value === v ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A planned block, opened from the planner: the full title, notes, estimate and where it sits. */
+export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; slots: string[]; onClose: () => void }) {
+  const { blocks, update } = useData();
+  // Follow the live block so edits show right away; close if it was removed.
+  const block = blocks.find((x) => x.id === b0.id);
+  if (!block) return null;
+  const day = new Date(block.date + "T12:00").toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const editableTitle = block.kind === "custom" && !block.task_id;
+  return (
+    <Modal title={day} onClose={onClose} width={520}>
+      {editableTitle && (
+        <input
+          className="input mb-3 font-medium"
+          defaultValue={block.text ?? ""}
+          placeholder="What do you need to do?"
+          onBlur={(e) => e.target.value.trim() && update("blocks", block.id, { text: e.target.value.trim() })}
+          onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+        />
+      )}
+      <BlockDetail block={block} slots={slots} />
+      {block.kind !== "sport" && (
+        <textarea
+          className="input mt-3 min-h-20 resize-y text-sm"
+          placeholder="Notes: what exactly, pages, exercises…"
+          defaultValue={block.note ?? ""}
+          maxLength={1000}
+          onBlur={(e) => e.target.value !== (block.note ?? "") && update("blocks", block.id, { note: e.target.value })}
+        />
+      )}
+    </Modal>
   );
 }

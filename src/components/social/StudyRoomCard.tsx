@@ -20,7 +20,7 @@ function Face({ p }: { p: { name: string; photoURL: string | null } }) {
   );
 }
 
-/** Start, join and run a study room (shared focus timer) on the Social tab. */
+/** Start, join and run a study room (shared focus timer) on the Friends tab. */
 export function StudyRoomCard({ friends = [], sharing = false }: { friends?: PublicProfile[]; sharing?: boolean }) {
   const r = useRoom();
   const { user, profile, setProfile } = useData();
@@ -359,7 +359,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           )}
           {sharing && (
             <p className="mt-2 text-xs text-muted">
-              They see the invite on their Social page within a minute and can join with one click.
+              They see the invite on their Friends page within a minute and can join with one click.
             </p>
           )}
         </div>

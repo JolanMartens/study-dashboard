@@ -146,8 +146,8 @@ const STEPS: Step[] = [
     text: "Add your exams and plan which chapters to study each day. Auto-fill can do it for you.",
   },
   {
-    target: "nav-/social",
-    title: "Social",
+    target: "nav-/friends",
+    title: "Friends",
     text: "Add friends, compare study time, or open a study room and focus together.",
   },
   {
@@ -183,7 +183,9 @@ function LessonsChoice() {
           onClick={() => set(v)}
           aria-pressed={on === v}
           className={`flex items-center justify-center gap-1.5 rounded-lg border px-2 py-2 text-sm ${
-            on === v ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] font-medium" : "border-line text-muted hover:bg-hover"
+            on === v
+              ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] font-medium"
+              : "border-line text-muted hover:bg-hover"
           }`}
         >
           {on === v && <Check size={13} className="text-accent" />}

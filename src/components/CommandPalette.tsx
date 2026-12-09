@@ -126,11 +126,11 @@ function Palette_({ onClose }: { onClose: () => void }) {
         run: () => go("/stats"),
       },
       {
-        id: "nav-/social",
+        id: "nav-/friends",
         group: "Go to",
-        label: "Social",
+        label: "Friends",
         icon: <Users size={15} />,
-        run: () => go("/social"),
+        run: () => go("/friends"),
       },
       {
         id: "nav-/settings",

@@ -4,39 +4,52 @@ import { useState } from "react";
 import { Clock, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { formatEst } from "@/lib/stats";
-import type { PlanBlock } from "@/lib/types";
+import type { PlanBlock, TagColor } from "@/lib/types";
 import { Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
+import { Icon } from "@/components/Icon";
+import { parseIcon } from "@/lib/icons";
 
 /**
  * Sport and exercise in the week planner. These blocks sit in your day like anything else,
  * but never count toward your study stats.
  */
 
-export const SPORT_EMOJI = [
-  "🏃",
-  "🚴",
-  "🏊",
-  "🏋️",
-  "⚽",
-  "🏀",
-  "🎾",
-  "🧘",
-  "🥊",
-  "🧗",
-  "⛷️",
-  "🚶",
-  "🤸",
-  "🏐",
-  "🏓",
-  "💃",
+/** Ready-made sports: an icon with a color that suits it (you can still pick any icon, emoji or picture). */
+export const SPORT_PRESETS: { icon: string; label: string; title: string }[] = [
+  { icon: "tabler:run:orange", label: "Running", title: "Running" },
+  { icon: "tabler:bike:green", label: "Cycling", title: "Cycling" },
+  { icon: "tabler:swimming:blue", label: "Swimming", title: "Swimming" },
+  { icon: "tabler:barbell:red", label: "Gym", title: "Gym" },
+  { icon: "tabler:ball-football:green", label: "Football", title: "Football" },
+  { icon: "tabler:ball-basketball:orange", label: "Basketball", title: "Basketball" },
+  { icon: "tabler:ball-tennis:yellow", label: "Tennis", title: "Tennis" },
+  { icon: "tabler:ball-volleyball:yellow", label: "Volleyball", title: "Volleyball" },
+  { icon: "tabler:yoga:purple", label: "Yoga", title: "Yoga" },
+  { icon: "tabler:stretching:pink", label: "Stretching", title: "Stretching" },
+  { icon: "tabler:karate:red", label: "Martial arts", title: "Martial arts" },
+  { icon: "tabler:trekking:brown", label: "Hiking", title: "Hiking" },
+  { icon: "tabler:walk:brown", label: "Walk", title: "Walk" },
+  { icon: "tabler:kayak:blue", label: "Rowing", title: "Rowing" },
+  { icon: "tabler:ping-pong:red", label: "Table tennis", title: "Table tennis" },
+  { icon: "tabler:skateboarding:gray", label: "Skating", title: "Skating" },
 ];
+export const DEFAULT_SPORT_ICON = "tabler:run:orange";
+/** Sport blocks take the color of their icon (green for emoji and pictures). */
+export function sportColor(icon?: string | null): TagColor {
+  const p = parseIcon(icon || DEFAULT_SPORT_ICON);
+  if ((p.kind === "tabler" || p.kind === "lucide") && p.color && p.color !== "default") return p.color as TagColor;
+  return "green";
+}
+/** The color of the quick "Add sport" buttons. */
 export const SPORT_COLOR = "green" as const;
-export const DEFAULT_SPORT_ICON = "🏃";
 
 const EST_CHOICES = [15, 30, 45, 60, 90, 120];
 
-/** Quick choices for how long something takes, plus your own number of minutes. */
+/**
+ * How long something takes: quick choices, and your own time as hours + minutes side by side
+ * (1 h and 10 min is 70 minutes; leave one empty for just minutes or just hours).
+ */
 export function EstPicker({
   value,
   onChange,
@@ -47,51 +60,80 @@ export function EstPicker({
   compact?: boolean;
 }) {
   const custom = value != null && !EST_CHOICES.includes(value);
+  const [h, setH] = useState(custom ? String(Math.floor(value! / 60) || "") : "");
+  const [m, setM] = useState(custom ? String(value! % 60 || "") : "");
+  const setCustom = (hh: string, mm: string) => {
+    setH(hh);
+    setM(mm);
+    const total = (Math.max(0, Number(hh) || 0) * 60 + Math.max(0, Number(mm) || 0)) | 0;
+    onChange(total > 0 ? Math.min(24 * 60, total) : null);
+  };
+  const size = compact ? "text-[11px]" : "text-xs";
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {EST_CHOICES.map((m) => (
-        <button
-          key={m}
-          type="button"
-          onClick={() => onChange(value === m ? null : m)}
-          aria-pressed={value === m}
-          className={`rounded-md border px-1.5 ${compact ? "py-0 text-[11px]" : "py-0.5 text-xs"} tabular-nums ${
-            value === m ? "border-accent bg-hover font-semibold" : "border-line text-muted hover:text-text"
-          }`}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
+        {EST_CHOICES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => {
+              setH("");
+              setM("");
+              onChange(value === c ? null : c);
+            }}
+            aria-pressed={value === c}
+            className={`rounded-md border px-2 py-0.5 ${size} tabular-nums ${
+              value === c ? "border-accent bg-hover font-semibold" : "border-line text-muted hover:text-text"
+            }`}
+          >
+            {formatEst(c)}
+          </button>
+        ))}
+        {value != null && (
+          <button
+            type="button"
+            className="icon-btn h-5 w-5"
+            onClick={() => setCustom("", "")}
+            title="No estimate"
+            aria-label="Clear the estimate"
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
+      <div className={`flex items-center gap-1.5 ${size} text-muted`}>
+        <span>Or</span>
+        <label
+          className={`flex items-center gap-1 rounded-md border px-1.5 ${custom ? "border-accent bg-hover text-text" : "border-line"}`}
         >
-          {formatEst(m)}
-        </button>
-      ))}
-      <label
-        className={`flex items-center gap-1 rounded-md border px-1 ${compact ? "text-[11px]" : "text-xs"} ${
-          custom ? "border-accent bg-hover" : "border-line text-muted"
-        }`}
-        title="Your own number of minutes"
-      >
-        <input
-          type="number"
-          min={1}
-          max={720}
-          placeholder="min"
-          className="w-10 bg-transparent py-0.5 text-center tabular-nums outline-none"
-          value={custom ? value! : ""}
-          onChange={(e) => {
-            const n = Math.round(Number(e.target.value));
-            onChange(n > 0 ? Math.min(720, n) : null);
-          }}
-        />
-      </label>
-      {value != null && (
-        <button
-          type="button"
-          className="icon-btn h-5 w-5"
-          onClick={() => onChange(null)}
-          title="No estimate"
-          aria-label="Clear the estimate"
+          <input
+            type="number"
+            min={0}
+            max={24}
+            placeholder="0"
+            className="w-8 bg-transparent py-0.5 text-center tabular-nums outline-none"
+            value={h}
+            onChange={(e) => setCustom(e.target.value, m)}
+            aria-label="Hours"
+          />
+          h
+        </label>
+        <label
+          className={`flex items-center gap-1 rounded-md border px-1.5 ${custom ? "border-accent bg-hover text-text" : "border-line"}`}
         >
-          <X size={12} />
-        </button>
-      )}
+          <input
+            type="number"
+            min={0}
+            max={59}
+            placeholder="0"
+            className="w-8 bg-transparent py-0.5 text-center tabular-nums outline-none"
+            value={m}
+            onChange={(e) => setCustom(h, e.target.value)}
+            aria-label="Minutes"
+          />
+          min
+        </label>
+      </div>
     </div>
   );
 }
@@ -164,17 +206,21 @@ export function SportDialog({
         />
       </div>
       <div className="mb-3 flex flex-wrap gap-1">
-        {SPORT_EMOJI.map((e) => (
+        {SPORT_PRESETS.map((sp) => (
           <button
-            key={e}
+            key={sp.icon}
             type="button"
-            onClick={() => setIcon(e)}
-            className={`flex h-8 w-8 items-center justify-center rounded-md border text-lg ${
-              icon === e ? "border-accent bg-hover" : "border-transparent hover:bg-hover"
+            onClick={() => {
+              setIcon(sp.icon);
+              if (!title.trim() || SPORT_PRESETS.some((x) => x.title === title)) setTitle(sp.title);
+            }}
+            className={`flex h-9 w-9 items-center justify-center rounded-md border ${
+              icon === sp.icon ? "border-accent bg-hover" : "border-transparent hover:bg-hover"
             }`}
-            aria-label={`Icon ${e}`}
+            title={sp.label}
+            aria-label={sp.label}
           >
-            {e}
+            <Icon value={sp.icon} size={20} />
           </button>
         ))}
       </div>
@@ -186,7 +232,7 @@ export function SportDialog({
         onChange={(e) => setNote(e.target.value)}
       />
       <div className="mb-5">
-        <div className="mb-1 text-sm font-medium">How long?</div>
+        <div className="mb-1 text-sm font-medium">Estimated time</div>
         <EstPicker value={est} onChange={setEst} />
       </div>
       <div className="flex justify-end gap-2">

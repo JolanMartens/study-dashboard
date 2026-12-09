@@ -475,8 +475,10 @@ function CourseModal({
 
 /** Creates a share code for a course (name, icon, color, chapters and lessons; not your progress). */
 function ShareButton({ courseId }: { courseId: string }) {
-  const { shareCourse } = useData();
-  const [code, setCode] = useState<string | null>(null);
+  const { shareCourse, courses } = useData();
+  const existing = courses.find((c) => c.id === courseId)?.share_code ?? null;
+  const [made, setCode] = useState<string | null>(null);
+  const code = made;
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -485,7 +487,7 @@ function ShareButton({ courseId }: { courseId: string }) {
     return (
       <button
         className="btn font-mono"
-        title="Copy code"
+        title="Copy code. Friends get a copy of the course as it was when you first shared it, not later changes."
         onClick={() => {
           navigator.clipboard?.writeText(code);
           setCopied(true);
@@ -499,7 +501,12 @@ function ShareButton({ courseId }: { courseId: string }) {
     <button
       className="btn"
       disabled={busy}
-      title={err ?? "Get a code so a friend can add this course with its chapters and lessons"}
+      title={
+        err ??
+        (existing
+          ? "Show this course's share code"
+          : "Get a code so a friend can add a copy of this course with its chapters and lessons")
+      }
       onClick={async () => {
         setBusy(true);
         try {

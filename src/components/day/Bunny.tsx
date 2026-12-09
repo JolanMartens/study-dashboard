@@ -19,17 +19,21 @@ export const SPRITE: null | {
 } = null;
 
 export type BunnyState = "idle" | "pull" | "hop";
-export type AnimalKind = "bunny" | "dachshund" | "piggy";
+export type AnimalKind = "bunny" | "dachshund" | "piggy" | "reindeer" | "fish";
 export const ANIMALS: { id: AnimalKind; label: string }[] = [
   { id: "bunny", label: "Bunny" },
   { id: "dachshund", label: "Dachshund" },
   { id: "piggy", label: "Piggy" },
+  { id: "reindeer", label: "Reindeer" },
+  { id: "fish", label: "Fish (swims in water)" },
 ];
 
 /** The animal for the "Animal" progress style. All face right and share the same animations. */
 export function Animal({ kind, state }: { kind: AnimalKind; state: BunnyState }) {
   if (kind === "dachshund") return <Dachshund state={state} />;
   if (kind === "piggy") return <Piggy state={state} />;
+  if (kind === "reindeer") return <Reindeer state={state} />;
+  if (kind === "fish") return <Fish />;
   return <Bunny state={state} />;
 }
 
@@ -83,6 +87,76 @@ function Dachshund({ state }: { state: BunnyState }) {
           transform="rotate(12 23 10.8)"
         />
       </g>
+    </svg>
+  );
+}
+
+/** A reindeer with antlers, a white tail tuft and a red nose. */
+function Reindeer({ state }: { state: BunnyState }) {
+  return (
+    <svg
+      width="28"
+      height="26"
+      viewBox="0 -4 28 26"
+      className={`block overflow-visible dp-bunny dp-bunny-${state}`}
+      aria-hidden
+    >
+      <ellipse cx="13" cy="21" rx="9" ry="1.3" fill="#000" opacity="0.12" />
+      <g className="dp-bunny-body" stroke="#6b4426" strokeWidth="0.6">
+        <path
+          className="dp-tail"
+          d="M4.2 11.6 q-1.8 -1 -1.6 -2.6"
+          stroke="#f3ece2"
+          strokeWidth="1.6"
+          fill="none"
+          strokeLinecap="round"
+        />
+        <g className="dp-bunny-leg">
+          <rect x="5.2" y="15" width="2" height="5.4" rx="0.9" fill="#7d5130" />
+          <rect x="7.8" y="15" width="2" height="5.4" rx="0.9" fill="#94633d" />
+        </g>
+        <ellipse cx="11.5" cy="13" rx="7.5" ry="4.6" fill="#a06a40" />
+        <ellipse cx="12" cy="15.4" rx="5" ry="1.6" fill="#c99a6e" stroke="none" />
+        <g className="dp-bunny-paw">
+          <rect x="14.6" y="15" width="2" height="5.4" rx="0.9" fill="#7d5130" />
+          <rect x="17.2" y="15" width="2" height="5.4" rx="0.9" fill="#94633d" />
+        </g>
+        {/* neck and head */}
+        <path d="M16.5 11 L19.5 6.5 L22 8 L19 13 Z" fill="#a06a40" strokeLinejoin="round" />
+        <ellipse cx="21.8" cy="6.6" rx="3.4" ry="2.9" fill="#a06a40" />
+        <ellipse cx="24.6" cy="7.6" rx="1.9" ry="1.5" fill="#b77d4e" />
+        <circle cx="26.2" cy="7.4" r="1.15" fill="#e0342f" stroke="#b5221d" />
+        <circle cx="22.4" cy="5.6" r="0.7" fill="#2e2a2a" stroke="none" />
+        {/* antlers and ear */}
+        <g className="dp-bunny-ears" stroke="#d8b98c" strokeWidth="1" strokeLinecap="round" fill="none">
+          <path d="M20.4 4 L19.2 -0.5 M19.7 1.6 L17.6 0.6 M19.5 0.6 L20.8 -1.6" />
+          <path d="M22.2 3.8 L23.4 -0.6 M23 1.4 L25.1 0.6 M23.3 0 L22.4 -1.8" />
+        </g>
+        <ellipse cx="19.4" cy="5.4" rx="1.4" ry="0.7" fill="#7d5130" transform="rotate(-30 19.4 5.4)" />
+      </g>
+    </svg>
+  );
+}
+
+/** A little orange fish (for the water bar: it swims instead of pulling). */
+export function Fish() {
+  return (
+    <svg width="26" height="16" viewBox="0 0 26 16" className="dp-fish block overflow-visible" aria-hidden>
+      <path
+        className="dp-fish-tail"
+        d="M6 8 L0.5 2.5 Q2 8 0.5 13.5 Z"
+        fill="#f08a3c"
+        stroke="#c96520"
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+      />
+      <ellipse cx="14" cy="8" rx="9" ry="5.6" fill="#ff9f4a" stroke="#c96520" strokeWidth="0.6" />
+      <path d="M11 2.8 Q14 0 17 2.8" fill="#f08a3c" stroke="#c96520" strokeWidth="0.6" />
+      <path d="M10 5 Q12 8 10 11" stroke="#fff" strokeWidth="1.3" fill="none" opacity="0.85" />
+      <path d="M14 3.4 Q16 8 14 12.6" stroke="#fff" strokeWidth="1.1" fill="none" opacity="0.6" />
+      <circle cx="19.6" cy="6.6" r="1.5" fill="#fff" />
+      <circle cx="20" cy="6.6" r="0.8" fill="#1f2937" />
+      <path d="M22.6 9.4 Q21.8 10.2 21 9.8" stroke="#c96520" strokeWidth="0.7" fill="none" strokeLinecap="round" />
     </svg>
   );
 }

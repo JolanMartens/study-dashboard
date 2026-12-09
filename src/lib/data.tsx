@@ -587,6 +587,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const s = stateRef.current;
       const course = s.courses.find((c) => c.id === courseId);
       if (!course || !user) throw new Error("Course not found");
+      // One code per course. It's a copy made when you first shared, not a live link: your later changes
+      // (and your progress) never show up at your friends'.
+      if (course.share_code) return course.share_code;
       const chapterRows = s.chapters.filter((c) => c.course_id === courseId).sort(bySort);
       const chapters = chapterRows.map((c) => c.title);
       const index = new Map(chapterRows.map((c, i) => [c.id, i]));
@@ -611,9 +614,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       });
       setProfile({ shared_codes: [...(profileRef.current?.shared_codes ?? []), code] });
+      update("courses", courseId, { share_code: code });
       return code;
     },
-    [user, setProfile],
+    [user, setProfile, update],
   );
 
   const toggleBlockDone = useCallback(

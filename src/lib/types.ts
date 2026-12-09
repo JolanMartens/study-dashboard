@@ -42,7 +42,7 @@ export type TagColor = NamedColor | `#${string}`;
 
 export interface Profile {
   theme: string;
-  /** Social tab */
+  /** Friends tab */
   share_profile?: boolean;
   friends?: string[];
   font?: string;
@@ -93,7 +93,9 @@ export interface Profile {
   /** Parts of the day in the My Day week planner. Empty: same as the exam planner. */
   week_slots?: string[] | null;
   /** Which animal pulls the bar in the "Animal" progress style. */
-  day_animal?: "bunny" | "dachshund" | "piggy" | null;
+  day_animal?: "bunny" | "dachshund" | "piggy" | "reindeer" | "fish" | null;
+  /** My Day opens on this tab when set (the pin next to Today | Planner). */
+  day_tab_pin?: "day" | "planner" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
   day_sidebar?: "dashboard" | "own" | "none";
   /** Week planner: week or month view. */
@@ -104,7 +106,7 @@ export interface Profile {
   lessons_from_timetable?: boolean;
   /** Exam day color; null means the theme accent. */
   plan_exam_color?: TagColor | null;
-  /** Show your upcoming exam dates to friends on the Social tab. */
+  /** Show your upcoming exam dates to friends on the Friends tab. */
   share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */
   privacy_accepted_at?: string;
@@ -124,7 +126,7 @@ export interface Profile {
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
   session_efficiency?: boolean;
-  /** The study room you are in (Social tab). */
+  /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */
   room_invite?: { code: string; name: string; to: string[] } | null;
@@ -233,12 +235,15 @@ export interface Course {
   track_lessons?: boolean | null;
   /** Always open this course on chapters or lessons, whatever the dashboard switch says. */
   pin_tab?: "chapters" | "lessons" | null;
+  /** The code this course was shared under (one per course; a copy, not a live link). */
+  share_code?: string | null;
   /** Lessons from the timetable were added up to this day (YYYY-MM-DD). */
   lessons_synced_until?: string | null;
   sort: number;
 }
 
-export type LessonStatus = "todo" | "done" | "reviewed";
+/** "ongoing": you started on it (set by hand). */
+export type LessonStatus = "todo" | "ongoing" | "done" | "reviewed";
 
 /** One lesson (les) of a course, to keep up during the year. Chapters are what you plan for the exam. */
 export interface Lesson {

@@ -15,7 +15,7 @@ const isActive = (href: string, path: string) => (href === "/" ? path === "/" : 
  * Phones only (hidden from md up): a tab bar along the bottom of the screen with the first four
  * pages, and a "More" sheet with the rest. The top bar keeps the logo, search and your avatar.
  */
-export function MobileNav({ items, emoji }: { items: NavItem[]; emoji?: Record<string, string> }) {
+export function MobileNav({ items }: { items: NavItem[] }) {
   const path = usePathname();
   const [more, setMore] = useState(false);
   const main = items.slice(0, 4);
@@ -57,7 +57,7 @@ export function MobileNav({ items, emoji }: { items: NavItem[]; emoji?: Record<s
                 className={`${tab} ${active ? "font-medium text-accent" : "text-muted"}`}
               >
                 <span className={`rounded-full px-3 py-0.5 ${active ? "bg-hover" : ""}`}>
-                  {emoji?.[href] ? <span className="text-[19px] leading-5">{emoji[href]}</span> : <Icon size={20} />}
+                  <Icon size={20} />
                 </span>
                 <span className="max-w-full truncate">{label}</span>
               </Link>
@@ -102,11 +102,7 @@ export function MobileNav({ items, emoji }: { items: NavItem[]; emoji?: Record<s
                         active ? "border-accent font-medium text-accent" : "border-line text-text"
                       }`}
                     >
-                      {emoji?.[href] ? (
-                        <span className="text-[21px] leading-[22px]">{emoji[href]}</span>
-                      ) : (
-                        <Icon size={22} />
-                      )}
+                      <Icon size={22} />
                       <span className="max-w-full truncate">{label}</span>
                     </Link>
                   );

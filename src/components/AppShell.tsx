@@ -25,27 +25,21 @@ import { RoomProvider, useRoom } from "./social/Room";
 import { FocusLayer } from "./focus/FocusMode";
 import { Logo, Wordmark } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
-import {
-  ChristmasCountdown,
-  FESTIVE_EMOJI,
-  FestiveLights,
-  Snow,
-  isFestiveTheme,
-  usePageAttribute,
-} from "./festive/Festive";
+import { ChristmasCountdown, FestiveLights, Snow } from "./festive/Festive";
 import { MobileNav } from "./MobileNav";
 import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 
+/** Stats sits as an icon in the top right (and under More on phones). */
+const STATS = { href: "/stats", label: "Stats", icon: BarChart3 };
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/day", label: "My Day", icon: Sun },
   { href: "/courses", label: "Courses", icon: BookOpen },
   { href: "/timetable", label: "Timetable", icon: CalendarDays },
   { href: "/exams", label: "Exams", icon: CalendarCheck },
-  { href: "/stats", label: "Stats", icon: BarChart3 },
-  { href: "/social", label: "Social", icon: Users },
+  { href: "/friends", label: "Friends", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -53,8 +47,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
   const path = usePathname();
   const router = useRouter();
-  usePageAttribute(path);
-  const festive = isFestiveTheme(profile?.theme);
 
   useEffect(() => {
     if (authReady && !user) router.replace("/login");
@@ -94,19 +86,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         key={href}
                         href={href}
                         data-tour={`nav-${href}`}
+                        aria-current={active ? "page" : undefined}
                         title={label}
                         aria-label={label}
                         className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm xl:px-2.5 ${
                           active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
                         }`}
                       >
-                        {festive && FESTIVE_EMOJI[href] ? (
-                          <span className="w-[15px] text-center text-[14px] leading-none" aria-hidden>
-                            {FESTIVE_EMOJI[href]}
-                          </span>
-                        ) : (
-                          <Icon size={15} />
-                        )}
+                        <Icon size={15} />
                         <span className="hidden xl:inline">{label}</span>
                       </Link>
                     );
@@ -115,6 +102,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                   <ChristmasCountdown />
                   <RoomPill />
+                  <Link
+                    href="/stats"
+                    title="Stats"
+                    aria-label="Stats"
+                    aria-current={path.startsWith("/stats") ? "page" : undefined}
+                    className={`hidden h-[30px] items-center justify-center rounded-md border px-2 md:flex ${
+                      path.startsWith("/stats")
+                        ? "border-accent bg-hover text-text"
+                        : "border-line text-muted hover:bg-hover hover:text-text"
+                    }`}
+                  >
+                    <BarChart3 size={15} />
+                  </Link>
                   <button
                     data-tour="search"
                     onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
               {children}
             </main>
-            <MobileNav items={NAV} emoji={festive ? FESTIVE_EMOJI : undefined} />
+            <MobileNav items={[...NAV, STATS]} />
             <Snow />
             <Shortcuts />
             <CommandPalette />
@@ -204,11 +204,13 @@ function RoomPill() {
   const { room, left, running, mode, elapsed } = useRoom();
   if (!room) return null;
   const free = mode === "free";
-  const mm = free ? String(Math.floor(elapsed / 3600)) : String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = free ? String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0") : String(left % 60).padStart(2, "0");
+  const mm = free
+    ? `${Math.floor(elapsed / 3600)}:${String(Math.floor((elapsed % 3600) / 60)).padStart(2, "0")}`
+    : String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String((free ? elapsed : left) % 60).padStart(2, "0");
   return (
     <Link
-      href="/social"
+      href="/friends"
       title={`Study room: ${room.name}`}
       className="mr-1 flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
     >

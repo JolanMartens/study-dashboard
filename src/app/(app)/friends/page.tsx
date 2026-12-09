@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Check, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
+import { CalendarClock, Check, ChevronDown, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
+import { Help, Popover } from "@/components/ui";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
@@ -29,7 +30,7 @@ function isStudying(p: PublicProfile, now: number) {
   return !!p.studying && new Date(p.studying.until).getTime() > now;
 }
 
-export default function SocialPage() {
+export default function FriendsPage() {
   const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts } = useData();
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
@@ -64,7 +65,7 @@ export default function SocialPage() {
     if (found) {
       setMsg(`Added ${found.name}.`);
       setCode("");
-    } else setMsg("No one found with that code. Ask them to turn on sharing on their Social page first.");
+    } else setMsg("No one found with that code. Ask them to turn on sharing on their Friends page first.");
   };
 
   const me = {
@@ -80,61 +81,78 @@ export default function SocialPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-6 flex items-center gap-3">
-        <h1 className="page-title text-3xl font-bold">Social</h1>
-        <button className="btn ml-auto text-sm" onClick={refresh} title="Refresh">
+      <div className="mb-6 flex items-center gap-2">
+        <h1 className="page-title text-3xl font-bold">Friends</h1>
+        <div className="flex-1" />
+        <Popover
+          width={360}
+          align="right"
+          trigger={({ toggle, open }) => (
+            <button className={`btn btn-primary text-sm ${open ? "brightness-110" : ""}`} onClick={toggle}>
+              <UserPlus size={14} /> Add friend <ChevronDown size={13} />
+            </button>
+          )}
+        >
+          {() => (
+            <div className="flex flex-col gap-3 p-3 text-sm">
+              <label className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4"
+                  checked={sharing}
+                  onChange={(e) => setProfile({ share_profile: e.target.checked })}
+                />
+                <span className="font-medium">Share my progress with friends</span>
+                <Help more="Turn it off any time and it disappears.">
+                  Friends who have your code can see your name, whether you&apos;re studying right now, your study time
+                  and streak, and how far you are with the chapters and lessons of each course. Never your tasks or
+                  notes.
+                </Help>
+              </label>
+              {user && (
+                <div>
+                  <div className="mb-1 text-xs text-muted">Your friend code</div>
+                  <div className="flex items-center gap-2 rounded-lg bg-hover px-2.5 py-1.5">
+                    <code className="min-w-0 flex-1 truncate font-mono text-xs select-all">{user.uid}</code>
+                    <button
+                      className="btn py-0.5 text-xs"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(user.uid);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      }}
+                    >
+                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+                    </button>
+                  </div>
+                  {!sharing && (
+                    <p className="mt-1 text-xs text-muted">Turn on sharing above so friends who add you can see you.</p>
+                  )}
+                </div>
+              )}
+              <div>
+                <div className="mb-1 text-xs text-muted">Add a friend</div>
+                <div className="flex gap-2">
+                  <input
+                    className="input py-1"
+                    placeholder="Paste their friend code"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && add()}
+                  />
+                  <button className="btn btn-primary py-1" onClick={add} disabled={!code.trim()}>
+                    Add
+                  </button>
+                </div>
+                {msg && <p className="mt-1.5 text-xs text-muted">{msg}</p>}
+              </div>
+            </div>
+          )}
+        </Popover>
+        <button className="btn text-sm" onClick={refresh} title="Refresh">
           <RefreshCw size={14} /> Refresh
         </button>
       </div>
-
-      {/* Sharing settings */}
-      <section className="card mb-6 p-5">
-        <label className="flex items-start gap-3">
-          <input
-            type="checkbox"
-            className="mt-1 h-4 w-4"
-            checked={sharing}
-            onChange={(e) => setProfile({ share_profile: e.target.checked })}
-          />
-          <span>
-            <span className="font-medium">Share my progress with friends</span>
-            <span className="block text-sm text-muted">
-              Friends who have your code can see your name, whether you&apos;re studying right now, your study time and
-              streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes. Turn
-              it off any time and it disappears.
-            </span>
-          </span>
-        </label>
-        {sharing && user && (
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-hover p-3 text-sm">
-            <span className="text-muted">Your friend code:</span>
-            <code className="select-all break-all font-mono">{user.uid}</code>
-            <button
-              className="btn ml-auto py-1 text-xs"
-              onClick={() => {
-                navigator.clipboard?.writeText(user.uid);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1500);
-              }}
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-        )}
-        <div className="mt-4 flex gap-2">
-          <input
-            className="input"
-            placeholder="Paste a friend's code"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && add()}
-          />
-          <button className="btn btn-primary" onClick={add} disabled={!code.trim()}>
-            <UserPlus size={14} /> <span className="whitespace-nowrap">Add friend</span>
-          </button>
-        </div>
-        {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
-      </section>
 
       <StudyRoomCard friends={friends} sharing={sharing} />
 
