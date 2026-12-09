@@ -66,8 +66,8 @@ export default function PrivacyPolicyPage() {
             tasks, notes and plan are never shared.
           </li>
           <li>
-            <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color and
-            chapter titles, or your exam days, stored under a code so a friend can import them.
+            <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color,
+            chapter titles and lesson titles and dates, or your exam days, stored under a code so a friend can import them.
           </li>
           <li>
             <strong>Timetable:</strong> classes you type in, and calendar links you add (for example from TimeEdit). To

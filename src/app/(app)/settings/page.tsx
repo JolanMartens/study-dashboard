@@ -15,6 +15,7 @@ import { ColorPicker, Field, Help, InlineEdit, Modal, Popover, SettingTitle, Tag
 import { IconPicker } from "@/components/IconPicker";
 import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
+import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
 
 export default function SettingsPage() {
@@ -445,6 +446,13 @@ function LayoutSection() {
           label="Bottom bar"
           hint="Widgets side by side below your courses."
         />
+      </Row>
+      <Row
+        title="Layout presets"
+        help="Save your dashboard and My Day together, like “Exam period” and “Normal week”, and switch in one click."
+        more="A preset remembers every widget (on the dashboard and in My Day's own sidebar), where it sits and its size, plus the widget areas, course cards and My Day look. Your courses, tasks and other data stay the same. Switch from here or with Ctrl+K."
+      >
+        <LayoutPresetList />
       </Row>
       <Row title="Course cards" help="How your course cards are arranged on the dashboard.">
         <div className="flex flex-wrap gap-1">
