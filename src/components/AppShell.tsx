@@ -63,7 +63,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="min-h-screen">
           <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
             <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
-              <Link href="/" className="mr-4 flex items-center gap-2 font-semibold">
+              <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold xl:mr-4">
                 <span className="hidden sm:inline-flex">
                   <Wordmark height={24} />
                 </span>
@@ -71,7 +71,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Logo size={26} />
                 </span>
               </Link>
-              <nav className="flex gap-1">
+              {/* Labels only show when there's room for all of them; otherwise icons with a tooltip. */}
+              <nav className="flex min-w-0 gap-0.5 xl:gap-1">
                 {NAV.map(({ href, label, icon: Icon }) => {
                   const active = href === "/" ? path === "/" : path.startsWith(href);
                   return (
@@ -79,27 +80,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       key={href}
                       href={href}
                       data-tour={`nav-${href}`}
-                      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm ${
+                      title={label}
+                      aria-label={label}
+                      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm xl:px-2.5 ${
                         active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
                       }`}
                     >
                       <Icon size={15} />
-                      <span className="hidden sm:inline">{label}</span>
+                      <span className="hidden xl:inline">{label}</span>
                     </Link>
                   );
                 })}
               </nav>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                 <RoomPill />
                 <button
                   data-tour="search"
                   onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-                  className="flex items-center gap-2 rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
+                  className="flex items-center gap-2 whitespace-nowrap rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
                   title="Command palette (Ctrl K)"
                 >
                   <Search size={14} />
-                  <span className="hidden lg:inline">Search or run…</span>
-                  <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] lg:inline">Ctrl K</kbd>
+                  <span className="hidden 2xl:inline">Search or run…</span>
+                  <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] 2xl:inline">Ctrl K</kbd>
                 </button>
                 <Popover
                   align="right"
@@ -178,13 +181,16 @@ function RoomPill() {
     <Link
       href="/social"
       title={`Study room: ${room.name}`}
-      className="mr-1 hidden items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
+      className="mr-1 hidden max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
     >
       <span
         className={`h-2 w-2 rounded-full ${running ? "animate-pulse" : ""}`}
         style={{ background: room.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)" }}
       />
-      {room.name} · {mm}:{ss}
+      <span className="hidden min-w-0 truncate 2xl:inline">{room.name} ·</span>
+      <span className="shrink-0">
+        {mm}:{ss}
+      </span>
     </Link>
   );
 }

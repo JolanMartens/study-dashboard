@@ -79,9 +79,16 @@ export interface Profile {
   /** My Day: how today's progress is drawn. Default: segments. */
   day_progress?: "simple" | "segments" | "liquid" | "stack" | "bunny";
   /** Color of the bunny's meadow: plain green or the theme accent. */
-  day_grass?: "green" | "theme" | "off" | null;
+  /** Color of the animal's bar and grass: green, the theme accent, or your own hex color. ("off" is from before day_grass_off.) */
+  day_grass?: string | null;
+  /** Hide the grass when you're done (keeps a plain full bar). */
+  day_grass_off?: boolean | null;
   /** Which list course cards open on: chapters (exam time) or lessons (during the year). */
   course_tab?: "chapters" | "lessons" | null;
+  /** Name shown in the app and to friends, instead of the one from your login. */
+  display_name?: string | null;
+  /** Small profile picture (data URL), instead of the one from your login. */
+  photo?: string | null;
   /** Parts of the day in the My Day week planner. Empty: same as the exam planner. */
   week_slots?: string[] | null;
   /** Which animal pulls the bar in the "Animal" progress style. */

@@ -587,7 +587,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         .map((c) => c.title);
       const code = await getBackend().shareCourse({
         owner: user.uid,
-        ownerName: user.name ?? user.email ?? "A friend",
+        ownerName: profileRef.current?.display_name || user.name || user.email || "A friend",
         name: course.name,
         icon: course.icon,
         color: course.color,
@@ -663,7 +663,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const code = await getBackend().shareCourse({
       kind: "exams",
       owner: user.uid,
-      ownerName: user.name ?? user.email ?? "A friend",
+      ownerName: profileRef.current?.display_name || user.name || user.email || "A friend",
       name: "Exam schedule",
       icon: "",
       color: "red",
@@ -820,8 +820,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const today = todayISO();
       const pub: PublicProfile = {
         uid: user.uid,
-        name: user.name ?? user.email?.split("@")[0] ?? "Student",
-        photoURL: user.photoURL,
+        name: profile.display_name || user.name || user.email?.split("@")[0] || "Student",
+        photoURL: profile.photo || user.photoURL,
         studying,
         weekMinutes: weekMinutes(s.sessions),
         todayMinutes: minutesOn(s.sessions, today),
@@ -933,9 +933,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [sorted.courses],
   );
 
+  // The name and picture you set in Settings win over the ones from your login.
+  const shownUser = useMemo(
+    () =>
+      user && {
+        ...user,
+        name: profile?.display_name || user.name,
+        photoURL: profile?.photo || user.photoURL,
+      },
+    [user, profile?.display_name, profile?.photo],
+  );
+
   const api: DataApi = {
     ...sorted,
-    user,
+    user: shownUser,
     authReady,
     profile,
     loading,

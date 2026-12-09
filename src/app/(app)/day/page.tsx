@@ -152,7 +152,8 @@ function Today() {
         <DayProgress
           items={progressItems}
           style={profile?.day_progress ?? "segments"}
-          grass={profile?.day_grass ?? "green"}
+          grass={!profile?.day_grass || profile.day_grass === "off" ? "green" : profile.day_grass}
+          grassOn={!profile?.day_grass_off && profile?.day_grass !== "off"}
           animal={profile?.day_animal ?? "bunny"}
         />
         <div className="mt-1.5 text-xs text-muted">
@@ -523,21 +524,61 @@ function DaySettings() {
               </div>
             )}
             {profile?.day_progress === "bunny" && (
-              <div className="mt-2 flex items-center gap-2">
-                <SettingTitle
-                  className="w-12 text-xs text-muted"
-                  help="The grass your animal plays in when you're done. Off keeps the plain full bar."
-                >
-                  Grass
-                </SettingTitle>
-                <div className="flex gap-1">
-                  {choice("Green", !profile?.day_grass || profile.day_grass === "green", () =>
-                    setProfile({ day_grass: "green" }),
-                  )}
-                  {choice("Theme color", profile?.day_grass === "theme", () => setProfile({ day_grass: "theme" }))}
-                  {choice("Off", profile?.day_grass === "off", () => setProfile({ day_grass: "off" }))}
+              <>
+                <div className="mt-2 flex items-center gap-2">
+                  <SettingTitle
+                    className="w-12 text-xs text-muted"
+                    help="The color of the bar your animal pulls and of its grass."
+                  >
+                    Color
+                  </SettingTitle>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {choice("Theme", profile?.day_grass === "theme", () => setProfile({ day_grass: "theme" }))}
+                    {choice(
+                      "Green",
+                      !profile?.day_grass || profile.day_grass === "green" || profile.day_grass === "off",
+                      () => setProfile({ day_grass: "green" }),
+                    )}
+                    <label
+                      className={`flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-xs ${
+                        profile?.day_grass?.startsWith("#")
+                          ? "border-accent bg-hover font-semibold"
+                          : "border-line text-muted"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-line"
+                        style={{
+                          background: profile?.day_grass?.startsWith("#")
+                            ? profile.day_grass
+                            : "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
+                        }}
+                      />
+                      Custom
+                      <input
+                        type="color"
+                        className="sr-only"
+                        value={profile?.day_grass?.startsWith("#") ? profile.day_grass : "#7c5cff"}
+                        onChange={(e) => setProfile({ day_grass: e.target.value })}
+                      />
+                    </label>
+                  </div>
                 </div>
-              </div>
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={!profile?.day_grass_off && profile?.day_grass !== "off"}
+                    onChange={(e) =>
+                      setProfile({
+                        day_grass_off: !e.target.checked,
+                        ...(profile?.day_grass === "off" && { day_grass: "green" }),
+                      })
+                    }
+                  />
+                  <span>Grass when you&apos;re done</span>
+                  <Help>Your animal plays in the grass once everything is ticked off. Off keeps a plain full bar.</Help>
+                </label>
+              </>
             )}
           </div>
 

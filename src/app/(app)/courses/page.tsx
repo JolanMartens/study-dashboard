@@ -1,6 +1,6 @@
 "use client";
 
-import { askText, confirmDelete } from "@/components/Dialogs";
+import { askConfirm, askText, askTyped, confirmDelete } from "@/components/Dialogs";
 import { tracksLessons } from "@/lib/lessons";
 import { useState } from "react";
 import {
@@ -136,11 +136,26 @@ function YearView({ year }: { year: Year }) {
           <button
             className="icon-btn ml-auto"
             title="Delete year"
-            onClick={() =>
-              confirmDelete(`${year.name}`, "This also deletes all its semesters, courses and chapters.").then(
-                (ok) => ok && remove("years", year.id),
+            onClick={async () => {
+              // Three steps on purpose: a year holds a lot, so it should never go by accident.
+              if (!(await confirmDelete(year.name, "This also deletes all its semesters, courses and chapters.")))
+                return;
+              if (
+                !(await askConfirm(`Are you really sure?`, {
+                  body: `Everything in ${year.name} will be gone for good.`,
+                  ok: "Yes, I'm sure",
+                  danger: true,
+                }))
               )
-            }
+                return;
+              if (
+                await askTyped(`Type "${year.name}" to delete it`, year.name, {
+                  body: "Type the name of the year exactly as it is shown. Pasting is turned off.",
+                  ok: "Delete year",
+                })
+              )
+                remove("years", year.id);
+            }}
           >
             <Trash2 size={14} />
           </button>

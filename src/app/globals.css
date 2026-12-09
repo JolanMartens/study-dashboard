@@ -240,15 +240,12 @@ html[data-density="compact"] .card.p-4 {
 .dp-liquid {
   box-shadow: inset 0 -3px 4px rgb(0 0 0 / 0.08);
 }
+/* The animal's bar and grass. Green unless a color is set on a parent (--grass-top / --grass-bottom). */
 .dp-grass {
-  --grass-top: #86cc6f;
-  --grass-bottom: #5ea852;
-  background: linear-gradient(var(--grass-top), var(--grass-bottom));
+  background: linear-gradient(var(--grass-top, #86cc6f), var(--grass-bottom, #5ea852));
 }
-/* Follows the theme: a lighter accent on top fading into the accent */
-.dp-grass-theme {
-  --grass-top: color-mix(in srgb, var(--accent) 70%, white);
-  --grass-bottom: var(--accent);
+.dp-fill {
+  background: var(--grass-bottom, #5ea852);
 }
 /* Little pointy blades poking up over the top edge (a mask, so they take the grass color) */
 .dp-grass::before {
@@ -258,7 +255,7 @@ html[data-density="compact"] .card.p-4 {
   right: 4px;
   top: -4px;
   height: 5px;
-  background: var(--grass-top);
+  background: var(--grass-top, #86cc6f);
   --blades: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='5'%3E%3Cpath d='M0 5 L2 0.5 L3.5 5 Z M5 5 L7.5 0 L9 5 Z M10 5 L11.5 1.5 L13 5 Z' fill='black'/%3E%3C/svg%3E");
   mask-image: var(--blades);
   mask-repeat: repeat-x;

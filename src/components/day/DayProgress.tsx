@@ -27,11 +27,14 @@ export function DayProgress({
   items,
   style,
   grass = "green",
+  grassOn = true,
   animal = "bunny",
 }: {
   items: ProgressItem[];
   style: ProgressStyle;
-  grass?: "green" | "theme" | "off";
+  /** "green", "theme" or a hex color: used for the animal's bar and its grass. */
+  grass?: string;
+  grassOn?: boolean;
   animal?: AnimalKind;
 }) {
   const total = items.length;
@@ -52,7 +55,9 @@ export function DayProgress({
         {style === "segments" && <Segments items={items} all={all} />}
         {style === "liquid" && <Liquid p={p} />}
         {style === "stack" && <Stack items={items} />}
-        {style === "bunny" && <BunnyBar p={p} total={total} done={done} grass={grass} animal={animal} />}
+        {style === "bunny" && (
+          <BunnyBar p={p} total={total} done={done} grass={grass} grassOn={grassOn} animal={animal} />
+        )}
       </div>
       <span className="shrink-0 text-sm font-semibold tabular-nums">
         {done}
@@ -161,21 +166,23 @@ function BunnyBar({
   total,
   done,
   grass,
+  grassOn,
   animal,
 }: {
   p: number;
   total: number;
   done: number;
-  grass: "green" | "theme" | "off";
+  grass: string;
+  grassOn: boolean;
   animal: AnimalKind;
 }) {
   const { shown, moving, forward } = useSteady(p);
   const free = total === 0 || (done === total && !moving);
-  if (free) return <Meadow grass={grass} animal={animal} />;
+  if (free) return <Meadow grass={grass} grassOn={grassOn} animal={animal} />;
   return (
-    <div className="relative h-7">
+    <div className="relative h-7" style={grassVars(grass)}>
       <div className="absolute inset-x-0 bottom-0 h-2.5 overflow-hidden rounded-full bg-hover">
-        <div className="h-full rounded-full bg-accent" style={{ width: `${shown * 100}%` }} />
+        <div className="dp-fill h-full rounded-full" style={{ width: `${shown * 100}%` }} />
       </div>
       {/* The animal walks just ahead of the bar with a rope to its end. */}
       <div className="absolute bottom-1.5" style={{ left: `calc(${shown * 100}% - 2px)` }}>
@@ -196,8 +203,20 @@ function BunnyBar({
   );
 }
 
+/** The two shades of the bar and grass, as CSS variables. */
+function grassVars(color: string): React.CSSProperties {
+  if (color === "theme")
+    return {
+      "--grass-top": "color-mix(in srgb, var(--accent) 70%, white)",
+      "--grass-bottom": "var(--accent)",
+    } as React.CSSProperties;
+  if (/^#[0-9a-f]{3,8}$/i.test(color))
+    return { "--grass-top": `color-mix(in srgb, ${color} 70%, white)`, "--grass-bottom": color } as React.CSSProperties;
+  return {};
+}
+
 /** Nothing (left) to do: the bunny wanders around a bit of grass, with long pauses. */
-function Meadow({ grass, animal }: { grass: "green" | "theme" | "off"; animal: AnimalKind }) {
+function Meadow({ grass, grassOn, animal }: { grass: string; grassOn: boolean; animal: AnimalKind }) {
   const [spot, setSpot] = useState({ x: 50, face: 1, hopping: false });
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -225,12 +244,8 @@ function Meadow({ grass, animal }: { grass: "green" | "theme" | "off"; animal: A
     };
   }, []);
   return (
-    <div className="relative h-7">
-      <div
-        className={`${
-          grass === "off" ? "bg-accent" : `dp-grass ${grass === "theme" ? "dp-grass-theme" : ""}`
-        } absolute inset-x-0 bottom-0 h-2.5 rounded-full`}
-      />
+    <div className="relative h-7" style={grassVars(grass)}>
+      <div className={`${grassOn ? "dp-grass" : "dp-fill"} absolute inset-x-0 bottom-0 h-2.5 rounded-full`} />
       <div
         className="absolute bottom-1.5 transition-[left] duration-[1400ms] ease-in-out"
         style={{ left: `calc(${spot.x}% - 13px)` }}

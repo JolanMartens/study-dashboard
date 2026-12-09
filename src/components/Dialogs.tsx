@@ -23,6 +23,9 @@ type Request =
       body?: string;
       ok: string;
       initial: string;
+      /** When set, OK only works once exactly this is typed (pasting is blocked). */
+      expect?: string;
+      danger?: boolean;
       resolve: (v: string | null) => void;
     };
 
@@ -67,6 +70,25 @@ export function askText(
   );
 }
 
+/**
+ * Type a name to confirm (for things that are painful to lose). Pasting is blocked so it can't
+ * happen by accident. Resolves true only when the exact text was typed.
+ */
+export function askTyped(title: string, expect: string, opts: { body?: string; ok?: string } = {}): Promise<boolean> {
+  return new Promise((resolve) =>
+    open({
+      kind: "text",
+      title,
+      body: opts.body,
+      ok: opts.ok ?? "Delete",
+      initial: "",
+      expect,
+      danger: true,
+      resolve: (v) => resolve(v === expect),
+    }),
+  );
+}
+
 /** "Delete X? This can't be undone." with a red Delete button. */
 export function confirmDelete(what: string, extra?: string) {
   return askConfirm(`Delete ${what}?`, {
@@ -99,7 +121,13 @@ function DialogView({ req }: { req: Request }) {
     else okRef.current?.focus();
   }, [req.kind]);
 
-  const submit = () => finish(req.kind === "text" ? text.trim() || null : true);
+  const expect = req.kind === "text" ? req.expect : undefined;
+  const blocked = expect !== undefined && text !== expect;
+  const submit = () => {
+    if (blocked) return;
+    finish(req.kind === "text" ? (expect !== undefined ? text : text.trim() || null) : true);
+  };
+  const danger = req.danger;
 
   return (
     <Modal title={req.title} onClose={() => finish(null)} width={400}>
@@ -111,6 +139,13 @@ function DialogView({ req }: { req: Request }) {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && submit()}
+          {...(expect !== undefined && {
+            placeholder: expect,
+            autoComplete: "off",
+            spellCheck: false,
+            onPaste: (e: React.ClipboardEvent) => e.preventDefault(),
+            onDrop: (e: React.DragEvent) => e.preventDefault(),
+          })}
         />
       )}
       <div className="flex justify-end gap-2">
@@ -119,8 +154,9 @@ function DialogView({ req }: { req: Request }) {
         </button>
         <button
           ref={okRef}
-          className={`btn ${req.kind === "confirm" && req.danger ? "border-danger bg-danger text-white" : "btn-primary"}`}
+          className={`btn ${danger ? "border-danger bg-danger text-white" : "btn-primary"}`}
           onClick={submit}
+          disabled={blocked}
         >
           {req.ok}
         </button>

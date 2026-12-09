@@ -3,8 +3,9 @@
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, Compass, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
+import { Camera, Check, Compass, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
 import { getBackend } from "@/lib/backend";
+import { shrinkImage } from "@/lib/image";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
@@ -32,6 +33,8 @@ export default function SettingsPage() {
           </a>
         ))}
       </nav>
+
+      <ProfileSection />
 
       <Group id="appearance" title="Appearance">
         <Row
@@ -132,12 +135,78 @@ export default function SettingsPage() {
 }
 
 const GROUPS = [
+  ["profile", "Profile"],
   ["appearance", "Appearance"],
   ["dashboard", "Dashboard"],
   ["courses", "Courses & tasks"],
   ["start", "Getting started"],
   ["privacy", "Privacy"],
 ] as const;
+
+/** Your name and picture, as you and your friends see them. */
+function ProfileSection() {
+  const { user, profile, setProfile } = useData();
+  const [err, setErr] = useState<string | null>(null);
+  const initial = (user?.name || user?.email || "?").trim()[0]?.toUpperCase();
+  const pick = async (file?: File) => {
+    if (!file) return;
+    setErr(null);
+    try {
+      // Kept small: it's stored with your settings and shown to friends.
+      setProfile({ photo: await shrinkImage(file, 160) });
+    } catch {
+      setErr("Could not read that image.");
+    }
+  };
+  return (
+    <Group id="profile" title="Profile">
+      <Row title="Name and picture" help="How you show up in the app, on the Social tab and in study rooms.">
+        <div className="flex items-center gap-4">
+          {user?.photoURL ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.photoURL}
+              alt=""
+              width={56}
+              height={56}
+              className="h-14 w-14 shrink-0 rounded-full object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-hover text-xl font-semibold">
+              {initial}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <input
+              className="input mb-2"
+              placeholder="Your name"
+              defaultValue={profile?.display_name ?? user?.name ?? ""}
+              maxLength={40}
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (v !== (profile?.display_name ?? "")) setProfile({ display_name: v || null });
+              }}
+              onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="btn cursor-pointer">
+                <Camera size={14} /> Change picture
+                <input type="file" accept="image/*" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+              </label>
+              {profile?.photo && (
+                <button className="btn text-muted" onClick={() => setProfile({ photo: null })}>
+                  Use my login picture
+                </button>
+              )}
+            </div>
+            {err && <p className="mt-1 text-sm text-danger">{err}</p>}
+          </div>
+        </div>
+      </Row>
+    </Group>
+  );
+}
 
 /** A titled block of settings, drawn as one card with a line between rows. */
 function Group({
