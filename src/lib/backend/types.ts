@@ -145,6 +145,8 @@ export interface Backend {
   /** null removes your public profile (stops sharing). */
   savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
+  /** Live updates of friends' public profiles (room invites show up within a second or two). */
+  watchPublicProfiles(uids: string[], cb: (profiles: PublicProfile[]) => void): () => void;
 
   /** Study rooms */
   createRoom(room: StudyRoom): Promise<string>;

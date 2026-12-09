@@ -47,17 +47,23 @@ export default function FriendsPage() {
     setFriends(await getBackend().getPublicProfiles(ids));
   }, [friendKey]);
 
+  // Live: a friend's invite to their study room shows up within a second or two.
   useEffect(() => {
-    let alive = true;
-    const run = () => alive && refresh();
-    const first = setTimeout(run, 0);
-    const id = setInterval(run, 60_000);
-    return () => {
-      alive = false;
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [refresh]);
+    const ids = friendKey ? friendKey.split(",") : [];
+    if (!ids.length) {
+      const t = setTimeout(() => setFriends([]), 0);
+      return () => clearTimeout(t);
+    }
+    return getBackend().watchPublicProfiles(ids, (list) => {
+      setFriends(list);
+      setNow(Date.now());
+    });
+  }, [friendKey]);
+  // Keeps "studying right now" honest as time passes.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   const add = async () => {
     setMsg(null);

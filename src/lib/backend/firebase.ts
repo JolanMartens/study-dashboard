@@ -185,6 +185,25 @@ export function createFirebaseBackend(): Backend {
       return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
     },
 
+    watchPublicProfiles(uids, cb) {
+      const latest = new Map<string, PublicProfile | null>();
+      const emit = () => cb(uids.map((u) => latest.get(u)).filter((p): p is PublicProfile => !!p));
+      const offs = uids.map((u) =>
+        onSnapshot(
+          doc(db, "public_profiles", u),
+          (snap) => {
+            latest.set(u, snap.exists() ? (snap.data() as PublicProfile) : null);
+            if (latest.size === uids.length) emit();
+          },
+          () => {
+            latest.set(u, null);
+            if (latest.size === uids.length) emit();
+          },
+        ),
+      );
+      return () => offs.forEach((off) => off());
+    },
+
     async createRoom(room: StudyRoom) {
       for (let i = 0; i < 5; i++) {
         const code = makeCode();

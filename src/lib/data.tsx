@@ -845,59 +845,67 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // Keep your public profile up to date while sharing is on (a few seconds after changes).
+  const lastInvite = useRef("");
   useEffect(() => {
     if (!user || !profile) return;
     const backend = getBackend();
     if (!profile.share_profile) return;
-    const t = setTimeout(() => {
-      const s = stateRef.current;
-      const today = todayISO();
-      const pub: PublicProfile = {
-        uid: user.uid,
-        name: profile.display_name || user.name || user.email?.split("@")[0] || "Student",
-        photoURL: profile.photo || user.photoURL,
-        studying,
-        weekMinutes: weekMinutes(s.sessions),
-        todayMinutes: minutesOn(s.sessions, today),
-        streak: streak(s.sessions, studyTasks(s.tasks, s.contexts)).days,
-        courses: [...s.courses]
-          .sort(bySort)
-          .slice(0, 30)
-          .map((c) => {
-            const ch = s.chapters.filter((x) => x.course_id === c.id);
-            const ls = tracksLessons(c, profile) ? s.lessons.filter((x) => x.course_id === c.id) : [];
-            return {
-              name: c.name,
-              icon: c.icon.startsWith("img:") ? "📘" : c.icon,
-              total: ch.length,
-              ready: ch.filter((x) => x.status === "ready").length,
-              mastered: ch.filter((x) => x.status === "mastered").length,
-              lessons: ls.length
-                ? {
-                    total: ls.length,
-                    done: ls.filter((x) => x.status === "done").length,
-                    reviewed: ls.filter((x) => x.status === "reviewed").length,
-                  }
-                : null,
-            };
-          }),
-        exams: profile.share_exams
-          ? [...s.exams]
-              .filter((e) => e.date >= today)
-              .sort((a, b) => a.date.localeCompare(b.date))
-              .slice(0, 20)
-              .map((e) => ({
-                course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
-                date: e.date,
-                time: e.time,
-                location: e.location,
-              }))
-          : [],
-        room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
-        updated_at: new Date().toISOString(),
-      };
-      backend.savePublicProfile(user.uid, pub).catch(() => {});
-    }, 3000);
+    // A room invite goes out right away; other changes are bundled for a few seconds.
+    const inviteKey = JSON.stringify(profile.room_invite ?? null) + (profile.room_code ?? "");
+    const urgent = inviteKey !== lastInvite.current;
+    lastInvite.current = inviteKey;
+    const t = setTimeout(
+      () => {
+        const s = stateRef.current;
+        const today = todayISO();
+        const pub: PublicProfile = {
+          uid: user.uid,
+          name: profile.display_name || user.name || user.email?.split("@")[0] || "Student",
+          photoURL: profile.photo || user.photoURL,
+          studying,
+          weekMinutes: weekMinutes(s.sessions),
+          todayMinutes: minutesOn(s.sessions, today),
+          streak: streak(s.sessions, studyTasks(s.tasks, s.contexts)).days,
+          courses: [...s.courses]
+            .sort(bySort)
+            .slice(0, 30)
+            .map((c) => {
+              const ch = s.chapters.filter((x) => x.course_id === c.id);
+              const ls = tracksLessons(c, profile) ? s.lessons.filter((x) => x.course_id === c.id) : [];
+              return {
+                name: c.name,
+                icon: c.icon.startsWith("img:") ? "📘" : c.icon,
+                total: ch.length,
+                ready: ch.filter((x) => x.status === "ready").length,
+                mastered: ch.filter((x) => x.status === "mastered").length,
+                lessons: ls.length
+                  ? {
+                      total: ls.length,
+                      done: ls.filter((x) => x.status === "done").length,
+                      reviewed: ls.filter((x) => x.status === "reviewed").length,
+                    }
+                  : null,
+              };
+            }),
+          exams: profile.share_exams
+            ? [...s.exams]
+                .filter((e) => e.date >= today)
+                .sort((a, b) => a.date.localeCompare(b.date))
+                .slice(0, 20)
+                .map((e) => ({
+                  course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
+                  date: e.date,
+                  time: e.time,
+                  location: e.location,
+                }))
+            : [],
+          room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
+          updated_at: new Date().toISOString(),
+        };
+        backend.savePublicProfile(user.uid, pub).catch(() => {});
+      },
+      urgent ? 150 : 3000,
+    );
     return () => clearTimeout(t);
   }, [user, profile, studying, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
 

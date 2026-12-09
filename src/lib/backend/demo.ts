@@ -705,6 +705,12 @@ export function createDemoBackend(): Backend {
       delete all[code];
       writeRooms(all);
     },
+    watchPublicProfiles(uids, cb) {
+      const emit = () => this.getPublicProfiles(uids).then(cb);
+      emit();
+      const t = setInterval(emit, 2000);
+      return () => clearInterval(t);
+    },
     async getPublicProfiles(uids: string[]) {
       const all = {
         ...demoFriends(),

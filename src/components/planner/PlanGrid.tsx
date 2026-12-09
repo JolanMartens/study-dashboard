@@ -259,7 +259,7 @@ export function SlotArea({
   return (
     <div
       ref={setNodeRef}
-      className={`group/cell flex min-h-7 flex-auto flex-col gap-0.5 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
+      className={`group/cell flex min-h-7 flex-auto flex-col gap-1 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
     >
       {name && (
         <div className="flex items-center justify-between px-0.5 text-[10px] uppercase tracking-wide text-muted">
@@ -514,9 +514,11 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
           transform: CSS.Translate.toString(transform),
           background: tagBg(color),
           color: tagFg(color),
+          // A thin edge in the block's own color keeps neighbours apart, instead of a dark shadow.
+          borderColor: `color-mix(in srgb, ${tagFg(color)} 22%, transparent)`,
           zIndex: isDragging ? 20 : undefined,
         }}
-        className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md px-1.5 py-1 text-xs shadow-sm active:cursor-grabbing print:shadow-none ${
+        className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md border px-1.5 py-1 text-xs active:cursor-grabbing ${
           isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
         }`}
       >

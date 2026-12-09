@@ -394,7 +394,9 @@ function WeekPlanner() {
   const view = profile?.week_view ?? "week";
   const [dragging, setDragging] = useState<string | null>(null);
   const lifted = useToPlanEntry(dragging);
-  const [panel, setPanel] = useState(true);
+  // Off until you open it; remembered with your settings.
+  const panel = !!profile?.day_toplan;
+  const setPanel = (on: boolean) => setProfile({ day_toplan: on });
   const slots = slotsFor(profile, "week");
   const [anchor, setAnchor] = useState(todayISO);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -488,26 +490,7 @@ function WeekPlanner() {
         <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too.">
           Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
         </Help>
-        {/* With the panel open, this corner and the panel below it form one tinted shape. */}
-        <div
-          className={`ml-auto flex items-center gap-2 ${
-            panel ? "lg:-mb-3 lg:w-60 lg:justify-between lg:rounded-t-xl lg:p-1.5 lg:pb-3" : ""
-          }`}
-          style={panel ? { background: "var(--toplan-tint)" } : undefined}
-        >
-          <button
-            className={`btn whitespace-nowrap ${panel ? "border-accent text-accent" : ""}`}
-            onClick={() => setPanel((p) => !p)}
-            aria-pressed={panel}
-            aria-expanded={panel}
-            title={
-              panel
-                ? "Hide the To plan panel"
-                : "Show lessons you're behind on and open tasks, to drag onto the planner"
-            }
-          >
-            {panel ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />} To plan
-          </button>
+        <div className="ml-auto flex items-center gap-2">
           <div className="flex rounded-lg bg-hover p-0.5 text-sm">
             {(["week", "month"] as const).map((v) => (
               <button
@@ -519,6 +502,30 @@ function WeekPlanner() {
               </button>
             ))}
           </div>
+          {/* Open, the button is a folder tab sticking up from the To plan panel below it. */}
+          <button
+            className={`relative flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-sm font-medium ${
+              panel ? "rounded-lg text-accent lg:rounded-b-none" : "btn"
+            }`}
+            style={panel ? { background: "var(--toplan-tint)" } : undefined}
+            onClick={() => setPanel(!panel)}
+            aria-pressed={panel}
+            aria-expanded={panel}
+            title={
+              panel
+                ? "Hide the To plan panel"
+                : "Show lessons you're behind on and open tasks, to drag onto the planner"
+            }
+          >
+            {panel ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />} To plan
+            {panel && (
+              <span
+                className="absolute inset-x-0 top-full hidden h-3 lg:block"
+                style={{ background: "var(--toplan-tint)" }}
+                aria-hidden
+              />
+            )}
+          </button>
         </div>
       </div>
       <DndContext
@@ -533,7 +540,7 @@ function WeekPlanner() {
           </div>
           {panel && (
             <div
-              className="w-full shrink-0 rounded-xl p-2.5 lg:w-60 lg:rounded-t-none"
+              className="w-full shrink-0 rounded-xl p-2.5 lg:w-60 lg:rounded-tr-none"
               style={{ background: "var(--toplan-tint)" }}
             >
               <ToPlan />

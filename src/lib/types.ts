@@ -94,6 +94,8 @@ export interface Profile {
   week_slots?: string[] | null;
   /** Which animal pulls the bar in the "Animal" progress style. */
   day_animal?: "bunny" | "dachshund" | "piggy" | "reindeer" | "fish" | null;
+  /** Week planner: the To plan panel is open (default closed). */
+  day_toplan?: boolean;
   /** My Day opens on this tab when set (the pin next to Today | Planner). */
   day_tab_pin?: "day" | "planner" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
