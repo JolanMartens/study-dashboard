@@ -10,8 +10,11 @@ export const THEMES = [
   { id: "bordeaux", name: "Bordeaux", mode: "light" },
   { id: "wine", name: "Wine", mode: "dark" },
   { id: "rose", name: "Rosé", mode: "light" },
-  { id: "christmas", name: "Christmas", mode: "light" },
-  { id: "christmas-night", name: "Silent Night", mode: "dark" },
+  // Christmas: green (pine) and red (candy cane), each light and dark. Ids stay as they were so saved choices keep working.
+  { id: "christmas", name: "Christmas Pine", mode: "light" },
+  { id: "christmas-night", name: "Christmas Eve", mode: "dark" },
+  { id: "christmas-red", name: "Candy Cane", mode: "light" },
+  { id: "christmas-red-night", name: "Christmas Fireside", mode: "dark" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
