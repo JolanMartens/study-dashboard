@@ -508,7 +508,8 @@ html[data-density="compact"] .card.p-4 {
   font-weight: 600;
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
 }
-[data-theme="christmas-night"] header nav a[aria-current="page"] {
+[data-theme="christmas-night"] header nav a[aria-current="page"],
+[data-theme="christmas-red-night"] header nav a[aria-current="page"] {
   color: #fff;
 }
 [data-theme^="christmas"] ::selection {

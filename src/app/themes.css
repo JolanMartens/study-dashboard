@@ -473,7 +473,7 @@
   --tag-red-fg: #8e2443;
 }
 
-/* Christmas: snowy cream with cranberry red buttons, pine greens and a little gold.
+/* Christmas Pine: snowy cream with cranberry red buttons, pine greens and a little gold.
    The festive extras (snow, lights, emoji) live in globals.css and components/festive. */
 [data-theme="christmas"] {
   --scheme: light;
@@ -522,7 +522,7 @@
   --tag-red-fg: #a5222a;
 }
 
-/* Silent Night: Christmas in the dark, deep pine with red and gold. */
+/* Christmas Eve: Christmas in the dark, deep pine with red and gold. */
 [data-theme="christmas-night"] {
   --scheme: dark;
   --bg: #0e1913;
@@ -568,4 +568,100 @@
   --tag-pink-fg: #f0a8c6;
   --tag-red-bg: #4d2224;
   --tag-red-fg: #f6a3a6;
+}
+
+/* Candy Cane: bright snow white with candy-cane red, a touch of pine and gold. */
+[data-theme="christmas-red"] {
+  --scheme: light;
+  --bg: #fdf6f5;
+  --surface: #ffffff;
+  --hover: #f9e9e7;
+  --line: #f0d9d6;
+  --text: #3a1a1d;
+  --muted: #86676a;
+  --accent: #d0202f;
+  --accent-fg: #ffffff;
+  --danger: #b4321f;
+  --title-fill: linear-gradient(90deg, #d0202f, #e8556a 50%, #d0202f);
+  --flake: #f2b8bf;
+
+  --st-todo-bg: #fde0e2;
+  --st-todo-fg: #b01d2b;
+  --st-todo: #e23a48;
+  --st-active-bg: #e5edf8;
+  --st-active-fg: #2c5d92;
+  --st-active: #4182c9;
+  --st-ready-bg: #e0f1e5;
+  --st-ready-fg: #1e6a43;
+  --st-ready: #2c9358;
+  --st-mastered-bg: #fbefcc;
+  --st-mastered-fg: #87610a;
+  --st-mastered: #dba51f;
+
+  --tag-gray-bg: #f1eae9;
+  --tag-gray-fg: #665a5b;
+  --tag-brown-bg: #f3e4da;
+  --tag-brown-fg: #87533a;
+  --tag-orange-bg: #fce3cf;
+  --tag-orange-fg: #ac561a;
+  --tag-yellow-bg: #fbefcc;
+  --tag-yellow-fg: #87610a;
+  --tag-green-bg: #e0f1e5;
+  --tag-green-fg: #1e6a43;
+  --tag-blue-bg: #e5edf8;
+  --tag-blue-fg: #2c5d92;
+  --tag-purple-bg: #f0e4f4;
+  --tag-purple-fg: #713d8b;
+  --tag-pink-bg: #fbe0ea;
+  --tag-pink-fg: #a1305f;
+  --tag-red-bg: #fde0e2;
+  --tag-red-fg: #b01d2b;
+}
+
+/* Christmas Fireside: a dark red room by the fire, with warm gold and a little pine. */
+[data-theme="christmas-red-night"] {
+  --scheme: dark;
+  --bg: #1a0b0d;
+  --surface: #241114;
+  --hover: #33191d;
+  --line: #3d2125;
+  --text: #f7ece6;
+  --muted: #bba29f;
+  --accent: #f0525c;
+  --accent-fg: #ffffff;
+  --danger: #f4836f;
+  --title-fill: linear-gradient(90deg, #ff6b73, #f6c453 55%, #ff8f5a);
+  --flake: #ffe9d6;
+
+  --st-todo-bg: #4a1c20;
+  --st-todo-fg: #f9a7a6;
+  --st-todo: #ef5a5e;
+  --st-active-bg: #22293d;
+  --st-active-fg: #a8c3ef;
+  --st-active: #6595e3;
+  --st-ready-bg: #1d3325;
+  --st-ready-fg: #96d5a9;
+  --st-ready: #42b571;
+  --st-mastered-bg: #43331a;
+  --st-mastered-fg: #f4d27c;
+  --st-mastered: #e8b53c;
+
+  --tag-gray-bg: #382427;
+  --tag-gray-fg: #d3c3c1;
+  --tag-brown-bg: #432c24;
+  --tag-brown-fg: #e0bba6;
+  --tag-orange-bg: #4d2c1f;
+  --tag-orange-fg: #f4b07a;
+  --tag-yellow-bg: #47391b;
+  --tag-yellow-fg: #ecd17b;
+  --tag-green-bg: #1f3628;
+  --tag-green-fg: #96d5a8;
+  --tag-blue-bg: #222f47;
+  --tag-blue-fg: #9cc2e8;
+  --tag-purple-bg: #3a2944;
+  --tag-purple-fg: #d0a9e8;
+  --tag-pink-bg: #4c2235;
+  --tag-pink-fg: #f2a9c6;
+  --tag-red-bg: #511f24;
+  --tag-red-fg: #f8a2a6;
 }
