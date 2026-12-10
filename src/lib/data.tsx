@@ -29,6 +29,7 @@ import type {
 } from "./types";
 import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
+import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 
 type Rows = {
   contexts: Context;
@@ -218,6 +219,57 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
   return { profile, ops };
 }
 
+// ---------- Changes kept while a tab closes ----------
+const unsavedKey = (uid: string) => `study-dashboard-unsaved-${uid}`;
+
+function stashUnsaved(uid: string, ops: WriteOp[], profile: Partial<Profile> | null) {
+  try {
+    const prev = JSON.parse(localStorage.getItem(unsavedKey(uid)) ?? "null") as {
+      ops: WriteOp[];
+      profile: Partial<Profile> | null;
+    } | null;
+    localStorage.setItem(
+      unsavedKey(uid),
+      JSON.stringify({
+        ops: [...(prev?.ops ?? []), ...ops],
+        profile: prev?.profile || profile ? { ...prev?.profile, ...profile } : null,
+      }),
+    );
+  } catch {
+    /* storage full or blocked */
+  }
+}
+
+function clearUnsaved(uid: string) {
+  try {
+    localStorage.removeItem(unsavedKey(uid));
+  } catch {
+    /* ignore */
+  }
+}
+
+async function replayUnsaved(uid: string) {
+  let saved: { ops: WriteOp[]; profile: Partial<Profile> | null } | null = null;
+  try {
+    saved = JSON.parse(localStorage.getItem(unsavedKey(uid)) ?? "null");
+  } catch {
+    /* ignore */
+  }
+  if (!saved) return;
+  const backend = getBackend();
+  // Fold them like the live queue does, then send them one by one so a single stale edit can't block the rest.
+  const merged = new Map<string, WriteOp>();
+  for (const op of saved.ops ?? [])
+    merged.set(opKey(op.table, opId(op)), mergeOp(merged.get(opKey(op.table, opId(op))), op));
+  await Promise.all([
+    saved.profile ? backend.saveProfile(uid, saved.profile).catch(() => {}) : null,
+    backend
+      .write(uid, [...merged.values()])
+      .catch(() => Promise.all([...merged.values()].map((op) => backend.write(uid, [op]).catch(() => {})))),
+  ]);
+  clearUnsaved(uid);
+}
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
   const [user, setUser] = useState<AppUser | null>(null);
@@ -248,6 +300,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(true);
       try {
+        // Changes from last time that didn't get out before the tab closed.
+        await replayUnsaved(u.uid);
         let { profile: prof, tables } = await backend.loadAll(u.uid);
         if (!prof) {
           const starter = starterData();
@@ -274,30 +328,146 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // ---------- Writes: update the screen first, then save; undo on failure ----------
-  // Warn before closing the tab while changes are still being saved.
-  const pending = useRef(0);
+  // ---------- Writes: update the screen first, save in bundles; undo on failure ----------
+  // Changes wait a moment (SAVE_DELAY_MS after the last one) and go out together, with several edits to
+  // the same row folded into one write. Hiding or closing the tab saves right away.
+  const userRef = useRef(user);
   useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+  const pending = useRef(0);
+  /** What we last showed friends (public profile), so unchanged profiles aren't written again. */
+  const lastPublished = useRef("");
+  const queue = useRef(new Map<string, { op: WriteOp; orig: Row | null }>());
+  const profileQueue = useRef<Partial<Profile> | null>(null);
+  const timers = useRef<{ idle: ReturnType<typeof setTimeout> | null; max: ReturnType<typeof setTimeout> | null }>({
+    idle: null,
+    max: null,
+  });
+
+  const clearTimers = () => {
+    if (timers.current.idle) clearTimeout(timers.current.idle);
+    if (timers.current.max) clearTimeout(timers.current.max);
+    timers.current = { idle: null, max: null };
+  };
+
+  /** Drops everything that hasn't been saved yet (signing out, deleting the account). */
+  const discardQueue = useCallback(() => {
+    clearTimers();
+    queue.current.clear();
+    profileQueue.current = null;
+  }, []);
+
+  /**
+   * Saves everything that is waiting, now. When the tab is closing, the changes are also kept in
+   * localStorage first: if the page is gone before the save gets out, the next visit sends them.
+   */
+  const flush = useCallback((leaving = false) => {
+    clearTimers();
+    const u = userRef.current;
+    const entries = [...queue.current.values()];
+    const prof = profileQueue.current;
+    queue.current.clear();
+    profileQueue.current = null;
+    if (!u || (!entries.length && !prof)) return;
+    const backend = getBackend();
+    const ops = entries.map((e) => e.op);
+    if (leaving) stashUnsaved(u.uid, ops, prof);
+    const jobs: Promise<unknown>[] = [];
+    if (prof) {
+      pending.current++;
+      jobs.push(
+        backend
+          .saveProfile(u.uid, prof)
+          .catch((e) => setError(`Could not save settings: ${errMsg(e)}`))
+          .finally(() => pending.current--),
+      );
+    }
+    if (entries.length) {
+      pending.current++;
+      jobs.push(
+        backend
+          .write(u.uid, ops)
+          .catch(async () => {
+            // One bad row (say, an edit to something another tab deleted) shouldn't undo everything else:
+            // try each change on its own and only put back the ones that really fail.
+            const failed: { op: WriteOp; orig: Row | null }[] = [];
+            let msg = "";
+            for (const e of entries) {
+              try {
+                await backend.write(u.uid, [e.op]);
+              } catch (err) {
+                failed.push(e);
+                msg ||= errMsg(err);
+              }
+            }
+            if (!failed.length) return;
+            setError(`Could not save: ${msg}`);
+            const next = { ...stateRef.current } as unknown as Record<TableName, Row[]>;
+            for (const { op, orig } of failed) {
+              const id = opId(op);
+              const rest = next[op.table].filter((r) => r.id !== id);
+              next[op.table] = orig ? [...rest, orig] : rest;
+            }
+            stateRef.current = next as unknown as State;
+            setState(next as unknown as State);
+          })
+          .finally(() => pending.current--),
+      );
+    }
+    if (leaving) Promise.all(jobs).then(() => clearUnsaved(u.uid));
+  }, []);
+
+  const schedule = useCallback(() => {
+    if (timers.current.idle) clearTimeout(timers.current.idle);
+    timers.current.idle = setTimeout(() => flush(), SAVE_DELAY_MS);
+    timers.current.max ??= setTimeout(() => flush(), SAVE_MAX_WAIT_MS);
+  }, [flush]);
+
+  // Save right away when the tab is hidden or closed; warn while changes are still on their way.
+  useEffect(() => {
+    const unsaved = () => queue.current.size > 0 || !!profileQueue.current;
     const onLeave = (e: BeforeUnloadEvent) => {
+      if (unsaved()) flush(true);
       if (pending.current > 0) e.preventDefault();
     };
+    const onHide = () => {
+      if (document.visibilityState === "hidden" && unsaved()) flush(true);
+    };
+    const onPageHide = () => unsaved() && flush(true);
     window.addEventListener("beforeunload", onLeave);
-    return () => window.removeEventListener("beforeunload", onLeave);
-  }, []);
+    window.addEventListener("pagehide", onPageHide);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("beforeunload", onLeave);
+      window.removeEventListener("pagehide", onPageHide);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [flush]);
 
   const commit = useCallback(
     (ops: WriteOp[], before: State) => {
       if (!user || !ops.length) return;
-      pending.current++;
-      getBackend()
-        .write(user.uid, ops)
-        .catch((e) => {
-          setError(`Could not save: ${errMsg(e)}`);
-          setState(before);
-        })
-        .finally(() => pending.current--);
+      const b = before as unknown as Record<TableName, Row[]>;
+      for (const op of ops) {
+        const key = opKey(op.table, opId(op));
+        const prev = queue.current.get(key);
+        queue.current.set(key, {
+          op: mergeOp(prev?.op, op),
+          orig: prev ? prev.orig : (b[op.table].find((r) => r.id === opId(op)) ?? null),
+        });
+      }
+      schedule();
     },
-    [user],
+    [user, schedule],
+  );
+
+  const queueProfile = useCallback(
+    (patch: Partial<Profile>) => {
+      profileQueue.current = { ...profileQueue.current, ...patch };
+      schedule();
+    },
+    [schedule],
   );
 
   const insert = useCallback(
@@ -459,18 +629,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const reorder = useCallback(
     <K extends TableName>(table: K, orderedIds: string[]) => {
       const before = stateRef.current;
-      const ops: WriteOp[] = [];
-      orderedIds.forEach((id, i) => {
-        const row = (before[table] as { id: string; sort: number }[]).find((r) => r.id === id);
-        if (row && row.sort !== i + 1) ops.push({ kind: "update", table, id, patch: { sort: i + 1 } });
-      });
-      setState((s) => ({
-        ...s,
-        [table]: (s[table] as { id: string; sort: number }[]).map((r) => {
-          const i = orderedIds.indexOf(r.id);
-          return i >= 0 ? { ...r, sort: i + 1 } : r;
-        }),
-      }));
+      const rows = before[table] as { id: string; sort: number }[];
+      // Only the rows that really move get a new sort value (usually just one).
+      const current = new Map(rows.filter((r) => orderedIds.includes(r.id)).map((r) => [r.id, r.sort]));
+      const changed = minimalSorts(
+        current,
+        orderedIds.filter((id) => current.has(id)),
+      );
+      const ops: WriteOp[] = [...changed].map(([id, sort]) => ({ kind: "update", table, id, patch: { sort } }));
+      const next = {
+        ...before,
+        [table]: rows.map((r) => (changed.has(r.id) ? { ...r, sort: changed.get(r.id)! } : r)),
+      } as State;
+      stateRef.current = next;
+      setState(next);
       commit(ops, before);
     },
     [commit],
@@ -484,17 +656,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (patch.font) applyFont(patch.font);
       if (patch.icon_weight) applyIconWeight(patch.icon_weight);
       if (patch.density) applyDensity(patch.density);
-      if (user && patch.share_profile === false)
+      if (user && patch.share_profile === false) {
+        lastPublished.current = "";
         getBackend()
           .savePublicProfile(user.uid, null)
           .catch(() => {});
-      if (user) {
-        getBackend()
-          .saveProfile(user.uid, patch)
-          .catch((e) => setError(`Could not save settings: ${errMsg(e)}`));
       }
+      if (user) queueProfile(patch);
     },
-    [user],
+    [user, queueProfile],
   );
 
   const setActiveTerm = useCallback((id: string) => setProfile({ active_term_id: id }), [setProfile]);
@@ -538,8 +708,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    flush();
     await getBackend().signOut();
-  }, []);
+  }, [flush]);
 
   const setTaskStatus = useCallback(
     (task: Task, status: Task["status"]) => {
@@ -736,6 +907,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const deleteAccount = useCallback(
     async (password?: string) => {
       if (!user) return;
+      // Nothing waiting to be saved should bring rows back after they're deleted.
+      discardQueue();
       // Leave your study room first (and close it if you made it).
       const room = profileRef.current?.room_code;
       if (room) {
@@ -750,7 +923,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setState(EMPTY);
       setProfileState(null);
     },
-    [user],
+    [user, discardQueue],
   );
 
   const importSharedCourse = useCallback(
@@ -906,7 +1079,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
           updated_at: new Date().toISOString(),
         };
-        backend.savePublicProfile(user.uid, pub).catch(() => {});
+        // Only write when something friends can see actually changed (a theme switch changes nothing there).
+        const { updated_at: _skip, ...seen } = pub;
+        void _skip;
+        const key = JSON.stringify(seen);
+        if (key === lastPublished.current) return;
+        lastPublished.current = key;
+        backend.savePublicProfile(user.uid, pub).catch(() => {
+          lastPublished.current = "";
+        });
       },
       urgent ? 150 : 3000,
     );

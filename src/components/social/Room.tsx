@@ -12,8 +12,9 @@ import { useSaveSession } from "@/components/focus/SessionReview";
  * own account, like the normal focus timer.
  */
 
-const HERE_MS = 2 * 60000;
-const HEARTBEAT_MS = 45000;
+// Every heartbeat is a write, and a read for everyone in the room, so keep them a couple of minutes apart.
+const HERE_MS = 5 * 60000;
+const HEARTBEAT_MS = 2 * 60000;
 
 function chime() {
   try {

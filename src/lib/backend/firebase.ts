@@ -21,7 +21,13 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   initializeFirestore,
+  query,
+  serverTimestamp,
+  Timestamp,
+  where,
+  type QuerySnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
   setDoc,
@@ -31,6 +37,7 @@ import {
   onSnapshot,
   runTransaction,
   updateDoc,
+  waitForPendingWrites,
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../types";
@@ -44,6 +51,12 @@ import {
   type StudyRoom,
   type TableName,
 } from "./types";
+import { clearSnapshot, laterMark, readSnapshot, writeSnapshot, type SyncMark, type SyncSnapshot } from "./syncCache";
+
+/** Download everything again at least this often (picks up anything the quick sync could miss). */
+const FULL_LOAD_EVERY_MS = 3 * 24 * 3600 * 1000;
+/** Deleted rows stay behind as tombstones this long, so every device sees the delete. */
+const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
 
 /** Short, easy-to-type share codes (no 0/O or 1/I). */
 export function makeCode(len = 6) {
@@ -61,6 +74,11 @@ export function makeCode(len = 6) {
  *   rooms/{code}                -> a study room with a shared focus timer (anyone signed in with the code)
  * See firestore.rules for the security rules.
  */
+/** The server time stored in a row's _u, if any. */
+function markOf(u: unknown): SyncMark | null {
+  return u instanceof Timestamp ? { s: u.seconds, n: u.nanoseconds } : null;
+}
+
 export function createFirebaseBackend(): Backend {
   const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -109,33 +127,94 @@ export function createFirebaseBackend(): Backend {
       await sendPasswordResetEmail(auth, email);
     },
     async signOut() {
+      // Don't leave a copy of your data in this browser after signing out.
+      if (auth.currentUser) await clearSnapshot(auth.currentUser.uid);
       await signOut(auth);
     },
 
     async loadAll(uid) {
-      const [profileSnap, ...snaps] = await Promise.all([
-        getDoc(userDoc(uid)),
+      const profileSnap = await getDoc(userDoc(uid));
+      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
+      const now = Date.now();
+      const cached = profile ? await readSnapshot(uid) : null;
+
+      // Quick sync: start from this browser's copy and only download rows changed since then.
+      if (cached && now - cached.fullAt < FULL_LOAD_EVERY_MS && now >= cached.fullAt) {
+        try {
+          // Changes saved just before the last reload may still be on their way: let them land first.
+          await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 5000))]);
+          const snaps = await Promise.all(
+            TABLES.map((t) => {
+              const m = cached.marks[t];
+              return getDocsFromServer(
+                query(
+                  collection(db, "users", uid, t),
+                  where("_u", ">=", m ? new Timestamp(m.s, m.n) : new Timestamp(0, 0)),
+                ),
+              );
+            }),
+          );
+          const tables = {} as Record<TableName, Row[]>;
+          const marks = { ...cached.marks };
+          TABLES.forEach((t, i) => {
+            const byId = new Map((cached.tables[t] ?? []).map((r) => [r.id, r]));
+            for (const d of snaps[i].docs) {
+              const { _u, _del, ...data } = d.data();
+              marks[t] = laterMark(marks[t], markOf(_u));
+              if (_del) byId.delete(d.id);
+              else byId.set(d.id, { ...data, id: d.id } as Row);
+            }
+            tables[t] = [...byId.values()];
+          });
+          void writeSnapshot(uid, { ...cached, marks, tables });
+          return { profile, tables };
+        } catch (e) {
+          // Offline (or a table refused): fall back to the full load below, which also works offline.
+          console.warn("Quick sync failed:", e);
+        }
+      }
+
+      // Full download.
+      const snaps = await Promise.all(
         // One table being denied (for example after a rules change that
         // hasn't been published yet) shouldn't block the whole app.
-        ...TABLES.map((t) =>
+        TABLES.map((t) =>
           getDocs(collection(db, "users", uid, t)).catch((e) => {
             console.warn(`Could not load "${t}":`, e);
             return null;
           }),
         ),
-      ]);
+      );
       const tables = {} as Record<TableName, Row[]>;
+      const marks: SyncSnapshot["marks"] = {};
       const missing: TableName[] = [];
+      const oldTombstones: QuerySnapshot["docs"] = [];
       TABLES.forEach((t, i) => {
         const snap = snaps[i];
         if (!snap) missing.push(t);
-        tables[t] = snap ? snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Row) : [];
+        marks[t] = null;
+        tables[t] = [];
+        for (const d of snap?.docs ?? []) {
+          const { _u, _del, ...data } = d.data();
+          const mark = markOf(_u);
+          marks[t] = laterMark(marks[t], mark);
+          if (_del) {
+            if (mark && now - mark.s * 1000 > TOMBSTONE_TTL_MS) oldTombstones.push(d);
+          } else tables[t].push({ ...data, id: d.id } as Row);
+        }
       });
       if (missing.length === TABLES.length) {
         throw new Error("Missing or insufficient permissions.");
       }
       if (missing.length) console.warn("Tables not loaded:", missing.join(", "));
-      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
+      const complete = !missing.length && snaps.every((s) => s && !s.metadata.fromCache);
+      if (profile && complete) void writeSnapshot(uid, { v: 1, fullAt: now, marks, tables });
+      // Tombstones older than a month have done their job (every device fully reloads well before that).
+      if (oldTombstones.length) {
+        const batch = writeBatch(db);
+        oldTombstones.slice(0, 450).forEach((d) => batch.delete(d.ref));
+        batch.commit().catch(() => {});
+      }
       return { profile, tables };
     },
 
@@ -148,13 +227,15 @@ export function createFirebaseBackend(): Backend {
       for (let i = 0; i < ops.length; i += 450) {
         const batch = writeBatch(db);
         for (const op of ops.slice(i, i + 450)) {
+          // Every write carries the server time (_u) so other devices can fetch just what changed.
           if (op.kind === "set") {
             const { id, ...data } = op.row;
-            batch.set(rowDoc(uid, op.table, id), data);
+            batch.set(rowDoc(uid, op.table, id), { ...data, _u: serverTimestamp() });
           } else if (op.kind === "update") {
-            batch.update(rowDoc(uid, op.table, op.id), op.patch);
+            batch.update(rowDoc(uid, op.table, op.id), { ...op.patch, _u: serverTimestamp() });
           } else {
-            batch.delete(rowDoc(uid, op.table, op.id));
+            // A deleted row becomes an empty tombstone for a while, so other devices notice it's gone.
+            batch.set(rowDoc(uid, op.table, op.id), { _del: true, _u: serverTimestamp() });
           }
         }
         await batch.commit();
@@ -268,6 +349,7 @@ export function createFirebaseBackend(): Backend {
       await Promise.all(sharedCodes.map((c) => deleteDoc(doc(db, "shared", c)).catch(() => {})));
       await deleteDoc(doc(db, "public_profiles", uid)).catch(() => {});
       await deleteDoc(userDoc(uid));
+      await clearSnapshot(uid);
       await deleteUser(u);
     },
   };

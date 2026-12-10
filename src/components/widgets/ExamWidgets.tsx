@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CalendarClock, Check, Flame, RotateCcw } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -251,22 +251,23 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
   const [now, setNow] = useState(() => Date.now());
   const key = (profile?.friends ?? []).join(",");
 
-  const refresh = useCallback(async () => {
-    setNow(Date.now());
-    setFriends(key ? await getBackend().getPublicProfiles(key.split(",")) : []);
-  }, [key]);
-
+  // Live updates instead of asking every minute: only changes are downloaded.
   useEffect(() => {
-    let alive = true;
-    const run = () => alive && refresh();
-    const first = setTimeout(run, 0);
-    const id = setInterval(run, 60_000);
-    return () => {
-      alive = false;
-      clearTimeout(first);
-      clearInterval(id);
-    };
-  }, [refresh]);
+    const ids = key ? key.split(",") : [];
+    if (!ids.length) {
+      const t = setTimeout(() => setFriends([]), 0);
+      return () => clearTimeout(t);
+    }
+    return getBackend().watchPublicProfiles(ids, (list) => {
+      setFriends(list);
+      setNow(Date.now());
+    });
+  }, [key]);
+  // Keeps "studying right now" honest as time passes.
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const studying = friends.filter((f) => f.studying && new Date(f.studying.until).getTime() > now);
   const me = {
