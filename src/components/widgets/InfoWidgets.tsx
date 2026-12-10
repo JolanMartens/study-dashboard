@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetTitle } from "./WidgetTitle";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ImagePlus, LocateFixed, Search, Shuffle, Trash2 } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -172,10 +173,12 @@ export function QuoteEditor({ widget }: { widget: Widget }) {
 // =====================================================================
 
 export function TimelineWidget({ widget }: { widget: Widget }) {
-  const { tasks } = useData();
+  const { tasks, exams, courses } = useData();
   const cfg = widget.config as WidgetConfigs["timeline"];
   const n = cfg.days ?? 14;
   const days = Array.from({ length: n }, (_, i) => dayISO(i));
+  const showExams = cfg.showExams !== false;
+  const examName = (e: (typeof exams)[number]) => e.title || courses.find((c) => c.id === e.course_id)?.name || "Exam";
   const open = tasks.filter((t) => t.due_date && (cfg.includeDone || t.status !== "done"));
   const overdue = open.filter((t) => t.due_date! < days[0] && t.status !== "done");
   const [hover, setHover] = useState<string | null>(null);
@@ -199,6 +202,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
               .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
             const date = parseISO(d);
             const isMonday = date.getDay() === 1;
+            const dayExams = showExams ? exams.filter((e) => e.date === d) : [];
             return (
               <div
                 key={d}
@@ -207,7 +211,13 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                 onMouseLeave={() => setHover(null)}
               >
                 <div className="flex h-4 flex-col items-center justify-center">
-                  {list.length === 0 ? (
+                  {dayExams.length > 0 ? (
+                    // An exam: a red diamond, bigger than a task dot, so it stands out on the line.
+                    <span
+                      className="h-3 w-3 rotate-45 rounded-[2px] ring-2 ring-[var(--surface)]"
+                      style={{ background: "var(--st-todo)" }}
+                    />
+                  ) : list.length === 0 ? (
                     <span className={`h-1.5 w-1.5 rounded-full ${i === 0 ? "bg-accent" : "bg-line"}`} />
                   ) : (
                     <div className="flex -space-x-1">
@@ -231,7 +241,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                 >
                   {i === 0 ? "Today" : date.getDate()}
                 </span>
-                {hover === d && list.length > 0 && (
+                {hover === d && (list.length > 0 || dayExams.length > 0) && (
                   <div
                     className={`pointer-events-none absolute top-full z-20 mt-1 w-48 rounded-md border border-line bg-surface p-2 text-xs shadow-lg ${
                       i > n / 2 ? "right-0" : "left-0"
@@ -244,6 +254,18 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                         month: "short",
                       })}
                     </div>
+                    {dayExams.map((e) => (
+                      <div key={e.id} className="flex items-center gap-1.5 py-0.5 font-medium">
+                        <span
+                          className="h-2 w-2 shrink-0 rotate-45 rounded-[1px]"
+                          style={{ background: "var(--st-todo)" }}
+                        />
+                        <span className="truncate">
+                          Exam: {examName(e)}
+                          {e.time && ` · ${e.time}`}
+                        </span>
+                      </div>
+                    ))}
                     {list.map((t) => {
                       const p = PRIORITIES.find((x) => x.id === t.priority)!;
                       return (
@@ -270,9 +292,7 @@ export function TimelineEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"timeline">(widget);
   return (
     <div>
-      <Field label="Title">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Title" />
       <Field label="Days to show">
         <div className="flex gap-1">
           {[7, 10, 14, 21].map((d) => (
@@ -290,6 +310,14 @@ export function TimelineEditor({ widget }: { widget: Widget }) {
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={!!cfg.includeDone} onChange={(e) => set({ includeDone: e.target.checked })} />
         Also show finished tasks
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={cfg.showExams !== false}
+          onChange={(e) => set({ showExams: e.target.checked })}
+        />
+        Show exams (red diamonds)
       </label>
     </div>
   );
@@ -388,7 +416,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
   };
   const drop = (id: string) => {
     set({ imageIds: ids.filter((x) => x !== id) });
-    remove("images", id);
+    remove("images", id, { silent: true });
   };
 
   return (
@@ -790,12 +818,11 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
           className="input"
           placeholder="https://open.spotify.com/playlist/…"
           defaultValue={cfg.url ?? ""}
-          onBlur={(e) => set({ url: toEmbedUrl(e.target.value) || undefined })}
+          // Saved as you type (not on leaving the field), so closing the window never loses the link.
+          onChange={(e) => set({ url: toEmbedUrl(e.target.value) || undefined })}
         />
       </Field>
-      <Field label="Title (optional)">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Title (optional)" />
       <Field label="Height (pixels)">
         <input
           type="number"

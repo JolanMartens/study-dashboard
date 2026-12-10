@@ -14,7 +14,7 @@ export function useApplyTemplate() {
   return useCallback(
     (t: Template) => {
       // Only the dashboard: widgets in My Day's own sidebar stay.
-      widgets.filter((w) => w.zone !== "day").forEach((w) => remove("widgets", w.id));
+      widgets.filter((w) => w.zone !== "day").forEach((w) => remove("widgets", w.id, { silent: true }));
       t.widgets.forEach((w, i) =>
         insert("widgets", {
           type: w.type,

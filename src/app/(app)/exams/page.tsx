@@ -1,5 +1,6 @@
 "use client";
 
+import { clickHashTarget, useHashOpen } from "@/lib/useHashOpen";
 import { useDragSensors } from "@/components/dragSensors";
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
@@ -19,7 +20,8 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor } from "@/lib/plan";
+import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/plan";
+import { formatMinutes } from "@/lib/stats";
 import type { Exam, TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
@@ -174,7 +176,7 @@ export default function ExamsPage() {
             </span>
           </button>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
             {[...upcoming, ...past].map((e) => (
               <ExamCard key={e.id} exam={e} onEdit={() => setEditing(e)} />
             ))}
@@ -241,18 +243,32 @@ export default function ExamsPage() {
 // ---------------------------------------------------------------------
 
 function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
-  const { courses, chapters, remove } = useData();
+  const { courses, chapters, lessons, blocks, sessions, profile, remove, today } = useData();
   const course = courses.find((c) => c.id === exam.course_id);
-  const list = chapters.filter((c) => c.course_id === exam.course_id);
-  const done = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
+  // Chapters or lessons, depending on Plan settings > "What can I plan?".
+  const list = exam.course_id ? studyItems(exam.course_id, profile?.plan_what ?? "chapters", chapters, lessons) : [];
+  const done = list.filter((x) => x.need !== "study").length;
+  const unit = list.some((x) => x.lesson_id) ? "lessons" : "chapters";
   const left = daysUntil(exam.date);
   const isPast = left < 0;
+  // What's still planned for this course before the exam, and how much you studied it in the last 30 days.
+  const planned = exam.course_id
+    ? blocks.filter(
+        (b) => !isWeekBlock(b) && b.course_id === exam.course_id && !b.done && b.date >= today && b.date <= exam.date,
+      ).length
+    : 0;
+  const since = addDays(today, -30);
+  const studied = exam.course_id
+    ? sessions.filter((x) => x.course_id === exam.course_id && x.date >= since).reduce((a, x) => a + x.minutes, 0)
+    : 0;
   return (
     <div className={`card group relative p-4 ${isPast ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-2">
         {course && <Icon value={course.icon} size={18} />}
         <div className="min-w-0 flex-1">
-          <div className="truncate font-semibold">{exam.title || course?.name || "Exam"}</div>
+          <div className="line-clamp-2 font-semibold" title={exam.title || course?.name || "Exam"}>
+            {exam.title || course?.name || "Exam"}
+          </div>
           <div className="text-sm text-muted">
             {longDate(exam.date)}
             {exam.time && ` · ${exam.time}`}
@@ -276,7 +292,7 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
       {list.length > 0 && (
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
-            <span>Ready or mastered</span>
+            <span>{unit === "lessons" ? "Lessons done" : "Ready or mastered"}</span>
             <span className="tabular-nums">
               {done}/{list.length}
             </span>
@@ -287,6 +303,16 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
               style={{ width: `${(done / list.length) * 100}%` }}
             />
           </div>
+        </div>
+      )}
+      {!isPast && exam.course_id && (
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
+          <span title="Blocks in your study plan between today and the exam that you haven't ticked off">
+            {planned ? `${planned} block${planned === 1 ? "" : "s"} planned` : "Nothing planned yet"}
+          </span>
+          {studied > 0 && (
+            <span title="Focus time on this course in the last 30 days">{formatMinutes(studied)} studied</span>
+          )}
         </div>
       )}
       <div className="absolute right-2 top-2 hidden gap-0.5 rounded-md border border-line bg-surface p-0.5 shadow-sm group-hover:flex print:hidden">
@@ -384,6 +410,7 @@ function ExamModal({ exam, onClose }: { exam: Exam | null; onClose: () => void }
 
 function PlanSettings() {
   const { profile, setProfile } = useData();
+  useHashOpen("plan-settings", () => clickHashTarget("plan-settings"));
   const slots = slotsFor(profile);
   const setSlots = (next: string[]) => setProfile({ plan_slots: next });
   return (
@@ -391,7 +418,7 @@ function PlanSettings() {
       width={320}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle}>
+        <button className="btn" onClick={toggle} data-hash-open="plan-settings">
           <Settings2 size={14} /> Plan settings
         </button>
       )}

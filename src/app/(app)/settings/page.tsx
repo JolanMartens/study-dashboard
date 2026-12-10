@@ -1,9 +1,30 @@
 "use client";
 
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Camera, Check, Compass, Download, FlaskConical, GraduationCap, Plus, Trash2 } from "lucide-react";
+import {
+  BookOpen,
+  CalendarCheck,
+  CalendarDays,
+  Camera,
+  Check,
+  ChevronRight,
+  Compass,
+  Download,
+  ExternalLink,
+  FlaskConical,
+  GraduationCap,
+  LayoutDashboard,
+  Palette,
+  Plus,
+  ShieldCheck,
+  Sun,
+  Timer,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import { PomodoroEditor } from "@/components/widgets/FocusWidgets";
 import { getBackend } from "@/lib/backend";
 import { shrinkImage } from "@/lib/image";
 import { useData, nextSort } from "@/lib/data";
@@ -22,142 +43,253 @@ import { FIXED_TABS, NAV, SETTINGS, STATS } from "@/components/navItems";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
+  const active = useActiveSection();
+  // On phones, keep the chip of the section you're in visible in the row.
+  useEffect(() => {
+    document
+      .querySelector("[data-settings-chips] [data-active]")
+      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  }, [active]);
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="page-title mb-3 text-3xl font-bold">Settings</h1>
-      <nav className="mb-8 flex flex-wrap gap-1 text-sm">
-        {GROUPS.map(([id, label]) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            className="rounded-full border border-line px-3 py-1 text-muted hover:bg-hover hover:text-text"
-          >
-            {label}
-          </a>
-        ))}
-      </nav>
-
-      <ProfileSection />
-
-      <Group id="appearance" title="Appearance">
-        <Row
-          title="Theme"
-          help="The colors of the whole app."
-          more="Your exam day color and the bunny's grass can follow the theme too."
+    // A list of sections on the left that follows you as you scroll (on phones: a row of chips at the top).
+    <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-10">
+      <aside className="hidden lg:block">
+        <nav className="sticky top-20 flex flex-col gap-0.5 pt-14 text-sm" aria-label="Settings sections">
+          {GROUPS.map(([id, label, GroupIcon]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              aria-current={active === id ? "true" : undefined}
+              className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 ${
+                active === id ? "bg-hover font-medium text-text" : "text-muted hover:bg-hover hover:text-text"
+              }`}
+            >
+              <GroupIcon size={15} className="shrink-0" />
+              {label}
+            </a>
+          ))}
+        </nav>
+      </aside>
+      <div className="min-w-0 max-w-3xl">
+        <h1 className="page-title mb-3 text-3xl font-bold">Settings</h1>
+        <nav
+          className="sticky top-12 z-20 -mx-4 mb-6 flex gap-1 overflow-x-auto bg-bg/90 px-4 py-2 text-sm backdrop-blur [scrollbar-width:none] lg:hidden"
+          aria-label="Settings sections"
+          data-settings-chips
         >
-          <div className="flex flex-wrap gap-3">
-            {THEMES.map((t) => (
-              <button
-                key={t.id}
-                data-theme={t.id}
-                onClick={() => setProfile({ theme: t.id })}
-                className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
-                style={{ background: "var(--bg)", color: "var(--text)" }}
-              >
-                <div className="mb-2 flex gap-1">
-                  {(["todo", "active", "ready", "mastered"] as const).map((s) => (
-                    <span key={s} className="h-3 flex-1 rounded-sm" style={{ background: `var(--st-${s})` }} />
+          {GROUPS.map(([id, label]) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              data-active={active === id || undefined}
+              className={`shrink-0 rounded-full border px-3 py-1 ${
+                active === id
+                  ? "border-accent bg-hover text-text"
+                  : "border-line text-muted hover:bg-hover hover:text-text"
+              }`}
+            >
+              {label}
+            </a>
+          ))}
+        </nav>
+
+        <ProfileSection />
+
+        <Group id="appearance" title="Appearance">
+          <Row
+            title="Theme"
+            help="The colors of the whole app."
+            more="Your exam day color and the bunny's grass can follow the theme too."
+          >
+            {(["light", "dark"] as const).map((mode) => (
+              <div key={mode} className="mb-3 last:mb-0">
+                <div className="mb-1.5 text-xs text-muted">{mode === "light" ? "Light" : "Dark"}</div>
+                <div className="flex flex-wrap gap-3">
+                  {THEMES.filter((t) => t.mode === mode).map((t) => (
+                    <button
+                      key={t.id}
+                      data-theme={t.id}
+                      onClick={() => setProfile({ theme: t.id })}
+                      className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
+                      style={{ background: "var(--bg)", color: "var(--text)" }}
+                    >
+                      <div className="mb-2 flex gap-1">
+                        {(["todo", "active", "ready", "mastered"] as const).map((s) => (
+                          <span key={s} className="h-3 flex-1 rounded-sm" style={{ background: `var(--st-${s})` }} />
+                        ))}
+                      </div>
+                      <span className="flex items-center gap-1 text-sm font-medium">
+                        {t.name}
+                        {profile?.theme === t.id && <Check size={14} />}
+                      </span>
+                    </button>
                   ))}
                 </div>
-                <span className="flex items-center gap-1 text-sm font-medium">
-                  {t.name}
-                  {profile?.theme === t.id && <Check size={14} />}
-                </span>
-              </button>
+              </div>
             ))}
-          </div>
-          {profile?.theme?.startsWith("christmas") && (
-            <div className="mt-3">
-              <Toggle
-                on={profile?.snow !== false}
-                onChange={(v) => setProfile({ snow: v })}
-                label="Falling snow"
-                hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
-              />
+            {profile?.theme?.startsWith("christmas") && (
+              <div className="mt-3">
+                <Toggle
+                  on={profile?.snow !== false}
+                  onChange={(v) => setProfile({ snow: v })}
+                  label="Falling snow"
+                  hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
+                />
+              </div>
+            )}
+          </Row>
+          <Row title="Font">
+            <div className="flex flex-wrap gap-3">
+              {FONTS.map((f) => {
+                const active = (profile?.font ?? "default") === f.id;
+                return (
+                  <button
+                    key={f.id}
+                    onClick={() => setProfile({ font: f.id })}
+                    className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+                  >
+                    <span className="text-2xl" style={{ fontFamily: f.css }}>
+                      {f.sample}
+                    </span>
+                    <span className="mt-1 text-xs text-muted">{f.name}</span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-        </Row>
-        <Row title="Font">
-          <div className="flex flex-wrap gap-3">
-            {FONTS.map((f) => {
-              const active = (profile?.font ?? "default") === f.id;
-              return (
+          </Row>
+          <Row title="Icons" help="Thin or thick lines for the icons across the app.">
+            <div className="flex gap-3">
+              {(["regular", "bold"] as const).map((w) => {
+                const active = (profile?.icon_weight ?? "regular") === w;
+                return (
+                  <button
+                    key={w}
+                    onClick={() => setProfile({ icon_weight: w })}
+                    className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+                  >
+                    <span className="flex gap-1 text-text">
+                      <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                      <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                    </span>
+                    <span className="mt-1 text-xs capitalize text-muted">{w}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Row>
+          <Row title="Density" help="Compact puts a bit less space between things, so more fits on screen.">
+            <div className="flex gap-1">
+              {(["comfortable", "compact"] as const).map((d) => (
                 <button
-                  key={f.id}
-                  onClick={() => setProfile({ font: f.id })}
-                  className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+                  key={d}
+                  onClick={() => setProfile({ density: d })}
+                  className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
+                    (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
+                  }`}
                 >
-                  <span className="text-2xl" style={{ fontFamily: f.css }}>
-                    {f.sample}
-                  </span>
-                  <span className="mt-1 text-xs text-muted">{f.name}</span>
+                  {d}
                 </button>
-              );
-            })}
-          </div>
-        </Row>
-        <Row title="Icons" help="Thin or thick lines for the icons across the app.">
-          <div className="flex gap-3">
-            {(["regular", "bold"] as const).map((w) => {
-              const active = (profile?.icon_weight ?? "regular") === w;
-              return (
-                <button
-                  key={w}
-                  onClick={() => setProfile({ icon_weight: w })}
-                  className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
-                >
-                  <span className="flex gap-1 text-text">
-                    <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
-                    <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
-                  </span>
-                  <span className="mt-1 text-xs capitalize text-muted">{w}</span>
-                </button>
-              );
-            })}
-          </div>
-        </Row>
-        <TabsRow />
-        <Row title="Density" help="Compact puts a bit less space between things, so more fits on screen.">
-          <div className="flex gap-1">
-            {(["comfortable", "compact"] as const).map((d) => (
-              <button
-                key={d}
-                onClick={() => setProfile({ density: d })}
-                className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
-                  (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
-                }`}
-              >
-                {d}
-              </button>
-            ))}
-          </div>
-        </Row>
-      </Group>
+              ))}
+            </div>
+          </Row>
+        </Group>
 
-      <LayoutSection />
+        <LayoutSection />
 
-      <Group id="courses" title="Courses & tasks">
-        <LessonsSection />
-        <ContextsSection />
-      </Group>
+        <Group id="courses" title="Courses & tasks">
+          <LessonsSection />
+          <ContextsSection />
+        </Group>
 
-      <TimerSection />
+        <TimerSection />
 
-      <StartSection />
+        <ElsewhereSection />
 
-      <PrivacySection />
+        <StartSection />
+
+        <PrivacySection />
+      </div>
     </div>
   );
 }
 
+/** The section you're looking at, for the list on the left. */
+function useActiveSection() {
+  const [active, setActive] = useState<string>(GROUPS[0][0] as string);
+  useEffect(() => {
+    const els = GROUPS.map(([id]) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
+    const onScroll = () => {
+      // The last section whose top has passed a line a third of the way down the screen.
+      const line = window.innerHeight / 3;
+      let current: string | undefined = els[0]?.id;
+      for (const el of els) if (el.getBoundingClientRect().top <= line) current = el.id;
+      // At the very bottom the last section wins, even if it's short.
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) current = els.at(-1)?.id;
+      if (current) setActive(current as string);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
+  }, []);
+  return active;
+}
+
+/** Settings that live on their own page, so they're near what they change. Links open them directly. */
+function ElsewhereSection() {
+  const links: { href: string; title: string; text: string; icon: React.ElementType }[] = [
+    {
+      href: "/day#settings",
+      title: "My Day settings",
+      text: "Which tasks show, the progress bar style (animals too), the planner's day parts and sidebar.",
+      icon: Sun,
+    },
+    {
+      href: "/exams#plan-settings",
+      title: "Exam plan settings",
+      text: "Parts of the day, rest days, what Auto-fill plans and the exam day color.",
+      icon: CalendarCheck,
+    },
+    {
+      href: "/timetable#calendar-links",
+      title: "Calendar links",
+      text: "Keep your timetable in sync with TimeEdit, Google Calendar or Outlook.",
+      icon: CalendarDays,
+    },
+  ];
+  return (
+    <Group
+      id="elsewhere"
+      title="On other pages"
+      help="Some settings sit on the page they change."
+      more="Each widget also has its own settings: hover over it and click the gear."
+    >
+      {links.map(({ href, title, text, icon: LinkIcon }) => (
+        <Link key={href} href={href} className="flex items-center gap-3 p-4 hover:bg-hover">
+          <LinkIcon size={18} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="block text-xs text-muted">{text}</span>
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-muted" />
+        </Link>
+      ))}
+    </Group>
+  );
+}
+
 const GROUPS = [
-  ["profile", "Profile"],
-  ["appearance", "Appearance"],
-  ["dashboard", "Dashboard"],
-  ["courses", "Courses & tasks"],
-  ["timer", "Timer"],
-  ["start", "Getting started"],
-  ["privacy", "Privacy"],
+  ["profile", "Profile", UserRound],
+  ["appearance", "Appearance", Palette],
+  ["dashboard", "Layout", LayoutDashboard],
+  ["courses", "Courses & tasks", BookOpen],
+  ["timer", "Timer", Timer],
+  ["elsewhere", "On other pages", ExternalLink],
+  ["start", "Getting started", Compass],
+  ["privacy", "Privacy", ShieldCheck],
 ] as const;
 
 /** Your name and picture, as you and your friends see them. */
@@ -259,7 +391,7 @@ function Group({
   children: React.ReactNode;
 }) {
   return (
-    <section id={id} className="mb-10 scroll-mt-6">
+    <section id={id} className="mb-10 scroll-mt-28 lg:scroll-mt-20">
       <SettingTitle className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase" help={help} more={more}>
         {title}
       </SettingTitle>
@@ -430,6 +562,13 @@ function TimerSection() {
   return (
     <Group id="timer" title="Timer">
       <Row
+        title="Focus timer"
+        help="How long a focus block and the breaks last."
+        more="The same as the settings of your focus timer widget: both change together, on the dashboard and in My Day. They also work without a focus timer widget, in focus mode (Z) and with F."
+      >
+        <PomodoroEditor compact />
+      </Row>
+      <Row
         title="When a session ends"
         help="Works for the Pomodoro timer, the stopwatch and study rooms."
         more="Forgot to pause while you ate or chatted? Take that time off before it's saved. Efficiency is your own rating of how well it went; Stats shows when you study best."
@@ -489,10 +628,11 @@ function LayoutSection() {
   return (
     <Group
       id="dashboard"
-      title="Dashboard"
-      help="How your dashboard is laid out."
+      title="Layout"
+      help="The top bar and how your dashboard is laid out."
       more="Drag widgets by their grip to move them, also between sidebars and bars. Drag a widget's bottom-right corner to resize it, and a sidebar's inner edge to make it wider."
     >
+      <TabsRow />
       <Row
         title="Widget areas"
         help="Extra places for widgets, next to the right sidebar."

@@ -1,8 +1,8 @@
 "use client";
 
+import { WidgetTitle } from "./WidgetTitle";
 import { useDragSensors } from "@/components/dragSensors";
-import { askConfirm } from "../Dialogs";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -82,6 +82,7 @@ import {
   PomodoroWidget,
   StreakEditor,
   StreakWidget,
+  WeeklyEditor,
   WeeklyWidget,
 } from "./FocusWidgets";
 import {
@@ -378,16 +379,33 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
   );
 }
 
+/** The Add widget menu, grouped so 24 widgets are easy to scan, with a search box. */
+const WIDGET_GROUPS: { label: string; types: WidgetType[] }[] = [
+  { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
+  { label: "Focus & friends", types: ["pomodoro", "goal", "streak", "weekly", "ambient", "friends"] },
+  { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
+  { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
+];
+
 function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) => void }) {
+  const { widgets } = useData();
+  const [q, setQ] = useState("");
+  const used = new Set(widgets.map((w) => w.type));
+  const query = q.trim().toLowerCase();
+  const match = (t: (typeof WIDGET_TYPES)[number]) =>
+    !query || t.label.toLowerCase().includes(query) || t.hint.toLowerCase().includes(query);
   return (
     <Popover
-      width={440}
+      width={480}
       align="right"
       className={bar ? "self-stretch" : ""}
       trigger={({ toggle }) => (
         <button
           className={`btn justify-center border-dashed text-muted ${bar ? "h-full min-h-10 px-4" : "w-full"}`}
-          onClick={toggle}
+          onClick={() => {
+            setQ("");
+            toggle();
+          }}
           title="Add widget"
           data-tour="add-widget"
         >
@@ -395,25 +413,65 @@ function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) 
         </button>
       )}
     >
-      {(close) => (
-        <div className="grid grid-cols-2 gap-0.5">
-          {WIDGET_TYPES.map(({ type, label, icon: Icon, hint }) => (
-            <MenuItem
-              key={type}
-              onClick={() => {
-                onAdd(type);
-                close();
-              }}
-            >
-              <Icon size={16} className="shrink-0 text-muted" />
-              <span className="min-w-0">
-                {label}
-                <span className="block truncate text-xs text-muted">{hint}</span>
-              </span>
-            </MenuItem>
-          ))}
-        </div>
-      )}
+      {(close) => {
+        const add = (type: WidgetType) => {
+          onAdd(type);
+          close();
+        };
+        const groups = WIDGET_GROUPS.map((g) => ({
+          ...g,
+          items: g.types.map((t) => WIDGET_TYPES.find((x) => x.type === t)!).filter(match),
+        })).filter((g) => g.items.length);
+        // Enter adds the best match: a widget whose name matches beats one whose description does.
+        const all = groups.flatMap((g) => g.items);
+        const first =
+          all.find((t) => t.label.toLowerCase().startsWith(query)) ??
+          all.find((t) => t.label.toLowerCase().includes(query)) ??
+          all[0];
+        return (
+          <div>
+            <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-surface p-1">
+              <input
+                autoFocus
+                className="input"
+                placeholder="Search widgets…"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && first && add(first.type)}
+              />
+            </div>
+            {groups.length === 0 && <p className="px-2 py-3 text-sm text-muted">No widget matches “{q}”.</p>}
+            {groups.map((g) => (
+              <div key={g.label} className="mt-1">
+                <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                  {g.label}
+                </div>
+                <div className="grid grid-cols-2 gap-0.5">
+                  {g.items.map(({ type, label, icon: Icon, hint }) => (
+                    <MenuItem key={type} onClick={() => add(type)}>
+                      <Icon size={16} className="shrink-0 text-muted" />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1.5">
+                          <span className="truncate">{label}</span>
+                          {used.has(type) && (
+                            <span
+                              className="shrink-0 rounded bg-hover px-1 text-[10px] text-muted"
+                              title="You already have this widget"
+                            >
+                              added
+                            </span>
+                          )}
+                        </span>
+                        <span className="block truncate text-xs text-muted">{hint}</span>
+                      </span>
+                    </MenuItem>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      }}
     </Popover>
   );
 }
@@ -592,11 +650,8 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         <button
           className="icon-btn"
           title="Remove widget"
-          onClick={() =>
-            askConfirm(`Remove the ${def.label.toLowerCase()} widget?`, { ok: "Remove", danger: true }).then(
-              (ok) => ok && remove("widgets", widget.id),
-            )
-          }
+          // No "are you sure?": the message that follows has an Undo (or press Ctrl+Z).
+          onClick={() => remove("widgets", widget.id)}
         >
           <Trash2 size={14} />
         </button>
@@ -815,15 +870,32 @@ function ProgressWidget({ widget }: { widget: Widget }) {
 }
 
 function ChecklistWidget({ widget }: { widget: Widget }) {
+  const { today } = useData();
   const [cfg, set] = useConfig<"checklist">(widget);
   const items = cfg.items ?? [];
   const [draft, setDraft] = useState("");
   const setItems = (next: ChecklistItem[]) => set({ items: next });
+  // A daily routine: everything is unticked again on a new day (one save, the first time you see it).
+  const stale = !!cfg.resetDaily && cfg.resetOn !== today;
+  useEffect(() => {
+    if (stale) set({ resetOn: today, items: items.map((i) => (i.done ? { ...i, done: false } : i)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stale, today]);
+  const shown = (stale ? items.map((i) => ({ ...i, done: false })) : items).filter((i) => !(cfg.hideDone && i.done));
+  const doneCount = items.filter((i) => i.done).length;
 
   return (
     <div className="card p-4">
-      <h3 className="mb-2 text-sm font-semibold">{cfg.title || "Checklist"}</h3>
-      {items.map((it) => (
+      <div className="mb-2 flex items-baseline gap-2">
+        <h3 className="text-sm font-semibold">{cfg.title || "Checklist"}</h3>
+        {items.length > 0 && (
+          <span className="ml-auto text-xs tabular-nums text-muted">
+            {stale ? 0 : doneCount}/{items.length}
+            {cfg.resetDaily && " · today"}
+          </span>
+        )}
+      </div>
+      {shown.map((it) => (
         <div key={it.id} className="group/item flex items-center gap-2 py-0.5 text-sm">
           <input
             type="checkbox"
@@ -852,7 +924,7 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
           }
         }}
       />
-      {items.some((i) => i.done) && (
+      {!cfg.resetDaily && items.some((i) => i.done) && (
         <button
           className="mt-2 text-xs text-muted hover:underline"
           onClick={() => setItems(items.filter((i) => !i.done))}
@@ -879,11 +951,13 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "progress":
       return <ProgressEditor widget={widget} onDone={onDone} />;
     case "checklist":
+      return <ChecklistEditor widget={widget} onDone={onDone} />;
     case "weekly":
+      return <WeeklyEditor widget={widget} onDone={onDone} />;
     case "notes":
       return <TitleEditor widget={widget} onDone={onDone} />;
     case "pomodoro":
-      return <PomodoroEditor widget={widget} />;
+      return <PomodoroEditor />;
     case "streak":
       return <StreakEditor widget={widget} />;
     case "goal":
@@ -909,7 +983,7 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "todayplan":
       return <TodayPlanEditor widget={widget} />;
     case "exams":
-      return <CountEditor widget={widget} label="Exams shown" def="Next exams" />;
+      return <CountEditor widget={widget} label="Exams shown" def="Next exams" details />;
     case "panic":
       return <PanicEditor widget={widget} />;
     case "friends":
@@ -917,6 +991,32 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "classes":
       return <TodayPlanEditor widget={widget} def="Today's classes" />;
   }
+}
+
+function ChecklistEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {
+  const [cfg, set] = useConfig<"checklist">(widget);
+  const { today } = useData();
+  return (
+    <div>
+      <WidgetTitle widget={widget} placeholder="Checklist" onEnter={onDone} />
+      <label className="mb-2 flex items-start gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={!!cfg.resetDaily}
+          onChange={(e) => set({ resetDaily: e.target.checked, resetOn: today })}
+        />
+        <span>
+          Untick everything every morning
+          <span className="block text-xs text-muted">For a daily routine. Items stay, only the ticks go.</span>
+        </span>
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={!!cfg.hideDone} onChange={(e) => set({ hideDone: e.target.checked })} />
+        Hide ticked items
+      </label>
+    </div>
+  );
 }
 
 function ProgressEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {
@@ -951,16 +1051,12 @@ function ProgressEditor({ widget, onDone }: { widget: Widget; onDone: () => void
 }
 
 function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {
-  const [cfg, set] = useConfig<"progress">(widget);
   return (
-    <Field label="Title">
-      <input
-        className="input"
-        defaultValue={cfg.title ?? ""}
-        onBlur={(e) => set({ title: e.target.value })}
-        onKeyDown={(e) => e.key === "Enter" && onDone()}
-      />
-    </Field>
+    <WidgetTitle
+      widget={widget}
+      onEnter={onDone}
+      placeholder={WIDGET_TYPES.find((t) => t.type === widget.type)?.label}
+    />
   );
 }
 
@@ -1090,9 +1186,7 @@ function LinksEditor({ widget }: { widget: Widget }) {
 
   return (
     <div>
-      <Field label="Title (optional)">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Title (optional)" />
       <span className="mb-1 block text-xs font-medium text-muted">Button layout</span>
       <div className="mb-3 flex gap-1">
         {ALIGN_LABELS.map((a) => (

@@ -1,5 +1,6 @@
 "use client";
 
+import { WidgetTitle } from "./WidgetTitle";
 import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -260,9 +261,7 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
   })();
   return (
     <div>
-      <Field label="Small title above the numbers (optional)">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Small title above the numbers (optional)" />
       <div className="mb-3">
         <span className="mb-1 block text-xs font-medium text-muted">Dates</span>
         <label className="mb-1 flex items-center gap-2 text-sm">

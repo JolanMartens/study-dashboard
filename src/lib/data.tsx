@@ -31,6 +31,7 @@ import type {
 import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
+import { showToast } from "./toast";
 
 type Rows = {
   contexts: Context;
@@ -88,7 +89,14 @@ interface DataApi extends State {
   coursesForTerm: (term: Term | null) => Course[];
   insert: <K extends TableName>(table: K, row: Partial<Rows[K]>) => Rows[K];
   update: <K extends TableName>(table: K, id: string, patch: Partial<Rows[K]>) => void;
-  remove: <K extends TableName>(table: K, id: string) => void;
+  /** Deletes a row (and what hangs off it). Shows "… deleted · Undo" unless `silent`. */
+  remove: <K extends TableName>(table: K, id: string, opts?: { silent?: boolean }) => void;
+  /** Puts back what the last delete removed (also Ctrl+Z while its message shows). */
+  undoRemove: () => boolean;
+  /** Where your changes are: all saved, waiting to be bundled, on their way, or a save failed. */
+  saveStatus: SaveStatus;
+  /** Today's date (YYYY-MM-DD). Changes at midnight, so pages left open move on to the new day. */
+  today: string;
   reorder: <K extends TableName>(table: K, orderedIds: string[]) => void;
   addYear: (name: string) => void;
   setTermCourses: (termId: string, courseIds: string[]) => void;
@@ -140,6 +148,22 @@ export function nextDueDate(from: string, repeat: Repeat) {
   }
   return todayISO(d);
 }
+
+export type SaveStatus = "saved" | "pending" | "saving" | "error";
+
+/** What "Undo" says for each kind of row, in the singular and plural. */
+const REMOVED_LABEL: Partial<Record<TableName, [string, string]>> = {
+  tasks: ["Task deleted", "tasks deleted"],
+  chapters: ["Chapter deleted", "chapters deleted"],
+  lessons: ["Lesson deleted", "lessons deleted"],
+  blocks: ["Removed from the plan", "blocks removed from the plan"],
+  widgets: ["Widget removed", "widgets removed"],
+  exams: ["Exam deleted", "exams deleted"],
+  contexts: ["Context deleted", "contexts deleted"],
+  courses: ["Course deleted", "courses deleted"],
+  years: ["Year deleted", "years deleted"],
+  terms: ["Period deleted", "periods deleted"],
+};
 
 const DataContext = createContext<DataApi | null>(null);
 
@@ -286,6 +310,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+
+  // A new day: re-render everything that shows "today" (due labels, today's plan, goal rings...).
+  // Starts empty: the date is only read in the browser (the page itself is prerendered without a clock).
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const check = () => setToday(todayISO());
+    if (!today) check();
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 5);
+    const t = setTimeout(check, midnight.getTime() - now.getTime());
+    // Timers sleep with the laptop lid closed, so also check when you come back.
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [today]);
 
   // ---------- Auth + initial load ----------
   useEffect(() => {
@@ -370,8 +414,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const prof = profileQueue.current;
     queue.current.clear();
     profileQueue.current = null;
-    if (!u || (!entries.length && !prof)) return;
+    if (!u || (!entries.length && !prof)) {
+      if (pending.current === 0) setSaveStatus((st) => (st === "pending" ? "saved" : st));
+      return;
+    }
     const backend = getBackend();
+    let failedAny = false;
+    setSaveStatus("saving");
     const ops = entries.map((e) => e.op);
     if (leaving) stashUnsaved(u.uid, ops, prof);
     const jobs: Promise<unknown>[] = [];
@@ -380,7 +429,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       jobs.push(
         backend
           .saveProfile(u.uid, prof)
-          .catch((e) => setError(`Could not save settings: ${errMsg(e)}`))
+          .catch((e) => {
+            failedAny = true;
+            setError(`Could not save settings: ${errMsg(e)}`);
+          })
           .finally(() => pending.current--),
       );
     }
@@ -403,6 +455,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
               }
             }
             if (!failed.length) return;
+            failedAny = true;
             setError(`Could not save: ${msg}`);
             const next = { ...stateRef.current } as unknown as Record<TableName, Row[]>;
             for (const { op, orig } of failed) {
@@ -416,10 +469,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .finally(() => pending.current--),
       );
     }
-    if (leaving) Promise.all(jobs).then(() => clearUnsaved(u.uid));
+    Promise.all(jobs).then(() => {
+      if (leaving) clearUnsaved(u.uid);
+      // Only "saved" once nothing else is waiting or on its way.
+      if (failedAny) setSaveStatus("error");
+      else if (pending.current === 0 && queue.current.size === 0 && !profileQueue.current) setSaveStatus("saved");
+    });
   }, []);
 
   const schedule = useCallback(() => {
+    setSaveStatus("pending");
     if (timers.current.idle) clearTimeout(timers.current.idle);
     timers.current.idle = setTimeout(() => flush(), SAVE_DELAY_MS);
     timers.current.max ??= setTimeout(() => flush(), SAVE_MAX_WAIT_MS);
@@ -515,8 +574,35 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   /** Deletes a row and everything that hangs off it (Firestore has no cascades). */
+  /** What the last delete(s) removed or changed, so "Undo" can put it back. Deletes in one go share one Undo. */
+  const undoGroup = useRef<{
+    rows: Map<string, { table: TableName; row: Row }>;
+    count: number;
+    table: TableName;
+  } | null>(null);
+  const lastUndo = useRef<(() => void) | null>(null);
+
+  const restoreRows = useCallback(
+    (rows: { table: TableName; row: Row }[]) => {
+      const before = stateRef.current;
+      const next = { ...before } as unknown as Record<TableName, Row[]>;
+      for (const { table, row } of rows) {
+        const rest = next[table].filter((r) => r.id !== row.id);
+        next[table] = [...rest, row];
+      }
+      stateRef.current = next as unknown as State;
+      setState(next as unknown as State);
+      // A full write of each row: also brings back rows whose delete already reached the database.
+      commit(
+        rows.map(({ table, row }) => ({ kind: "set", table, row })),
+        before,
+      );
+    },
+    [commit],
+  );
+
   const remove = useCallback(
-    <K extends TableName>(table: K, id: string) => {
+    <K extends TableName>(table: K, id: string, opts?: { silent?: boolean }) => {
       const s = stateRef.current;
       const ops: WriteOp[] = [];
       const del = (t: TableName, ids: string[]) => ids.forEach((i) => ops.push({ kind: "delete", table: t, id: i }));
@@ -623,9 +709,46 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       stateRef.current = next as unknown as State;
       setState(next as unknown as State);
       commit(ops, s);
+
+      // Remember how it was, for Undo. Several deletes in the same moment (clear plan) get one message.
+      const label = REMOVED_LABEL[table];
+      if (opts?.silent || !label) return;
+      const b = s as unknown as Record<TableName, Row[]>;
+      let group = undoGroup.current;
+      if (!group) {
+        group = { rows: new Map(), count: 0, table };
+        undoGroup.current = group;
+        setTimeout(() => {
+          const g = undoGroup.current;
+          undoGroup.current = null;
+          if (!g) return;
+          const rows = [...g.rows.values()];
+          const run = () => {
+            lastUndo.current = null;
+            restoreRows(rows);
+          };
+          lastUndo.current = run;
+          const [one, many] = REMOVED_LABEL[g.table]!;
+          showToast(g.count === 1 ? one : `${g.count} ${many}`, { action: { label: "Undo", run } });
+        }, 0);
+      }
+      group.count++;
+      for (const op of ops) {
+        const key = opKey(op.table, opId(op));
+        if (group.rows.has(key)) continue;
+        const orig = b[op.table].find((r) => r.id === opId(op));
+        if (orig) group.rows.set(key, { table: op.table, row: orig });
+      }
     },
-    [commit],
+    [commit, restoreRows],
   );
+
+  const undoRemove = useCallback(() => {
+    const run = lastUndo.current;
+    if (!run) return false;
+    run();
+    return true;
+  }, []);
 
   const reorder = useCallback(
     <K extends TableName>(table: K, orderedIds: string[]) => {
@@ -1189,6 +1312,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     insert,
     update,
     remove,
+    undoRemove,
+    saveStatus,
+    today,
     reorder,
     addYear,
     setTermCourses,

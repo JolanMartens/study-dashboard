@@ -1,5 +1,6 @@
 "use client";
 
+import { useHashOpen } from "@/lib/useHashOpen";
 import { tagBg, tagFg } from "@/lib/constants";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -42,6 +43,7 @@ export default function TimetablePage() {
   const [editing, setEditing] = useState<ClassEntry | "new" | null>(null);
   const [showing, setShowing] = useState<TimetableEvent | null>(null);
   const [feedsOpen, setFeedsOpen] = useState(false);
+  useHashOpen("calendar-links", () => setFeedsOpen(true));
   const end = addDaysDate(week, 7);
   const { events, errors, loading, feeds } = useTimetable(week, end);
 

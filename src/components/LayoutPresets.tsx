@@ -75,7 +75,7 @@ export function useLayoutPresets() {
       );
       const byId = new Map(widgets.map((w) => [w.id, w]));
       const wanted = new Set(preset.widgets.map((w) => w.id));
-      widgets.filter((w) => !wanted.has(w.id)).forEach((w) => remove("widgets", w.id));
+      widgets.filter((w) => !wanted.has(w.id)).forEach((w) => remove("widgets", w.id, { silent: true }));
       for (const w of preset.widgets) {
         const place = { zone: w.zone ?? "right", sort: w.sort, w: w.w ?? null, h: w.h ?? null };
         const live = byId.get(w.id);
@@ -130,7 +130,11 @@ export function LayoutPresetList() {
           {presets.map((p) => (
             <li key={p.id} className="flex items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
-                <InlineEdit value={p.name} onSave={(v) => v.trim() && rename(p.id, v.trim())} className="text-sm font-medium" />
+                <InlineEdit
+                  value={p.name}
+                  onSave={(v) => v.trim() && rename(p.id, v.trim())}
+                  className="text-sm font-medium"
+                />
                 <div className="text-xs text-muted">
                   {p.widgets.filter((w) => w.zone !== "day").length} dashboard widgets ·{" "}
                   {p.widgets.filter((w) => w.zone === "day").length} on My Day

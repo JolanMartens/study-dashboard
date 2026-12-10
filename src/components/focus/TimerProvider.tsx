@@ -100,10 +100,29 @@ export function useTimer() {
   return v;
 }
 
+/**
+ * The focus timer's lengths, in one place. They live on your focus timer widget (so older versions of the
+ * app keep reading them), or in your profile when you have no such widget. Changing them updates every
+ * focus timer widget you have (dashboard and My Day), so they can never disagree.
+ */
+export function useTimerSettings() {
+  const { widgets, profile, update, setProfile } = useData();
+  const timers = widgets.filter((w) => w.type === "pomodoro");
+  const cfg = ((timers[0]?.config as WidgetConfigs["pomodoro"] | undefined) ??
+    profile?.timer ??
+    {}) as WidgetConfigs["pomodoro"];
+  const set = (patch: Partial<WidgetConfigs["pomodoro"]>) => {
+    const next = { ...cfg, ...patch };
+    if (timers.length) timers.forEach((w) => update("widgets", w.id, { config: { ...w.config, ...patch } }));
+    else setProfile({ timer: next });
+  };
+  return [cfg, set] as const;
+}
+
 export function TimerProvider({ children }: { children: React.ReactNode }) {
-  const { widgets, setStudying } = useData();
+  const { setStudying } = useData();
   const saveSession = useSaveSession();
-  const cfg = (widgets.find((w) => w.type === "pomodoro")?.config ?? {}) as WidgetConfigs["pomodoro"];
+  const [cfg] = useTimerSettings();
   const settings = useMemo(
     () => ({
       focus: cfg.focus ?? 25,
@@ -315,10 +334,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const skip = useCallback(() => setState((s) => finishPhase(s, false)), [finishPhase]);
   // A timer started from the plan keeps its course until you stop it.
-  const setCourse = useCallback(
-    (courseId: string | null) => setState((s) => (s.link ? s : { ...s, courseId })),
-    [],
-  );
+  const setCourse = useCallback((courseId: string | null) => setState((s) => (s.link ? s : { ...s, courseId })), []);
 
   const stop = useCallback(() => {
     if (mode === "stopwatch") swFinish();

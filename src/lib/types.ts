@@ -128,6 +128,8 @@ export interface Profile {
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
   session_efficiency?: boolean;
+  /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
+  timer?: WidgetConfigs["pomodoro"];
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */
@@ -379,10 +381,31 @@ export interface WidgetConfigs {
   };
   links: { title?: string; items?: LinkItem[]; align?: LinkAlign };
   progress: { title?: string; show?: "chapters" | "lessons" | "both" };
-  checklist: { title?: string; items?: ChecklistItem[] };
+  checklist: {
+    title?: string;
+    items?: ChecklistItem[];
+    /** Untick everything at the start of each day (a daily routine). */
+    resetDaily?: boolean;
+    /** The day the items were last unticked by resetDaily. */
+    resetOn?: string;
+    /** Hide ticked items instead of striking them through. */
+    hideDone?: boolean;
+  };
   pomodoro: { focus?: number; short?: number; long?: number; rounds?: number; sound?: boolean };
-  streak: { title?: string; minMinutes?: number; countTasks?: boolean };
-  weekly: { title?: string; weeks?: number };
+  streak: {
+    title?: string;
+    minMinutes?: number;
+    countTasks?: boolean;
+    /** Show your longest streak too (default on). */ showBest?: boolean;
+  };
+  weekly: {
+    title?: string;
+    weeks?: number;
+    /** A weekly target in minutes; shows a bar toward it. */
+    target?: number;
+    /** Bars per course (default) or per day of the week. */
+    view?: "courses" | "days";
+  };
   goal: {
     title?: string;
     metric?: GoalMetric;
@@ -393,7 +416,12 @@ export interface WidgetConfigs {
   };
   notes: { title?: string; text?: string };
   quote: { kind?: "quotes" | "tips" | "both"; custom?: string[] };
-  timeline: { title?: string; days?: number; includeDone?: boolean };
+  timeline: {
+    title?: string;
+    days?: number;
+    includeDone?: boolean;
+    /** Exams on the line too (default on). */ showExams?: boolean;
+  };
   slideshow: { imageIds?: string[]; seconds?: number; fit?: "cover" | "contain" };
   clock: { hour12?: boolean; seconds?: boolean; showDate?: boolean };
   weather: { place?: string; lat?: number; lon?: number; unit?: "c" | "f" };
@@ -402,7 +430,7 @@ export interface WidgetConfigs {
   reading: { title?: string; books?: Book[]; showFinished?: boolean };
   ambient: { title?: string };
   todayplan: { title?: string; showTomorrow?: boolean };
-  exams: { title?: string; count?: number };
+  exams: { title?: string; count?: number; /** Room and time under each exam (default on). */ showDetails?: boolean };
   /** Empty or missing examIds means just the next exam. */
   panic: { title?: string; examIds?: string[] };
   friends: { title?: string; count?: number };

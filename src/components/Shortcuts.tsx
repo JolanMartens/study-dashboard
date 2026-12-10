@@ -27,6 +27,7 @@ const LIST: { keys: string[]; what: string }[] = [
   { keys: ["6"], what: "Go to Stats" },
   { keys: ["7"], what: "Go to Friends" },
   { keys: ["8"], what: "Go to Settings" },
+  { keys: ["Ctrl", "Z"], what: "Undo a delete (while its message shows)" },
   { keys: ["?"], what: "Show this list" },
   { keys: ["Esc"], what: "Close a window or menu" },
 ];

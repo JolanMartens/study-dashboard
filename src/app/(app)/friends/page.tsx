@@ -17,7 +17,7 @@ import { Help, MenuItem, Popover } from "@/components/ui";
 import { askConfirm } from "@/components/Dialogs";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
+import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
@@ -106,7 +106,7 @@ export default function FriendsPage() {
     todayMinutes: minutesOn(sessions, todayISO()),
     streak: streak(sessions, studyTasks(tasks, contexts)).days,
   };
-  const board = [me, ...friends].sort((a, b) => b.weekMinutes - a.weekMinutes);
+  const board = [me, ...friends.map((f) => freshFriendStats(f))].sort((a, b) => b.weekMinutes - a.weekMinutes);
   const studyingNow = friends.filter((f) => isStudying(f, now));
 
   return (

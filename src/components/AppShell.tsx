@@ -19,6 +19,8 @@ import { MobileNav } from "./MobileNav";
 import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
+import { ToastHost } from "./Toast";
+import { SaveStatus } from "./SaveStatus";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
@@ -30,7 +32,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [authReady, user, router]);
 
   if (!authReady || loading || !user) {
-    return <div className="flex min-h-screen items-center justify-center text-muted">Loading…</div>;
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-sm text-muted" aria-busy="true">
+        <span className="loading-bob">
+          <Logo size={44} />
+        </span>
+        <span>{authReady && user ? "Getting your dashboard ready…" : "Loading…"}</span>
+      </div>
+    );
   }
 
   const avatar = user.photoURL ?? undefined;
@@ -81,6 +90,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </nav>
                 <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                   <ChristmasCountdown />
+                  <SaveStatus />
                   <RoomPill />
                   <TimerPill />
                   <button
@@ -176,6 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Snow />
             <Shortcuts />
             <CommandPalette />
+            <ToastHost />
             <FocusLayer />
             <Onboarding />
           </div>

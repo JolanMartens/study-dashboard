@@ -7,7 +7,7 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
-import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
+import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import type { Chapter, Exam, Lesson, Profile, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
@@ -144,9 +144,9 @@ export function TodayPlanEditor({ widget, def = "Today's plan" }: { widget: Widg
 // =====================================================================
 
 export function ExamsWidget({ widget }: { widget: Widget }) {
-  const { exams, courses, chapters } = useData();
+  const { exams, courses, chapters, lessons, profile, today } = useData();
   const cfg = widget.config as WidgetConfigs["exams"];
-  const next = exams.filter((e) => e.date >= todayISO()).slice(0, cfg.count ?? 3);
+  const next = exams.filter((e) => e.date >= today).slice(0, cfg.count ?? 3);
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
@@ -163,8 +163,10 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
       <div className="flex flex-col gap-3">
         {next.map((e, i) => {
           const course = courses.find((c) => c.id === e.course_id);
-          const list = chapters.filter((c) => c.course_id === e.course_id);
-          const ready = list.filter((c) => c.status === "ready" || c.status === "mastered").length;
+          // Chapters or lessons, whatever you plan with (Exams > Plan settings), like the panic meter.
+          const list = e.course_id ? studyItems(e.course_id, profile?.plan_what ?? "chapters", chapters, lessons) : [];
+          const ready = list.filter((x) => x.need !== "study").length;
+          const unit = list.some((x) => x.lesson_id) ? "lessons" : "chapters";
           const left = daysUntil(e.date);
           return (
             <div key={e.id} className="flex items-center gap-3">
@@ -189,12 +191,13 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
                     day: "numeric",
                     month: "short",
                   })}
-                  {e.time && ` · ${e.time}`}
+                  {cfg.showDetails !== false && e.time && ` · ${e.time}`}
+                  {cfg.showDetails !== false && e.location && ` · ${e.location}`}
                 </div>
                 {list.length > 0 && (
                   <div
                     className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
-                    title={`${ready}/${list.length} ready`}
+                    title={`${ready} of ${list.length} ${unit} ${unit === "lessons" ? "done" : "ready"}`}
                   >
                     <div
                       className="h-full rounded-full bg-[var(--st-ready)]"
@@ -211,7 +214,18 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
   );
 }
 
-export function CountEditor({ widget, label, def }: { widget: Widget; label: string; def: string }) {
+export function CountEditor({
+  widget,
+  label,
+  def,
+  details = false,
+}: {
+  widget: Widget;
+  label: string;
+  def: string;
+  /** Next exams: the "show time and room" switch. */
+  details?: boolean;
+}) {
   const [cfg, set] = useWidgetConfig<"exams">(widget);
   return (
     <div>
@@ -236,6 +250,16 @@ export function CountEditor({ widget, label, def }: { widget: Widget; label: str
           ))}
         </div>
       </Field>
+      {details && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={cfg.showDetails !== false}
+            onChange={(e) => set({ showDetails: e.target.checked })}
+          />
+          Show the time and room
+        </label>
+      )}
     </div>
   );
 }
@@ -277,7 +301,9 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     streak: streak(sessions, studyTasks(tasks, contexts)).days,
     todayMinutes: minutesOn(sessions, todayISO()),
   };
-  const board = [me, ...friends].sort((a, b) => b.weekMinutes - a.weekMinutes).slice(0, cfg.count ?? 3);
+  const board = [me, ...friends.map((f) => freshFriendStats(f))]
+    .sort((a, b) => b.weekMinutes - a.weekMinutes)
+    .slice(0, cfg.count ?? 3);
 
   return (
     <div className="card p-4">

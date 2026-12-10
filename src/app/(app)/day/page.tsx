@@ -1,5 +1,6 @@
 "use client";
 
+import { clickHashTarget, useHashOpen } from "@/lib/useHashOpen";
 import { useDragSensors } from "@/components/dragSensors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -256,7 +257,11 @@ function Row({ item, date }: { item: Item; date: string }) {
         <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
         {!done && (
           <PlayButton
-            link={{ itemId: t.id, courseId: t.course_id ?? null, label: course ? `${course.name} · ${t.title}` : t.title }}
+            link={{
+              itemId: t.id,
+              courseId: t.course_id ?? null,
+              label: course ? `${course.name} · ${t.title}` : t.title,
+            }}
           />
         )}
         {course && <CourseTag course={course} />}
@@ -620,6 +625,7 @@ function WeekPlanner() {
 // ---------------------------------------------------------------------
 
 function DaySettings() {
+  useHashOpen("settings", () => clickHashTarget("settings"));
   const { profile, setProfile } = useData();
   const ahead = profile?.day_tasks ?? 1;
   const animalStyle = profile?.day_progress === "bunny";
@@ -648,7 +654,7 @@ function DaySettings() {
       width={360}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle} data-tour="day-settings">
+        <button className="btn" onClick={toggle} data-tour="day-settings" data-hash-open="settings">
           <Settings2 size={14} /> My Day settings
         </button>
       )}

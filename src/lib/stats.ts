@@ -90,3 +90,41 @@ export function formatEst(m: number) {
   const r = Math.round(m % 60);
   return h ? (r ? `${h}h ${r}m` : `${h}h`) : `${r}m`;
 }
+
+/** The longest run of days in a row in a set of active days (YYYY-MM-DD). */
+export function longestStreak(activeDays: Set<string>) {
+  const days = [...activeDays].sort();
+  let best = 0;
+  let run = 0;
+  let prev: number | null = null;
+  for (const d of days) {
+    const t = new Date(d + "T12:00").getTime();
+    run = prev !== null && Math.round((t - prev) / DAY) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    prev = t;
+  }
+  return best;
+}
+
+/**
+ * A friend's numbers as they are now. Their summary is only rewritten when they use the app, so a friend
+ * who last studied on Sunday would otherwise still show last week's time on Monday, and yesterday's
+ * "today" minutes all day long. Anything older than the period it counts is treated as 0.
+ */
+export function freshFriendStats<
+  T extends { weekMinutes: number; todayMinutes?: number; streak: number; updated_at?: string },
+>(p: T, now = new Date()): T {
+  if (!p.updated_at) return p;
+  const at = new Date(p.updated_at);
+  if (Number.isNaN(at.getTime())) return p;
+  const day = todayISO(at);
+  const today = todayISO(now);
+  const yesterday = todayISO(new Date(now.getTime() - DAY));
+  return {
+    ...p,
+    weekMinutes: at < weekStart(now) ? 0 : p.weekMinutes,
+    todayMinutes: day === today ? p.todayMinutes : 0,
+    // A streak survives until a whole day is missed: last seen yesterday still counts, older doesn't.
+    streak: day === today || day === yesterday ? p.streak : 0,
+  };
+}

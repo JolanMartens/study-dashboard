@@ -1,13 +1,23 @@
 "use client";
 
+import { WidgetTitle } from "./WidgetTitle";
 import { useCallback, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flame, Maximize2 } from "lucide-react";
-import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer } from "../focus/TimerProvider";
+import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer, useTimerSettings } from "../focus/TimerProvider";
 import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { tagFg } from "@/lib/constants";
-import { dayISO, formatMinutes, isSportBlock, minutesOn, streak, studyTasks, weekStart } from "@/lib/stats";
+import {
+  dayISO,
+  formatMinutes,
+  isSportBlock,
+  longestStreak,
+  minutesOn,
+  streak,
+  studyTasks,
+  weekStart,
+} from "@/lib/stats";
 import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
 import { ColorPicker, Field } from "../ui";
@@ -58,22 +68,11 @@ export function PomodoroWidget() {
   );
 }
 
-export function PomodoroEditor({ widget }: { widget: Widget }) {
-  const [cfg, set] = useWidgetConfig<"pomodoro">(widget);
+export function PomodoroEditor({ compact = false }: { widget?: Widget; compact?: boolean }) {
+  const [cfg, set] = useTimerSettings();
   const num = (k: "focus" | "short" | "long" | "rounds", label: string, def: number, max: number) => (
     <Field label={label}>
-      <input
-        type="number"
-        min={1}
-        max={max}
-        className="input"
-        value={cfg[k] ?? def}
-        onChange={(e) =>
-          set({
-            [k]: Math.max(1, Math.min(max, Number(e.target.value) || def)),
-          })
-        }
-      />
+      <NumberInput value={cfg[k] ?? def} min={1} max={max} onChange={(v) => set({ [k]: v })} />
     </Field>
   );
   return (
@@ -88,12 +87,59 @@ export function PomodoroEditor({ widget }: { widget: Widget }) {
         <input type="checkbox" checked={cfg.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />
         Play a sound when time is up
       </label>
-      <p className="mt-3 text-xs text-muted">
-        Finished focus blocks are saved per course. They feed the streak, weekly study time and daily goal widgets.
-        Press F anywhere to start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts
-        hours and minutes and saves the time when you press the check mark.
-      </p>
+      {!compact && (
+        <p className="mt-3 text-xs text-muted">
+          These are the same as in Settings &gt; Timer, and apply to every focus timer you have. Finished focus blocks
+          are saved per course. They feed the streak, weekly study time and daily goal widgets. Press F anywhere to
+          start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts hours and minutes
+          and saves the time when you press the check mark.
+        </p>
+      )}
     </div>
+  );
+}
+
+/**
+ * A number field you can clear and retype: it only saves whole numbers in range, and goes back to the
+ * saved value when you leave it empty.
+ */
+export function NumberInput({
+  value,
+  min,
+  max,
+  onChange,
+  className = "input",
+}: {
+  value: number;
+  min: number;
+  max: number;
+  onChange: (v: number) => void;
+  className?: string;
+}) {
+  const [text, setText] = useState(String(value));
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setText(String(value));
+  }
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      className={className}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Math.round(Number(e.target.value));
+        if (e.target.value !== "" && Number.isFinite(n) && n >= min && n <= max) {
+          setPrev(n);
+          onChange(n);
+        }
+      }}
+      onBlur={() => setText(String(value))}
+    />
   );
 }
 
@@ -109,6 +155,8 @@ export function StreakWidget({ widget }: { widget: Widget }) {
     [sessions, tasks, contexts, cfg.minMinutes, cfg.countTasks],
   );
   const days = Array.from({ length: 7 }, (_, i) => dayISO(i - 6));
+  const best = useMemo(() => Math.max(s.days, longestStreak(s.activeDays)), [s]);
+  const showBest = cfg.showBest !== false && best > 0;
 
   return (
     <div className="card flex items-center gap-4 p-4">
@@ -121,7 +169,14 @@ export function StreakWidget({ widget }: { widget: Widget }) {
         <span className="text-2xl font-bold tabular-nums">{s.days}</span>
       </div>
       <div className="min-w-0 flex-1">
-        <h3 className="text-sm font-semibold">{cfg.title || "Study streak"}</h3>
+        <div className="flex items-baseline gap-2">
+          <h3 className="text-sm font-semibold">{cfg.title || "Study streak"}</h3>
+          {showBest && (
+            <span className="ml-auto shrink-0 text-xs text-muted" title="Your longest streak">
+              {s.days >= best ? "🏆 Best ever" : `Best ${best}`}
+            </span>
+          )}
+        </div>
         <p className="mb-2 text-xs text-muted">
           {s.days === 0
             ? "Study today to start a streak."
@@ -154,9 +209,7 @@ export function StreakEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"streak">(widget);
   return (
     <div>
-      <Field label="Title">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Title" />
       <Field label="A day counts when you focused at least (minutes)">
         <input
           type="number"
@@ -173,6 +226,10 @@ export function StreakEditor({ widget }: { widget: Widget }) {
           onChange={(e) => set({ countTasks: e.target.checked })}
         />
         Finishing a task also counts as a study day
+      </label>
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={cfg.showBest !== false} onChange={(e) => set({ showBest: e.target.checked })} />
+        Show my longest streak
       </label>
     </div>
   );
@@ -203,6 +260,13 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
     .sort((a, b) => b.minutes - a.minutes);
 
   const max = Math.max(1, ...rows.map((r) => r.minutes));
+  const view = cfg.view ?? "courses";
+  const target = cfg.target ?? 0;
+  const dayRows = Array.from({ length: 7 }, (_, i) => {
+    const iso = todayISO(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i));
+    return { iso, minutes: inWeek.filter((x) => x.date === iso).reduce((a, x) => a + x.minutes, 0) };
+  });
+  const dayMax = Math.max(1, ...dayRows.map((d) => d.minutes));
   const label =
     offset === 0
       ? "This week"
@@ -227,8 +291,47 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
           <ChevronRight size={14} />
         </button>
       </div>
-      <div className="mb-3 text-2xl font-bold tabular-nums">{formatMinutes(total)}</div>
-      {rows.length === 0 ? (
+      <div className="mb-3">
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-2xl font-bold tabular-nums">{formatMinutes(total)}</span>
+          {target > 0 && <span className="text-sm text-muted">/ {formatMinutes(target)}</span>}
+          {target > 0 && total >= target && <span className="text-sm">🎉</span>}
+        </div>
+        {target > 0 && (
+          <div
+            className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
+            title={`${Math.round((total / target) * 100)}% of your weekly target`}
+          >
+            <div
+              className="h-full rounded-full bg-accent transition-[width]"
+              style={{ width: `${Math.min(100, (total / target) * 100)}%` }}
+            />
+          </div>
+        )}
+      </div>
+      {view === "days" ? (
+        <div className="flex h-24 items-end gap-1.5">
+          {dayRows.map((d) => (
+            <div
+              key={d.iso}
+              className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+              title={`${d.iso}: ${formatMinutes(d.minutes)}`}
+            >
+              <div
+                className="w-full rounded-t-md"
+                style={{
+                  height: `${(d.minutes / dayMax) * 100}%`,
+                  minHeight: d.minutes ? 3 : 2,
+                  background: d.minutes ? "var(--accent)" : "var(--hover)",
+                }}
+              />
+              <span className={`text-[10px] ${d.iso === todayISO() ? "font-bold text-text" : "text-muted"}`}>
+                {parseISO(d.iso).toLocaleDateString("en-GB", { weekday: "narrow" })}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : rows.length === 0 ? (
         <p className="text-sm text-muted">No focus sessions this week yet. Start the focus timer!</p>
       ) : (
         <div className="flex flex-col gap-2">
@@ -252,6 +355,44 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+export function WeeklyEditor({ widget, onDone }: { widget: Widget; onDone: () => void }) {
+  const [cfg, set] = useWidgetConfig<"weekly">(widget);
+  const view = cfg.view ?? "courses";
+  return (
+    <div>
+      <WidgetTitle widget={widget} placeholder="Study time" onEnter={onDone} />
+      <Field label="Show">
+        <div className="grid grid-cols-2 gap-1">
+          {(
+            [
+              ["courses", "Per course"],
+              ["days", "Per day"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => set({ view: id })}
+              aria-pressed={view === id}
+              className={`h-8 rounded-md border text-xs ${view === id ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      <Field label="Weekly target (hours, 0 for none)">
+        <NumberInput
+          value={Math.round((cfg.target ?? 0) / 60)}
+          min={0}
+          max={100}
+          onChange={(h) => set({ target: h * 60 })}
+        />
+      </Field>
     </div>
   );
 }
@@ -418,9 +559,7 @@ export function GoalEditor({ widget }: { widget: Widget }) {
   const days = cfg.days ?? [0, 1, 2, 3, 4, 5, 6];
   return (
     <div>
-      <Field label="Title">
-        <input className="input" defaultValue={cfg.title ?? ""} onBlur={(e) => set({ title: e.target.value })} />
-      </Field>
+      <WidgetTitle widget={widget} label="Title" />
       <Field label="What to count">
         <select
           className="input"

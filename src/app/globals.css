@@ -605,3 +605,35 @@ html[data-density="compact"] .card.p-4 {
     transform: translateX(-6px);
   }
 }
+
+/* Toast ("Task deleted · Undo") slides up a little. */
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.toast-in {
+  animation: toast-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast-in {
+    animation: none;
+  }
+}
+
+/* The scoop on the loading screen bobs gently while your data loads. */
+@keyframes loading-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+.loading-bob {
+  display: inline-flex;
+  animation: loading-bob 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-bob {
+    animation: none;
+  }
+}
