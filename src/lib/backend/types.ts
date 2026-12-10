@@ -52,6 +52,8 @@ export interface SharedLesson {
 
 export interface SharedExam {
   course: string;
+  /** The course's icon (Friends tab). Older profiles and shared schedules have none. */
+  icon?: string;
   date: string;
   time?: string;
   location?: string;

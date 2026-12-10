@@ -566,6 +566,18 @@ function demoFriends(): Record<string, PublicProfile> {
         mastered: 0,
       },
     ],
+    exams: [
+      {
+        course: "Complex Digitaal Ontwerp",
+        icon: "⚙️",
+        date: new Date(now.getTime() + 12 * 86400000).toISOString().slice(0, 10),
+        time: "09:00",
+      },
+      {
+        course: "Transmissie van Digitale Systemen",
+        date: new Date(now.getTime() + 19 * 86400000).toISOString().slice(0, 10),
+      },
+    ],
     updated_at: now.toISOString(),
   });
   return {

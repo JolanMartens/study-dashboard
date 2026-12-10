@@ -18,6 +18,7 @@ import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
 import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
+import { FIXED_TABS, NAV, STATS } from "@/components/navItems";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
@@ -115,6 +116,7 @@ export default function SettingsPage() {
             })}
           </div>
         </Row>
+        <TabsRow />
         <Row title="Density" help="Compact puts a bit less space between things, so more fits on screen.">
           <div className="flex gap-1">
             {(["comfortable", "compact"] as const).map((d) => (
@@ -686,5 +688,43 @@ function StartSection() {
         </div>
       </Row>
     </Group>
+  );
+}
+
+/** Turn top bar tabs off to keep the bar simple. Hidden pages still open from Ctrl K. */
+function TabsRow() {
+  const { profile, setProfile } = useData();
+  const hidden = profile?.hidden_tabs ?? [];
+  const tabs = [...NAV, STATS];
+  return (
+    <Row
+      title="Tabs in the top bar"
+      help="Turn off the tabs you don't use to keep the top bar simple."
+      more="Dashboard and Settings always stay. A hidden page still works: open it with Ctrl K, and anything on it (like your exams or friends) keeps working as before. On phones the bottom tab bar follows the same choice."
+    >
+      <div className="flex flex-wrap gap-2">
+        {tabs.map(({ href, label, icon: TabIcon }) => {
+          const fixed = FIXED_TABS.includes(href);
+          const on = fixed || !hidden.includes(href);
+          return (
+            <button
+              key={href}
+              type="button"
+              aria-pressed={on}
+              disabled={fixed}
+              title={fixed ? `${label} always stays` : on ? `Hide ${label}` : `Show ${label}`}
+              onClick={() => setProfile({ hidden_tabs: on ? [...hidden, href] : hidden.filter((h) => h !== href) })}
+              className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
+                on ? "border-accent bg-hover font-medium" : "border-line text-muted line-through decoration-1"
+              } ${fixed ? "cursor-default opacity-60" : ""}`}
+            >
+              <TabIcon size={14} />
+              {label}
+              {on && !fixed && <Check size={13} />}
+            </button>
+          );
+        })}
+      </div>
+    </Row>
   );
 }

@@ -5,19 +5,8 @@ import { LessonSync } from "./courses/LessonSync";
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  BarChart3,
-  BookOpen,
-  CalendarCheck,
-  CalendarDays,
-  LayoutDashboard,
-  Sun,
-  LogOut,
-  Search,
-  ShieldCheck,
-  Settings,
-  Users,
-} from "lucide-react";
+import { BarChart3, LogOut, Search, ShieldCheck } from "lucide-react";
+import { NAV, STATS, tabShown } from "./navItems";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider } from "./focus/TimerProvider";
 import { SessionReviewProvider } from "./focus/SessionReview";
@@ -30,18 +19,6 @@ import { MobileNav } from "./MobileNav";
 import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
-
-/** Stats sits as an icon in the top right (and under More on phones). */
-const STATS = { href: "/stats", label: "Stats", icon: BarChart3 };
-const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/day", label: "My Day", icon: Sun },
-  { href: "/courses", label: "Courses", icon: BookOpen },
-  { href: "/timetable", label: "Timetable", icon: CalendarDays },
-  { href: "/exams", label: "Exams", icon: CalendarCheck },
-  { href: "/friends", label: "Friends", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
-];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
@@ -57,6 +34,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   const avatar = user.photoURL ?? undefined;
+  const nav = NAV.filter((n) => tabShown(profile, n.href));
+  const showStats = tabShown(profile, STATS.href);
   const name = user.name ?? user.email ?? "";
 
   return (
@@ -79,7 +58,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </Link>
                 {/* Labels only show when there's room for all of them; otherwise icons with a tooltip. */}
                 <nav className="hidden min-w-0 gap-0.5 md:flex xl:gap-1">
-                  {NAV.map(({ href, label, icon: Icon }) => {
+                  {nav.map(({ href, label, icon: Icon }) => {
                     const active = href === "/" ? path === "/" : path.startsWith(href);
                     return (
                       <Link
@@ -94,7 +73,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         }`}
                       >
                         <Icon size={15} />
-                        <span className="hidden xl:inline">{label}</span>
+                        {/* With only a few tabs there's room for their names sooner. */}
+                        <span className={nav.length <= 4 ? "hidden lg:inline" : "hidden xl:inline"}>{label}</span>
                       </Link>
                     );
                   })}
@@ -102,19 +82,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                   <ChristmasCountdown />
                   <RoomPill />
-                  <Link
-                    href="/stats"
-                    title="Stats"
-                    aria-label="Stats"
-                    aria-current={path.startsWith("/stats") ? "page" : undefined}
-                    className={`hidden h-[30px] items-center justify-center rounded-md border px-2 md:flex ${
-                      path.startsWith("/stats")
-                        ? "border-accent bg-hover text-text"
-                        : "border-line text-muted hover:bg-hover hover:text-text"
-                    }`}
-                  >
-                    <BarChart3 size={15} />
-                  </Link>
+                  {showStats && (
+                    <Link
+                      href="/stats"
+                      title="Stats"
+                      aria-label="Stats"
+                      aria-current={path.startsWith("/stats") ? "page" : undefined}
+                      className={`hidden h-[30px] items-center justify-center rounded-md border px-2 md:flex ${
+                        path.startsWith("/stats")
+                          ? "border-accent bg-hover text-text"
+                          : "border-line text-muted hover:bg-hover hover:text-text"
+                      }`}
+                    >
+                      <BarChart3 size={15} />
+                    </Link>
+                  )}
                   <button
                     data-tour="search"
                     onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
@@ -186,7 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
               {children}
             </main>
-            <MobileNav items={[...NAV, STATS]} />
+            <MobileNav items={showStats ? [...nav, STATS] : nav} />
             <Snow />
             <Shortcuts />
             <CommandPalette />

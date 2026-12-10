@@ -1,8 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { CalendarClock, Check, ChevronDown, Copy, Flame, RefreshCw, Trophy, UserPlus, X } from "lucide-react";
-import { Help, Popover } from "@/components/ui";
+import {
+  CalendarClock,
+  Check,
+  ChevronDown,
+  Copy,
+  Flame,
+  MoreHorizontal,
+  RefreshCw,
+  Trophy,
+  UserMinus,
+  UserPlus,
+} from "lucide-react";
+import { Help, MenuItem, Popover } from "@/components/ui";
+import { askConfirm } from "@/components/Dialogs";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
@@ -73,6 +85,18 @@ export default function FriendsPage() {
       setCode("");
     } else setMsg("No one found with that code. Ask them to turn on sharing on their Friends page first.");
   };
+
+  // Removing a friend always asks first. They aren't told, and you can add them again with their code.
+  const confirmRemove = async (uid: string, name: string | null) => {
+    const ok = await askConfirm(name ? `Remove ${name} from your friends?` : "Remove this friend?", {
+      body: "You'll stop seeing their progress and they won't be told. You can add them again later with their friend code.",
+      ok: "Remove",
+      danger: true,
+    });
+    if (ok) removeFriend(uid);
+  };
+  // Friends who turned sharing off don't show as a card, so they can only be managed from this list.
+  const hidden = (profile?.friends ?? []).filter((id) => !friends.some((f) => f.uid === id));
 
   const me = {
     uid: user?.uid ?? "me",
@@ -152,6 +176,19 @@ export default function FriendsPage() {
                 </div>
                 {msg && <p className="mt-1.5 text-xs text-muted">{msg}</p>}
               </div>
+              {hidden.length > 0 && (
+                <div>
+                  <div className="mb-1 text-xs text-muted">Not sharing right now</div>
+                  {hidden.map((id) => (
+                    <div key={id} className="flex items-center gap-2 py-0.5">
+                      <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{id}</code>
+                      <button className="btn py-0.5 text-xs" onClick={() => confirmRemove(id, null)}>
+                        <UserMinus size={13} /> Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </Popover>
@@ -229,9 +266,10 @@ export default function FriendsPage() {
                     : `Last active ${new Date(f.updated_at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}
                 </div>
               </div>
-              <button className="icon-btn" title="Remove friend" onClick={() => removeFriend(f.uid)}>
-                <X size={14} />
-              </button>
+              <FriendMenu
+                onCopy={() => navigator.clipboard?.writeText(f.uid)}
+                onRemove={() => confirmRemove(f.uid, f.name)}
+              />
             </div>
             {(f.exams ?? []).filter((e) => e.date >= todayISO()).length > 0 && (
               <div className="mb-3 rounded-md p-2" style={{ background: "var(--st-todo-bg)" }}>
@@ -244,15 +282,22 @@ export default function FriendsPage() {
                 {(f.exams ?? [])
                   .filter((e) => e.date >= todayISO())
                   .slice(0, 5)
-                  .map((e) => (
-                    <div key={e.date + e.course} className="flex justify-between gap-2 text-xs">
-                      <span className="truncate">{e.course}</span>
-                      <span className="shrink-0 tabular-nums text-muted">
-                        {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                        {e.time && ` · ${e.time}`}
-                      </span>
-                    </div>
-                  ))}
+                  .map((e) => {
+                    // Older profiles don't send the icon: borrow it from their course with the same name.
+                    const icon = e.icon || f.courses.find((c) => c.name === e.course)?.icon;
+                    return (
+                      <div key={e.date + e.course} className="flex items-center justify-between gap-2 text-xs">
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          {icon && <Icon value={icon} size={12} className="shrink-0" />}
+                          <span className="truncate">{e.course}</span>
+                        </span>
+                        <span className="shrink-0 tabular-nums text-muted">
+                          {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          {e.time && ` · ${e.time}`}
+                        </span>
+                      </div>
+                    );
+                  })}
               </div>
             )}
             {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
@@ -317,5 +362,47 @@ export default function FriendsPage() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** The ⋯ menu on a friend's card. */
+function FriendMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => void }) {
+  return (
+    <Popover
+      width={190}
+      align="right"
+      trigger={({ toggle, open }) => (
+        <button
+          className={`icon-btn ${open ? "bg-hover text-text" : ""}`}
+          title="Friend options"
+          aria-label="Friend options"
+          onClick={toggle}
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      )}
+    >
+      {(close) => (
+        <>
+          <MenuItem
+            onClick={() => {
+              onCopy();
+              close();
+            }}
+          >
+            <Copy size={14} /> Copy friend code
+          </MenuItem>
+          <MenuItem
+            danger
+            onClick={() => {
+              close();
+              onRemove();
+            }}
+          >
+            <UserMinus size={14} /> Remove friend…
+          </MenuItem>
+        </>
+      )}
+    </Popover>
   );
 }

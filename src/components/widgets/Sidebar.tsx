@@ -2,7 +2,7 @@
 
 import { useDragSensors } from "@/components/dragSensors";
 import { askConfirm } from "../Dialogs";
-import { createContext, useContext, useRef, useState } from "react";
+import { createContext, useContext, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -51,7 +51,6 @@ import {
   TrendingUp,
   Watch,
   X,
-  MoveDiagonal2,
   Gauge,
 } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -454,9 +453,15 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const [editing, setEditing] = useState(false);
   const [size, setSize] = useState<{ w?: number; h?: number } | null>(null);
   const def = WIDGET_TYPES.find((t) => t.type === widget.type)!;
-  const h = size?.h ?? widget.h;
-  const free = widget.type === "image";
-  const w = bar ? (size?.w ?? widget.w ?? 320) : undefined;
+  // Image widgets wrap their picture: the corner sizes the image and the widget follows it, so there is
+  // never empty space or a cropped picture. In a sidebar the size is a share of the column; in a bar, pixels.
+  const img = widget.type === "image" ? (widget.config as WidgetConfigs["image"]) : null;
+  const fitted = !!(img && (img.dataUrl || img.url));
+  const [imgPct, setImgPct] = useState<number | null>(null);
+  const pct = imgPct ?? img?.width ?? 100;
+  const imgAlign = img?.align ?? "center";
+  const h = fitted ? undefined : (size?.h ?? widget.h);
+  const w = bar ? (size?.w ?? widget.w ?? (fitted ? 260 : 320)) : fitted ? `${pct}%` : undefined;
   const zones: WidgetZone[] = [
     "right",
     ...(profile?.left_bar ? (["left"] as const) : []),
@@ -464,9 +469,53 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     ...(profile?.bottom_bar ? (["bottom"] as const) : []),
     ...(profile?.day_sidebar === "own" ? (["day"] as const) : []),
   ];
+  // A right-aligned image in a sidebar grows to the left, so its handle sits in the bottom-left corner.
+  const handleLeft = fitted && !bar && imgAlign === "right";
+
+  // Image widgets: drag the corner to scale the picture (and with it the widget).
+  const startImageResize = (e: React.PointerEvent) => {
+    e.preventDefault();
+    const frame = e.currentTarget.parentElement as HTMLElement;
+    const column = (frame.parentElement as HTMLElement).getBoundingClientRect().width;
+    const rect = frame.getBoundingClientRect();
+    const aspect = rect.width / Math.max(1, rect.height);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    // Centered images grow on both sides, so a drag moves twice as much.
+    const factor = !bar && imgAlign === "center" ? 2 : 1;
+    const dir = handleLeft ? -1 : 1;
+    let last: number | null = null;
+    const move = (ev: PointerEvent) => {
+      const dx = (ev.clientX - startX) * dir;
+      const dy = (ev.clientY - startY) * aspect;
+      // Follow whichever direction you drag furthest, keeping the picture's shape.
+      const d = Math.abs(dx) >= Math.abs(dy) ? dx : dy;
+      const px = rect.width + d * factor;
+      if (bar) {
+        last = Math.round(Math.max(80, Math.min(1000, px)));
+        setSize({ w: last });
+      } else {
+        last = Math.round(Math.min(100, Math.max(15, (px / column) * 100)));
+        setImgPct(last);
+      }
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (last !== null) {
+        if (bar) update("widgets", widget.id, { w: last, h: null } as unknown as Partial<Widget>);
+        else update("widgets", widget.id, { h: null, config: { ...img, width: last } } as unknown as Partial<Widget>);
+      }
+      setSize(null);
+      setImgPct(null);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
 
   // Drag the corner to resize. Double-click it to go back to the natural size.
   const startResize = (e: React.PointerEvent) => {
+    if (fitted) return startImageResize(e);
     e.preventDefault();
     const box = (e.currentTarget.parentElement as HTMLElement).querySelector("[data-widget-body]") as HTMLElement;
     const startX = e.clientX;
@@ -485,7 +534,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       // Save what it actually became: a widget that can't shrink further keeps its content height.
-      if (last.h) last.h = free ? last.h : Math.max(last.h, box.offsetHeight);
+      if (last.h) last.h = Math.max(last.h, box.offsetHeight);
       if (last.h) update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
       setSize(null);
     };
@@ -493,8 +542,22 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     window.addEventListener("pointerup", up);
   };
 
+  const resetSize = () =>
+    update("widgets", widget.id, {
+      h: null,
+      w: null,
+      ...(fitted ? { config: { ...img, width: 100 } } : {}),
+    } as unknown as Partial<Widget>);
+
   return (
-    <div className="relative" style={{ width: w }}>
+    <div
+      className="relative"
+      style={{
+        width: w,
+        ...(fitted && !bar && imgAlign !== "left" ? { marginLeft: "auto" } : {}),
+        ...(fitted && !bar && imgAlign === "center" ? { marginRight: "auto" } : {}),
+      }}
+    >
       <div className="absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {handle}
         {zones.length > 1 && (
@@ -540,33 +603,24 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       </div>
       <div
         data-widget-body
-        // Images keep the exact size you drag them to. Every other widget can be made taller, but never
-        // shorter than what it shows, so it never needs a scrollbar.
-        style={free ? { height: h } : { minHeight: h }}
-        className={
-          !h
-            ? ""
-            : free
-              ? "flex flex-col overflow-hidden rounded-xl [&>*]:min-h-0 [&>*]:flex-1 [&>*]:overflow-auto"
-              : "flex flex-col rounded-xl [&>*]:flex-1"
-        }
+        // Widgets can be made taller, but never shorter than what they show, so they never need a
+        // scrollbar. Images have no height of their own: the widget is exactly as tall as the picture.
+        style={h ? { minHeight: h } : undefined}
+        className={h ? "flex flex-col rounded-xl [&>*]:flex-1" : ""}
       >
         <WidgetBody widget={widget} onEdit={() => setEditing(true)} />
       </div>
       <div
         onPointerDown={startResize}
-        onDoubleClick={() =>
-          update("widgets", widget.id, {
-            h: null,
-            w: null,
-          } as unknown as Partial<Widget>)
-        }
-        title="Drag to resize · double-click to reset"
-        className={`absolute -bottom-1 -right-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
-          bar ? "cursor-nwse-resize" : "cursor-ns-resize"
-        }`}
+        onDoubleClick={resetSize}
+        title={fitted ? "Drag to resize the image · double-click to reset" : "Drag to resize · double-click to reset"}
+        className={`absolute -bottom-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
+          handleLeft
+            ? "-left-1 cursor-nesw-resize"
+            : `-right-1 ${bar || fitted ? "cursor-nwse-resize" : "cursor-ns-resize"}`
+        } ${size || imgPct !== null ? "opacity-100" : ""}`}
       >
-        <svg viewBox="0 0 10 10" className="h-full w-full text-muted">
+        <svg viewBox="0 0 10 10" className={`h-full w-full text-muted ${handleLeft ? "-scale-x-100" : ""}`}>
           <path d="M9 3 L3 9 M9 6 L6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
         </svg>
       </div>
@@ -647,10 +701,8 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
 }
 
 function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
-  const [cfg, set] = useConfig<"image">(widget);
+  const [cfg] = useConfig<"image">(widget);
   const src = cfg.dataUrl || cfg.url || null;
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<number | null>(null);
   if (!src) {
     return (
       <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center text-sm text-muted">
@@ -658,72 +710,23 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
       </button>
     );
   }
-  const width = drag ?? cfg.width ?? 100;
-  const align = cfg.align ?? "center";
-
-  // Drag the corner to resize; the width is saved as a share of the widget so it scales with it.
-  const startResize = (e: React.PointerEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const box = boxRef.current?.getBoundingClientRect();
-    if (!box) return;
-    const startX = e.clientX;
-    const startW = (width / 100) * box.width;
-    // Centered images grow on both sides, so a drag moves twice as much.
-    const factor = align === "center" ? 2 : 1;
-    const dir = align === "right" ? -1 : 1;
-    let last = width;
-    const move = (ev: PointerEvent) => {
-      const px = startW + (ev.clientX - startX) * factor * dir;
-      last = Math.round(Math.min(100, Math.max(15, (px / box.width) * 100)));
-      setDrag(last);
-    };
-    const up = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      set({ width: last });
-      setDrag(null);
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-
-  const handle = (
-    <span
-      onPointerDown={startResize}
-      title="Drag to resize the image"
-      className={`absolute bottom-1 ${align === "right" ? "left-1 cursor-nesw-resize" : "right-1 cursor-nwse-resize"} z-10 flex h-5 w-5 touch-none items-center justify-center rounded-md bg-surface/90 text-muted opacity-0 shadow transition-opacity group-hover/img:opacity-100 ${drag !== null ? "opacity-100" : ""}`}
-    >
-      <MoveDiagonal2 size={12} className={align === "right" ? "-scale-x-100" : ""} />
-    </span>
-  );
-
-  return (
-    <div ref={boxRef} className="flex" style={{ justifyContent: JUSTIFY_IMG[align] }}>
-      {cfg.rotate ? (
-        <div className="group/img relative py-3" style={{ width: `${width}%` }}>
-          <div
-            className={`rotate-[-4deg] bg-white p-3 shadow-lg ${
-              cfg.thick === "left" ? "pl-10" : cfg.thick === "right" ? "pr-10" : "pb-10"
-            }`}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" className="block w-full" draggable={false} />
-          </div>
-          {handle}
-        </div>
-      ) : (
-        <div className="group/img relative" style={{ width: `${width}%` }}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" className="w-full rounded-xl object-cover" draggable={false} />
-          {handle}
-        </div>
-      )}
+  // The widget frame sizes itself to the picture, so the picture simply fills it.
+  return cfg.rotate ? (
+    <div className="py-3">
+      <div
+        className={`rotate-[-4deg] bg-white p-3 shadow-lg ${
+          cfg.thick === "left" ? "pl-10" : cfg.thick === "right" ? "pr-10" : "pb-10"
+        }`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" className="block w-full" draggable={false} />
+      </div>
     </div>
+  ) : (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={src} alt="" className="block w-full rounded-xl" draggable={false} />
   );
 }
-
-const JUSTIFY_IMG = { left: "flex-start", center: "center", right: "flex-end" } as const;
 
 function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
   const { activeTerm } = useData();
@@ -963,6 +966,8 @@ function TitleEditor({ widget, onDone }: { widget: Widget; onDone: () => void })
 
 function ImageEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useConfig<"image">(widget);
+  const zone = useZoneOf()(widget);
+  const inBar = zone === "top" || zone === "bottom";
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -1040,33 +1045,39 @@ function ImageEditor({ widget }: { widget: Widget }) {
           </div>
         )}
       </Field>
-      <Field label={`Image size: ${cfg.width ?? 100}% of the widget`}>
-        <input
-          type="range"
-          min={15}
-          max={100}
-          step={5}
-          className="w-full"
-          value={cfg.width ?? 100}
-          onChange={(e) => set({ width: Number(e.target.value) })}
-        />
-      </Field>
-      <span className="mb-1 block text-xs font-medium text-muted">Position</span>
-      <div className="flex gap-1">
-        {(["left", "center", "right"] as const).map((a) => (
-          <button
-            key={a}
-            type="button"
-            onClick={() => set({ align: a })}
-            className={`rounded-md border px-3 py-1 text-sm capitalize ${
-              (cfg.align ?? "center") === a ? "border-accent bg-hover font-medium" : "border-line"
-            }`}
-          >
-            {a}
-          </button>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted">You can also drag the corner of the image on your dashboard.</p>
+      {!inBar && (
+        <>
+          <Field label={`Image size: ${cfg.width ?? 100}% of the sidebar`}>
+            <input
+              type="range"
+              min={15}
+              max={100}
+              step={5}
+              className="w-full"
+              value={cfg.width ?? 100}
+              onChange={(e) => set({ width: Number(e.target.value) })}
+            />
+          </Field>
+          <span className="mb-1 block text-xs font-medium text-muted">Position</span>
+          <div className="flex gap-1">
+            {(["left", "center", "right"] as const).map((a) => (
+              <button
+                key={a}
+                type="button"
+                onClick={() => set({ align: a })}
+                className={`rounded-md border px-3 py-1 text-sm capitalize ${
+                  (cfg.align ?? "center") === a ? "border-accent bg-hover font-medium" : "border-line"
+                }`}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <p className="mt-2 text-xs text-muted">
+        Drag the corner of the widget on your dashboard to resize the image. The widget always fits around it.
+      </p>
     </div>
   );
 }

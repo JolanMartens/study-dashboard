@@ -892,12 +892,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 .filter((e) => e.date >= today)
                 .sort((a, b) => a.date.localeCompare(b.date))
                 .slice(0, 20)
-                .map((e) => ({
-                  course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
-                  date: e.date,
-                  time: e.time,
-                  location: e.location,
-                }))
+                .map((e) => {
+                  const c = s.courses.find((x) => x.id === e.course_id);
+                  return {
+                    course: e.title || c?.name || "Exam",
+                    icon: c ? (c.icon.startsWith("img:") ? "📘" : c.icon) : "",
+                    date: e.date,
+                    time: e.time,
+                    location: e.location,
+                  };
+                })
             : [],
           room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
           updated_at: new Date().toISOString(),

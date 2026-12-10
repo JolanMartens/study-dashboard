@@ -136,6 +136,8 @@ export interface Profile {
   layout_presets?: LayoutPreset[];
   /** The preset you switched to last. */
   layout_preset_active?: string | null;
+  /** Top bar tabs you turned off in Settings (their paths, like "/timetable"). */
+  hidden_tabs?: string[];
 }
 
 /** Layout settings a preset remembers. */
