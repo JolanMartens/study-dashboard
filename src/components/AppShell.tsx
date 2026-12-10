@@ -5,10 +5,10 @@ import { LessonSync } from "./courses/LessonSync";
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, LogOut, Search, ShieldCheck } from "lucide-react";
-import { NAV, STATS, tabShown } from "./navItems";
+import { BarChart3, LogOut, Search, Settings, ShieldCheck } from "lucide-react";
+import { NAV, SETTINGS, STATS, tabShown } from "./navItems";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
-import { TimerProvider } from "./focus/TimerProvider";
+import { TimerProvider, formatClock, formatHM, useTimer } from "./focus/TimerProvider";
 import { SessionReviewProvider } from "./focus/SessionReview";
 import { RoomProvider, useRoom } from "./social/Room";
 import { FocusLayer } from "./focus/FocusMode";
@@ -73,8 +73,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                         }`}
                       >
                         <Icon size={15} />
-                        {/* With only a few tabs there's room for their names sooner. */}
-                        <span className={nav.length <= 4 ? "hidden lg:inline" : "hidden xl:inline"}>{label}</span>
+                        {/* Names show from laptop width; with only a few tabs a bit sooner. */}
+                        <span className={nav.length <= 3 ? "hidden md:inline" : "hidden lg:inline"}>{label}</span>
                       </Link>
                     );
                   })}
@@ -82,33 +82,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                   <ChristmasCountdown />
                   <RoomPill />
+                  <TimerPill />
+                  <button
+                    data-tour="search"
+                    onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+                    className={`flex ${iconLink(false)}`}
+                    title="Search or run (Ctrl K)"
+                    aria-label="Search or run (Ctrl K)"
+                  >
+                    <Search size={15} />
+                  </button>
                   {showStats && (
                     <Link
                       href="/stats"
                       title="Stats"
                       aria-label="Stats"
                       aria-current={path.startsWith("/stats") ? "page" : undefined}
-                      className={`hidden h-[30px] items-center justify-center rounded-md border px-2 md:flex ${
-                        path.startsWith("/stats")
-                          ? "border-accent bg-hover text-text"
-                          : "border-line text-muted hover:bg-hover hover:text-text"
-                      }`}
+                      className={`hidden md:flex ${iconLink(path.startsWith("/stats"))}`}
                     >
                       <BarChart3 size={15} />
                     </Link>
                   )}
-                  <button
-                    data-tour="search"
-                    onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-                    className="flex items-center gap-2 whitespace-nowrap rounded-md border border-line px-2.5 py-1 text-sm text-muted hover:bg-hover hover:text-text"
-                    title="Command palette (Ctrl K)"
+                  <Link
+                    href="/settings"
+                    data-tour="nav-/settings"
+                    title="Settings"
+                    aria-label="Settings"
+                    aria-current={path.startsWith("/settings") ? "page" : undefined}
+                    className={`hidden md:flex ${iconLink(path.startsWith("/settings"))}`}
                   >
-                    <Search size={14} />
-                    <span className="hidden 2xl:inline">Search or run…</span>
-                    <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] 2xl:inline">
-                      Ctrl K
-                    </kbd>
-                  </button>
+                    <Settings size={15} />
+                  </Link>
                   <Popover
                     align="right"
                     trigger={({ toggle }) => (
@@ -168,7 +172,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
               {children}
             </main>
-            <MobileNav items={showStats ? [...nav, STATS] : nav} />
+            <MobileNav items={showStats ? [...nav, STATS, SETTINGS] : [...nav, SETTINGS]} />
             <Snow />
             <Shortcuts />
             <CommandPalette />
@@ -178,6 +182,55 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </RoomProvider>
       </TimerProvider>
     </SessionReviewProvider>
+  );
+}
+
+/** The small square icon buttons on the right of the top bar (search, stats, settings). */
+const iconLink = (active: boolean) =>
+  `h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md border ${
+    active ? "border-accent bg-hover text-text" : "border-line text-muted hover:bg-hover hover:text-text"
+  }`;
+
+/**
+ * The running timer in the top bar, like the study room's: a live dot, the time and what it's for.
+ * Click to open focus mode; the square stops and saves.
+ */
+function TimerPill() {
+  const { mode, running, left, state, stopwatch, setFocusMode, stop } = useTimer();
+  const sw = mode === "stopwatch";
+  const ticking = sw ? stopwatch.running : running;
+  if (!ticking && !state.link) return null;
+  const time = sw ? formatHM(stopwatch.elapsed) : formatClock(left);
+  const brk = !sw && state.phase !== "focus";
+  return (
+    <div className="mr-1 flex max-w-[260px] items-center rounded-full border border-line text-xs tabular-nums">
+      <button
+        onClick={() => setFocusMode(true)}
+        className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap py-1 pl-2.5 hover:bg-hover ${
+          state.link ? "rounded-l-full pr-1.5" : "rounded-full pr-2.5"
+        }`}
+        title={state.link ? `Timer: ${state.link.label}` : "Open focus mode"}
+      >
+        <span
+          className={`h-2 w-2 shrink-0 rounded-full ${ticking ? "animate-pulse" : "opacity-50"}`}
+          style={{ background: brk ? "var(--st-ready)" : "var(--st-todo)" }}
+        />
+        {state.link && <span className="hidden min-w-0 truncate lg:inline">{state.link.label} ·</span>}
+        <span className="shrink-0">{brk ? `Break ${time}` : time}</span>
+      </button>
+      {state.link && (
+        <button
+          onClick={stop}
+          className="flex h-full items-center rounded-r-full border-l border-line px-1.5 py-1 text-muted hover:bg-hover hover:text-text"
+          title="Stop and save"
+          aria-label="Stop and save"
+        >
+          <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden>
+            <rect width="10" height="10" rx="2" fill="currentColor" />
+          </svg>
+        </button>
+      )}
+    </div>
   );
 }
 

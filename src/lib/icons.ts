@@ -27,6 +27,12 @@ export function parseIcon(v: string | null | undefined): ParsedIcon {
 }
 
 export const libIcon = (set: IconSet, name: string, color: IconColor) => `${set}:${name}:${color}`;
+
+/** The same library icon in another color. Emoji and pictures keep their own colors. */
+export function recolorIcon(v: string, color: IconColor): string {
+  const p = parseIcon(v);
+  return p.kind === "lucide" || p.kind === "tabler" ? libIcon(p.kind, p.name, color) : v;
+}
 export const lucideIcon = (name: string, color: IconColor) => libIcon("lucide", name, color);
 
 /** Icons in your own color use it as is; named colors follow the theme. */

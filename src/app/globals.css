@@ -594,3 +594,14 @@ html[data-density="compact"] .card.p-4 {
 .eff-slider:focus-visible {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
 }
+
+/* Panels that slide out to the right of a menu (the planner's plus menu). */
+.flyout-in {
+  animation: flyout-in 0.14s ease-out;
+}
+@keyframes flyout-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}

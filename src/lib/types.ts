@@ -300,7 +300,21 @@ export interface Session {
   ended_at: string;
   /** How well you studied, 0-100 (your own rating when the session ended). Missing if you didn't rate it. */
   efficiency?: number | null;
+  /** Set when the timer was started from a planned chapter or lesson (the play button in My Day). */
+  chapter_id?: string | null;
+  lesson_id?: string | null;
   sort: number;
+}
+
+/** What a running timer is tied to: a planned block in My Day, with its chapter or lesson (if any). */
+export interface SessionLink {
+  /** The planned block or task it was started from. */
+  itemId: string;
+  courseId: string | null;
+  chapterId?: string | null;
+  lessonId?: string | null;
+  /** Shown in the top bar and the review window, e.g. "Math · Chapter 2". */
+  label: string;
 }
 
 /** A stored picture (used by the slideshow widget; one per document to stay under Firestore's size limit). */

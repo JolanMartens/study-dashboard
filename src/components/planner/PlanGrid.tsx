@@ -1,10 +1,12 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarClock,
+  Clock,
   Dumbbell,
   Check,
   ChevronLeft,
@@ -560,45 +562,28 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
   );
 }
 
-export function AddBlock({ date, slot, labeled = false }: { date: string; slot: number; labeled?: boolean }) {
-  const { exams, courses, chapters, lessons, insert, profile } = useData();
-  const kind = usePlanKind();
-  // The week planner can always use chapters and lessons; the exam planner follows "What can I plan?".
-  const what = kind === "week" ? "both" : (profile?.plan_what ?? "chapters");
-  const [pickLessons, setPickLessons] = useState(what === "lessons");
-  // Suggest the course of the next exam after this day.
-  const nextExam = exams.find((e) => e.date >= date && e.course_id);
-  const [courseId, setCourseId] = useState<string>(nextExam?.course_id ?? courses[0]?.id ?? "");
-  const [review, setReview] = useState(false);
-  const [text, setText] = useState("");
-  const [est, setEst] = useState<number | null>(null);
-  const [sportOpen, setSportOpen] = useState(false);
-  const examCourseIds = [...new Set(exams.map((e) => e.course_id).filter(Boolean))] as string[];
-  const courseList = [
-    ...courses.filter((c) => examCourseIds.includes(c.id)),
-    ...courses.filter((c) => !examCourseIds.includes(c.id)),
-  ];
-  const list = chapters.filter((c) => c.course_id === courseId);
-  const lessonList = lessons.filter((l) => l.course_id === courseId);
-  const showLessons = what === "lessons" || (what === "both" && pickLessons);
-  const add = (b: Partial<PlanBlock>, close: () => void) => {
-    insert("blocks", {
-      date,
-      slot,
-      done: false,
-      course_id: null,
-      chapter_id: null,
-      ...(kind === "week" ? { plan: "week" as const } : {}),
-      ...(est != null && { est }),
-      ...b,
-    });
-    close();
-  };
+/** What the plus menu adds for a course: the whole course, one chapter or one lesson. */
+type AddTarget = { type: "whole" } | { type: "chapter"; id: string } | { type: "lesson"; id: string };
+/** The plus menu remembers your last pick on this device (no saves to your account needed). */
+const ADD_LAST = "plan-add-last";
+type AddLast = { courseId?: string; review?: boolean; lessons?: boolean; target?: AddTarget };
+const OTHER = "other";
 
+function readAddLast(): AddLast {
+  try {
+    return JSON.parse(localStorage.getItem(ADD_LAST) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function AddBlock({ date, slot, labeled = false }: { date: string; slot: number; labeled?: boolean }) {
+  const kind = usePlanKind();
+  const [sportOpen, setSportOpen] = useState(false);
   return (
     <>
       <Popover
-        width={320}
+        width={300}
         trigger={({ toggle, open }) =>
           labeled ? (
             <button onClick={toggle} className="btn px-2 py-0.5 text-xs">
@@ -619,114 +604,434 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
         }
       >
         {(close) => (
-          <div className="p-1.5">
-            <select className="input mb-2 py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-              {courseList.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {examCourseIds.includes(c.id) ? " · exam" : ""}
-                </option>
-              ))}
-            </select>
-            {/* Two small switches on one line instead of two big ones */}
-            <div className="mb-2 flex gap-1.5 text-xs">
-              <Segmented
-                options={[
-                  [false, "Study"],
-                  [true, "Review"],
-                ]}
-                value={review}
-                onChange={setReview}
-              />
-              {what === "both" && (
-                <Segmented
-                  options={[
-                    [false, "Chapters"],
-                    [true, "Lessons"],
-                  ]}
-                  value={pickLessons}
-                  onChange={setPickLessons}
-                />
-              )}
-            </div>
-            <div className="max-h-60 overflow-y-auto">
-              <button
-                className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                onClick={() => add({ course_id: courseId, kind: review ? "review" : "study" }, close)}
-              >
-                <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
-                {review ? "Review the whole course" : "Whole course"}
-              </button>
-              {showLessons && lessonList.length === 0 && (
-                <p className="px-2 py-1.5 text-xs text-muted">
-                  This course has no lessons yet. Add them on its course card.
-                </p>
-              )}
-              {showLessons &&
-                lessonList.map((l) => (
-                  <button
-                    key={l.id}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                    onClick={() =>
-                      add({ course_id: courseId, lesson_id: l.id, kind: review ? "review" : "study" }, close)
-                    }
-                  >
-                    <LessonStatusLabel status={l.status} />
-                    <span className="min-w-0 flex-1 truncate">{l.title}</span>
-                    {l.date && <span className="text-xs text-muted">{formatLessonDate(l.date)}</span>}
-                  </button>
-                ))}
-              {!showLessons &&
-                list.map((ch) => (
-                  <button
-                    key={ch.id}
-                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover"
-                    onClick={() =>
-                      add({ course_id: courseId, chapter_id: ch.id, kind: review ? "review" : "study" }, close)
-                    }
-                  >
-                    <ChapterStatusLabel status={ch.status} />
-                    <span className="min-w-0 flex-1 truncate">{ch.title}</span>
-                  </button>
-                ))}
-            </div>
-            <div className="mt-2 border-t border-line pt-2">
-              <input
-                className="input py-1 text-sm"
-                placeholder="Something else… (press Enter)"
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && text.trim()) {
-                    add({ kind: "custom", text: text.trim(), course_id: null }, close);
-                    setText("");
+          <AddPanel
+            date={date}
+            slot={slot}
+            close={close}
+            onSport={
+              kind === "week"
+                ? () => {
+                    close();
+                    setSportOpen(true);
                   }
-                }}
-              />
-            </div>
-            <div className="mt-2 border-t border-line pt-2">
-              <div className="mb-1 text-xs font-medium text-muted">Estimated time</div>
-              <EstPicker compact value={est} onChange={setEst} />
-            </div>
-            {kind === "week" && (
-              <button
-                className="mt-2 flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium"
-                style={{ background: tagBg(SPORT_COLOR), color: tagFg(SPORT_COLOR) }}
-                onClick={() => {
-                  close();
-                  setSportOpen(true);
-                }}
-              >
-                <Dumbbell size={15} />
-                Add sport or exercise
-                <span className="ml-auto text-[11px] font-normal opacity-80">not in stats</span>
-              </button>
-            )}
-          </div>
+                : undefined
+            }
+          />
         )}
       </Popover>
       {sportOpen && <SportDialog date={date} slot={slot} onClose={() => setSportOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * The plus menu: course, then chapter or lesson (each opens a panel on the right), estimated time,
+ * and Add. It starts on what you picked last time, with the next chapter ready.
+ */
+function AddPanel({
+  date,
+  slot,
+  close,
+  onSport,
+}: {
+  date: string;
+  slot: number;
+  close: () => void;
+  onSport?: () => void;
+}) {
+  const { exams, courses, chapters, lessons, insert, profile } = useData();
+  const kind = usePlanKind();
+  // The week planner can always use chapters and lessons; the exam planner follows "What can I plan?".
+  const what = kind === "week" ? "both" : (profile?.plan_what ?? "chapters");
+  const examCourseIds = [...new Set(exams.map((e) => e.course_id).filter(Boolean))] as string[];
+  const courseList = [
+    ...courses.filter((c) => examCourseIds.includes(c.id)),
+    ...courses.filter((c) => !examCourseIds.includes(c.id)),
+  ];
+  const chaptersOf = (id: string) =>
+    chapters.filter((c) => c.course_id === id).sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0));
+  const lessonsOf = (id: string) => lessons.filter((l) => l.course_id === id).sort((a, b) => a.sort - b.sort);
+
+  const [start] = useState(() => {
+    const last = readAddLast();
+    const nextExam = exams.find((e) => e.date >= date && e.course_id);
+    const courseId =
+      last.courseId === OTHER
+        ? OTHER
+        : courses.some((c) => c.id === last.courseId)
+          ? last.courseId!
+          : (nextExam?.course_id ?? courseList[0]?.id ?? OTHER);
+    // After "Chapter 1" you probably plan "Chapter 2" next.
+    let target: AddTarget = { type: "whole" };
+    const t = last.target;
+    if (t && t.type !== "whole" && courseId === last.courseId) {
+      const list: { id: string }[] = t.type === "chapter" ? chaptersOf(courseId) : lessonsOf(courseId);
+      const i = list.findIndex((x) => x.id === t.id);
+      if (i >= 0) target = { type: t.type, id: (list[i + 1] ?? list[i]).id };
+    }
+    return { courseId, target, review: !!last.review, lessons: !!last.lessons };
+  });
+  const [courseId, setCourseId] = useState(start.courseId);
+  const [target, setTarget] = useState<AddTarget>(start.target);
+  const [review, setReview] = useState(start.review);
+  const [pickLessons, setPickLessons] = useState(
+    what === "lessons" || (what === "both" && (start.target.type === "lesson" || start.lessons)),
+  );
+  const [text, setText] = useState("");
+  const [est, setEst] = useState<number | null>(null);
+  const [fly, setFly] = useState<null | "course" | "what">(null);
+  const courseBtn = useRef<HTMLButtonElement>(null);
+  const whatBtn = useRef<HTMLButtonElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
+
+  const other = courseId === OTHER;
+  const course = courses.find((c) => c.id === courseId);
+  const showLessons = what === "lessons" || (what === "both" && pickLessons);
+  const chapterList = other ? [] : chaptersOf(courseId);
+  const lessonList = other ? [] : lessonsOf(courseId);
+  const targetLabel =
+    target.type === "chapter"
+      ? chapters.find((c) => c.id === target.id)?.title
+      : target.type === "lesson"
+        ? lessons.find((l) => l.id === target.id)?.title
+        : null;
+
+  const add = () => {
+    if (other && !text.trim()) return textRef.current?.focus();
+    insert("blocks", {
+      date,
+      slot,
+      done: false,
+      course_id: null,
+      chapter_id: null,
+      ...(kind === "week" ? { plan: "week" as const } : {}),
+      ...(est != null && { est }),
+      ...(other
+        ? { kind: "custom" as const, text: text.trim() }
+        : {
+            course_id: courseId,
+            kind: review ? ("review" as const) : ("study" as const),
+            ...(target.type === "chapter" && { chapter_id: target.id }),
+            ...(target.type === "lesson" && { lesson_id: target.id }),
+          }),
+    });
+    try {
+      const last: AddLast = { courseId, review, lessons: pickLessons, target: targetLabel ? target : { type: "whole" } };
+      localStorage.setItem(ADD_LAST, JSON.stringify(last));
+    } catch {}
+    close();
+  };
+
+  const pickCourse = (id: string) => {
+    if (id !== courseId) setTarget({ type: "whole" });
+    setCourseId(id);
+    // Straight on to the chapter (or to typing what else you'll do).
+    if (id === OTHER) {
+      setFly(null);
+      setTimeout(() => textRef.current?.focus(), 0);
+    } else setFly("what");
+  };
+
+  const row =
+    "flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-sm hover:bg-hover aria-expanded:border-accent aria-expanded:bg-hover";
+
+  return (
+    <div className="flex flex-col gap-2.5 p-1.5">
+      <div>
+        <div className="mb-1 text-xs font-medium text-muted">Course</div>
+        <button
+          ref={courseBtn}
+          className={`${row} border-line`}
+          aria-expanded={fly === "course"}
+          onClick={() => setFly(fly === "course" ? null : "course")}
+        >
+          {other ? <Pencil size={15} className="shrink-0 text-muted" /> : course && <Icon value={course.icon} size={16} />}
+          <span className="min-w-0 flex-1 truncate">{other ? "Something else" : (course?.name ?? "Pick a course")}</span>
+          <ChevronRight size={15} className="shrink-0 text-muted" />
+        </button>
+      </div>
+
+      {other ? (
+        <div>
+          <div className="mb-1 text-xs font-medium text-muted">What will you do?</div>
+          <input
+            ref={textRef}
+            className="input py-1.5 text-sm"
+            placeholder="e.g. Read the paper, groceries… (Enter adds)"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+        </div>
+      ) : (
+        <div>
+          <div className="mb-1 text-xs font-medium text-muted">Chapter / lesson</div>
+          <button
+            ref={whatBtn}
+            className={`${row} border-line`}
+            aria-expanded={fly === "what"}
+            onClick={() => setFly(fly === "what" ? null : "what")}
+          >
+            <span
+              className={`shrink-0 rounded px-1.5 py-px text-[11px] font-medium ${
+                review ? "bg-[var(--st-ready-bg)] text-[var(--st-ready-fg)]" : "bg-hover text-muted"
+              }`}
+            >
+              {review ? "Review" : "Study"}
+            </span>
+            <span className="min-w-0 flex-1 truncate">{targetLabel ?? "Whole course"}</span>
+            <ChevronRight size={15} className="shrink-0 text-muted" />
+          </button>
+        </div>
+      )}
+
+      <div className="border-t border-line pt-2.5">
+        <div className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
+          <Clock size={14} className="self-center text-muted" />
+          Estimated time
+          <span className="text-xs font-normal text-muted">optional</span>
+        </div>
+        <EstPicker value={est} onChange={setEst} compact />
+      </div>
+
+      <button className="btn btn-primary justify-center py-1.5" onClick={add}>
+        <Plus size={14} /> Add to plan
+      </button>
+
+      {onSport && (
+        <button
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium"
+          style={{ background: tagBg(SPORT_COLOR), color: tagFg(SPORT_COLOR) }}
+          onClick={onSport}
+        >
+          <Dumbbell size={15} />
+          Add sport or exercise
+          <span className="ml-auto text-[11px] font-normal opacity-80">not in stats</span>
+        </button>
+      )}
+
+      {fly === "course" && (
+        <Flyout anchor={courseBtn} title="Course" onClose={() => setFly(null)}>
+          <div className="flex flex-col">
+            {courseList.map((c) => (
+              <button
+                key={c.id}
+                className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover ${
+                  c.id === courseId ? "bg-hover font-medium" : ""
+                }`}
+                onClick={() => pickCourse(c.id)}
+              >
+                <Icon value={c.icon} size={16} />
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                {c.id === courseId && <Check size={14} className="shrink-0 text-accent" />}
+              </button>
+            ))}
+            {courseList.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted">No courses yet. Add them on the Courses page.</p>
+            )}
+            <div className="my-1 border-t border-line" />
+            <button
+              className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover ${
+                other ? "bg-hover font-medium" : ""
+              }`}
+              onClick={() => pickCourse(OTHER)}
+            >
+              <Pencil size={15} className="text-muted" />
+              <span className="flex-1">Something else</span>
+              {other && <Check size={14} className="shrink-0 text-accent" />}
+            </button>
+          </div>
+        </Flyout>
+      )}
+
+      {fly === "what" && !other && (
+        <Flyout anchor={whatBtn} title={course?.name ?? "Chapter / lesson"} onClose={() => setFly(null)}>
+          <div className="mb-2 flex gap-1.5 text-xs">
+            <Segmented
+              options={[
+                [false, "Study"],
+                [true, "Review"],
+              ]}
+              value={review}
+              onChange={setReview}
+            />
+            {what === "both" && (
+              <Segmented
+                options={[
+                  [false, "Chapters"],
+                  [true, "Lessons"],
+                ]}
+                value={pickLessons}
+                onChange={setPickLessons}
+              />
+            )}
+          </div>
+          <div className="flex flex-col">
+            <FlyItem
+              on={target.type === "whole"}
+              onClick={() => {
+                setTarget({ type: "whole" });
+                setFly(null);
+              }}
+            >
+              <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
+              <span className="min-w-0 flex-1 truncate">{review ? "Review the whole course" : "Whole course"}</span>
+            </FlyItem>
+            {showLessons && lessonList.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted">This course has no lessons yet. Add them on its course card.</p>
+            )}
+            {!showLessons && chapterList.length === 0 && (
+              <p className="px-2 py-1.5 text-xs text-muted">This course has no chapters yet. Add them on its course card.</p>
+            )}
+            {showLessons &&
+              lessonList.map((l) => (
+                <FlyItem
+                  key={l.id}
+                  on={target.type === "lesson" && target.id === l.id}
+                  onClick={() => {
+                    setTarget({ type: "lesson", id: l.id });
+                    setFly(null);
+                  }}
+                >
+                  <LessonStatusLabel status={l.status} />
+                  <span className="min-w-0 flex-1 truncate">{l.title}</span>
+                  {l.date && <span className="text-xs text-muted">{formatLessonDate(l.date)}</span>}
+                </FlyItem>
+              ))}
+            {!showLessons &&
+              chapterList.map((ch) => (
+                <FlyItem
+                  key={ch.id}
+                  on={target.type === "chapter" && target.id === ch.id}
+                  onClick={() => {
+                    setTarget({ type: "chapter", id: ch.id });
+                    setFly(null);
+                  }}
+                >
+                  <ChapterStatusLabel status={ch.status} />
+                  <span className="min-w-0 flex-1 truncate">{ch.title}</span>
+                </FlyItem>
+              ))}
+          </div>
+        </Flyout>
+      )}
+    </div>
+  );
+}
+
+function FlyItem({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover ${
+        on ? "bg-hover font-medium" : ""
+      }`}
+      onClick={onClick}
+    >
+      {children}
+      {on && <Check size={14} className="shrink-0 text-accent" />}
+    </button>
+  );
+}
+
+/**
+ * A panel that slides out to the right of a popover (to the left when there's no room,
+ * and over it on phones, with a back arrow). Clicks inside keep the popover open.
+ */
+function Flyout({
+  anchor,
+  title,
+  onClose,
+  children,
+  width = 290,
+}: {
+  anchor: React.RefObject<HTMLElement | null>;
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  width?: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    maxHeight: number;
+    over: boolean;
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const a = anchor.current;
+      if (!a) return;
+      const panel = (a.closest("[data-popover-panel]") as HTMLElement | null) ?? a;
+      const pr = panel.getBoundingClientRect();
+      const ar = a.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      let w = Math.min(width, vw - 16);
+      let left = pr.right + 6;
+      let over = false;
+      if (left + w > vw - 8) {
+        left = pr.left - w - 6;
+        if (left < 8) {
+          over = true;
+          w = pr.width;
+          left = pr.left;
+        }
+      }
+      let top = over ? pr.top : ar.top - 8;
+      if (vh - top - 8 < 300) top = Math.max(8, vh - 8 - 360);
+      setPos({ left, top, width: w, maxHeight: over ? pr.height : vh - top - 8, over });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [anchor, width]);
+
+  useEffect(() => {
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!ref.current?.contains(t) && !anchor.current?.contains(t)) onClose();
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [anchor, onClose]);
+
+  if (!pos) return null;
+  return createPortal(
+    <div
+      ref={ref}
+      data-keep-popover
+      className="flyout-in fixed z-[61] flex flex-col rounded-lg border border-line bg-surface p-1.5 shadow-lg"
+      style={{
+        left: pos.left,
+        top: pos.top,
+        width: pos.width,
+        maxHeight: pos.maxHeight,
+        // On phones it covers the whole menu, like a second page.
+        ...(pos.over && { height: pos.maxHeight }),
+      }}
+    >
+      <div className="mb-1.5 flex items-center gap-1 px-1">
+        {pos.over && (
+          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label="Back">
+            <ChevronLeft size={15} />
+          </button>
+        )}
+        <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">{title}</span>
+        {!pos.over && (
+          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label="Close">
+            <X size={13} />
+          </button>
+        )}
+      </div>
+      <div className="min-h-0 overflow-y-auto">{children}</div>
+    </div>,
+    document.body,
   );
 }
 

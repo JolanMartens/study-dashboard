@@ -1,8 +1,9 @@
 import { BarChart3, BookOpen, CalendarCheck, CalendarDays, LayoutDashboard, Settings, Sun, Users } from "lucide-react";
 import type { Profile } from "@/lib/types";
 
-/** Stats sits as an icon in the top right (and under More on phones). */
+/** Stats and Settings sit as icons in the top right (and in the phone tab bar's More sheet). */
 export const STATS = { href: "/stats", label: "Stats", icon: BarChart3 };
+export const SETTINGS = { href: "/settings", label: "Settings", icon: Settings };
 export const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/day", label: "My Day", icon: Sun },
@@ -10,7 +11,6 @@ export const NAV = [
   { href: "/timetable", label: "Timetable", icon: CalendarDays },
   { href: "/exams", label: "Exams", icon: CalendarCheck },
   { href: "/friends", label: "Friends", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
 ];
 
 /** Dashboard and Settings always stay, so you can always get home and turn tabs back on. */

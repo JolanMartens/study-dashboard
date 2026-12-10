@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
+import type { SessionLink } from "@/lib/types";
 
 /**
  * When a focus block, the stopwatch or a study room session ends, a small window asks for the
@@ -18,8 +19,10 @@ interface Pending {
   courseId: string | null;
   source: Source;
   endedAt: string;
+  /** The planned chapter or lesson the timer was started for (play button in My Day). */
+  link?: SessionLink | null;
 }
-type SaveFn = (minutes: number, courseId: string | null, source: Source) => void;
+type SaveFn = (minutes: number, courseId: string | null, source: Source, link?: SessionLink | null) => void;
 
 const STORE = "session-review-queue";
 const Ctx = createContext<SaveFn | null>(null);
@@ -63,9 +66,9 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
   }, [queue]);
 
   const save = useCallback<SaveFn>(
-    (minutes, courseId, source) => {
+    (minutes, courseId, source, link) => {
       if (minutes < 1) return;
-      if (!reviewRef.current) return addSession(minutes, courseId);
+      if (!reviewRef.current) return addSession(minutes, courseId, null, link);
       setQueue((q) => [
         ...q,
         {
@@ -74,6 +77,7 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
           courseId,
           source,
           endedAt: new Date().toISOString(),
+          link: link ?? null,
         },
       ]);
     },
@@ -93,7 +97,7 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
           rate={profile?.session_efficiency !== false}
           left={queue.length - 1}
           onSave={(minutes, courseId, efficiency) => {
-            if (minutes >= 1) addSession(minutes, courseId, efficiency);
+            if (minutes >= 1) addSession(minutes, courseId, efficiency, current.link);
             done(current.id);
           }}
           onDiscard={() => done(current.id)}
@@ -208,7 +212,14 @@ function ReviewDialog({
           ))}
         </div>
 
-        {courses.length > 0 && (
+        {pending.link ? (
+          <div className="mb-4 flex items-center gap-2 text-sm">
+            <span className="w-16 shrink-0 text-muted">For</span>
+            <span className="min-w-0 truncate font-medium" title="Started from your plan, so it counts for this">
+              {pending.link.label}
+            </span>
+          </div>
+        ) : courses.length > 0 && (
           <label className="mb-4 flex items-center gap-2 text-sm">
             <span className="w-16 shrink-0 text-muted">Course</span>
             <select

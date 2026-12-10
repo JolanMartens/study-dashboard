@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/lib/data";
-import type { WidgetConfigs } from "@/lib/types";
+import type { SessionLink, WidgetConfigs } from "@/lib/types";
 import { useSaveSession } from "./SessionReview";
 
 /**
@@ -19,6 +19,8 @@ export interface TimerState {
   round: number; // finished focus rounds in this cycle
   courseId: string | null;
   startedAt: number | null; // start of the current focus block (for partial sessions)
+  /** Started from a planned block (play button in My Day): the course is locked until you stop. */
+  link?: SessionLink | null;
 }
 export const PHASE_LABEL: Record<Phase, string> = {
   focus: "Focus",
@@ -82,6 +84,10 @@ interface TimerApi {
   reset: () => void;
   skip: () => void;
   setCourse: (id: string | null) => void;
+  /** Starts the timer (in the current mode) for a planned chapter, lesson or task. */
+  startLinked: (link: SessionLink) => void;
+  /** Stops and saves: the focus time so far, or the stopwatch. Also ends the link. */
+  stop: () => void;
   focusMode: boolean;
   setFocusMode: (on: boolean) => void;
 }
@@ -168,7 +174,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     (s: TimerState, completed: boolean): TimerState => {
       if (s.phase === "focus") {
         const mins = completed ? minutesFor("focus") : s.startedAt ? (Date.now() - s.startedAt) / 60000 : 0;
-        if (mins >= 1) saveSession(mins, s.courseId, "pomodoro");
+        if (mins >= 1) saveSession(mins, s.courseId, "pomodoro", s.link);
         setStudying(null);
         const round = completed ? s.round + 1 : s.round;
         const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
@@ -279,12 +285,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const swFinish = useCallback(() => {
     const s = swRef.current;
     const ms = s.acc + (s.startedAt ? Date.now() - s.startedAt : 0);
-    if (ms >= 60000) saveSession(Math.round(ms / 60000), stateRef.current.courseId, "stopwatch");
+    if (ms >= 60000) saveSession(Math.round(ms / 60000), stateRef.current.courseId, "stopwatch", stateRef.current.link);
     setSw({ startedAt: null, acc: 0 });
+    setState((st) => (st.link ? { ...st, link: null } : st));
     setStudying(null);
   }, [saveSession, setStudying]);
   const swDiscard = useCallback(() => {
     setSw({ startedAt: null, acc: 0 });
+    setState((st) => (st.link ? { ...st, link: null } : st));
     setStudying(null);
   }, [setStudying]);
 
@@ -301,11 +309,60 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       endsAt: null,
       remaining: minutesFor("focus") * 60,
       startedAt: null,
+      link: null,
     }));
   }, [setStudying, minutesFor]);
 
   const skip = useCallback(() => setState((s) => finishPhase(s, false)), [finishPhase]);
-  const setCourse = useCallback((courseId: string | null) => setState((s) => ({ ...s, courseId })), []);
+  // A timer started from the plan keeps its course until you stop it.
+  const setCourse = useCallback(
+    (courseId: string | null) => setState((s) => (s.link ? s : { ...s, courseId })),
+    [],
+  );
+
+  const stop = useCallback(() => {
+    if (mode === "stopwatch") swFinish();
+    else {
+      const s = stateRef.current;
+      // Save the focus time so far (a break has nothing to save).
+      if (s.phase === "focus" && s.startedAt) finishPhase(s, false);
+    }
+    reset();
+  }, [mode, swFinish, finishPhase, reset]);
+
+  const startLinked = useCallback(
+    (link: SessionLink) => {
+      if (typeof Notification !== "undefined" && Notification.permission === "default")
+        Notification.requestPermission();
+      // Whatever was running first gets saved for what it was for.
+      if (mode === "stopwatch") {
+        if (swRef.current.startedAt || swRef.current.acc) swFinish();
+      } else {
+        const s = stateRef.current;
+        if (s.phase === "focus" && s.startedAt) finishPhase(s, false);
+      }
+      const t = Date.now();
+      if (mode === "stopwatch") {
+        setSw({ startedAt: t, acc: 0 });
+        setState((s) => ({ ...s, courseId: link.courseId, link }));
+        setStudying({ courseId: link.courseId, until: new Date(t + 4 * 3600000) });
+      } else {
+        const endsAt = t + minutesFor("focus") * 60000;
+        setState((s) => ({
+          ...s,
+          phase: "focus",
+          endsAt,
+          remaining: minutesFor("focus") * 60,
+          startedAt: t,
+          courseId: link.courseId,
+          link,
+        }));
+        setStudying({ courseId: link.courseId, until: new Date(endsAt) });
+      }
+      setNow(t);
+    },
+    [mode, swFinish, finishPhase, minutesFor, setStudying],
+  );
 
   // Keyboard shortcuts and the command palette send these events.
   useEffect(() => {
@@ -342,6 +399,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     reset,
     skip,
     setCourse,
+    startLinked,
+    stop,
     focusMode,
     setFocusMode,
   };

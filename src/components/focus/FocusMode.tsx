@@ -6,7 +6,7 @@ import { Expand, Pause, PictureInPicture2, Play, SkipForward, X } from "lucide-r
 import { useData } from "@/lib/data";
 import { PRIORITIES } from "@/lib/constants";
 import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer } from "./TimerProvider";
-import { ModeSwitch, TimerButtons } from "./TimerParts";
+import { ModeSwitch, TimerButtons, TimerCourse } from "./TimerParts";
 import { AmbientMixer } from "./Ambient";
 
 declare global {
@@ -95,7 +95,7 @@ export function FocusLayer() {
 
 function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen: boolean; onClose: () => void }) {
   const { tasks, activeTerm, coursesForTerm, courses } = useData();
-  const { state, rounds, setCourse, mode } = useTimer();
+  const { state, rounds, mode } = useTimer();
   const termCourses = coursesForTerm(activeTerm);
   const pipSupported = typeof window !== "undefined" && !!window.documentPictureInPicture;
   const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
@@ -149,18 +149,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
         </div>
         {mode === "stopwatch" ? <StopwatchRing size={300} stroke={14} /> : <TimerRing size={300} stroke={14} />}
         <div className="flex w-full max-w-sm flex-col gap-2">
-          <select
-            className="input text-center"
-            value={state.courseId ?? ""}
-            onChange={(e) => setCourse(e.target.value || null)}
-          >
-            <option value="">No course</option>
-            {termCourses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <TimerCourse courses={termCourses} className="justify-center text-center" />
           <TimerButtons big />
         </div>
 

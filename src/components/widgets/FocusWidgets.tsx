@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flame, Maximize2 } from "lucide-react";
 import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer } from "../focus/TimerProvider";
-import { ModeSwitch, TimerButtons } from "../focus/TimerParts";
+import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { tagFg } from "@/lib/constants";
@@ -28,7 +28,7 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 
 export function PomodoroWidget() {
   const { activeTerm, coursesForTerm } = useData();
-  const { mode, state, rounds, setCourse, setFocusMode, stopwatch } = useTimer();
+  const { mode, state, rounds, setFocusMode, stopwatch } = useTimer();
   const courses = coursesForTerm(activeTerm);
   return (
     <div className="card p-4">
@@ -47,18 +47,7 @@ export function PomodoroWidget() {
       <div className="flex items-center gap-4">
         {mode === "stopwatch" ? <StopwatchRing /> : <TimerRing />}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <select
-            className="input py-1 text-sm"
-            value={state.courseId ?? ""}
-            onChange={(e) => setCourse(e.target.value || null)}
-          >
-            <option value="">No course</option>
-            {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
+          <TimerCourse courses={courses} />
           <TimerButtons />
           <button className="btn justify-center py-1 text-xs" onClick={() => setFocusMode(true)}>
             <Maximize2 size={13} /> Focus mode

@@ -18,7 +18,11 @@ import {
   PanelRightOpen,
   Trash2,
   Clock,
+  Play,
+  Square,
 } from "lucide-react";
+import { useTimer } from "@/components/focus/TimerProvider";
+import type { SessionLink } from "@/lib/types";
 import { useData } from "@/lib/data";
 import type { PlanBlock } from "@/lib/types";
 import { todayISO } from "@/lib/dates";
@@ -250,6 +254,11 @@ function Row({ item, date }: { item: Item; date: string }) {
       <div className="group flex items-center gap-3 px-3 py-2 text-sm">
         <Tick done={done} onClick={() => setTaskStatus(t, done ? "todo" : "done")} />
         <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
+        {!done && (
+          <PlayButton
+            link={{ itemId: t.id, courseId: t.course_id ?? null, label: course ? `${course.name} · ${t.title}` : t.title }}
+          />
+        )}
         {course && <CourseTag course={course} />}
         <span className={`shrink-0 text-xs ${late ? "font-semibold text-[var(--st-todo-fg)]" : "text-muted"}`}>
           {done
@@ -295,6 +304,20 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
         </span>
       )}
       {course && b.kind !== "custom" && !sport && <CourseTag course={course} />}
+      {!sport && !b.done && b.date === todayISO() && (
+        <PlayButton
+          link={{
+            itemId: b.id,
+            courseId: b.kind === "custom" ? null : (b.course_id ?? null),
+            chapterId: b.chapter_id ?? null,
+            lessonId: b.lesson_id ?? null,
+            label:
+              (course && b.kind !== "custom" ? `${course.name} · ` : "") +
+              (b.kind === "review" ? "Review: " : "") +
+              blockLabel(b, course, chapter, lesson),
+          }}
+        />
+      )}
       <Popover
         width={300}
         align="right"
@@ -351,6 +374,43 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
         <Trash2 size={13} />
       </button>
     </div>
+  );
+}
+
+/**
+ * Starts the timer for this block or task. Time from a block with a chapter or lesson counts for it in Stats.
+ * While it runs, the button turns into a live stop button (stop saves the time).
+ */
+function PlayButton({ link }: { link: SessionLink }) {
+  const { state, running, stopwatch, mode, startLinked, stop } = useTimer();
+  const live = state.link?.itemId === link.itemId;
+  if (live) {
+    const ticking = mode === "stopwatch" ? stopwatch.running : running;
+    return (
+      <button
+        onClick={stop}
+        className="flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-white"
+        style={{ background: "var(--accent)" }}
+        title="Stop and save the time"
+      >
+        <span className={`h-1.5 w-1.5 rounded-full bg-white ${ticking ? "animate-pulse" : "opacity-60"}`} />
+        <Square size={11} fill="currentColor" />
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={() => startLinked(link)}
+      className="icon-btn text-muted hover:text-accent"
+      title={
+        link.chapterId || link.lessonId
+          ? "Start the timer; the time counts for this chapter or lesson"
+          : "Start the timer for this"
+      }
+      aria-label="Start the timer"
+    >
+      <Play size={14} />
+    </button>
   );
 }
 

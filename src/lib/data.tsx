@@ -26,6 +26,7 @@ import type {
   Year,
   Lesson,
   LessonStatus,
+  SessionLink,
 } from "./types";
 import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
@@ -96,7 +97,7 @@ interface DataApi extends State {
   /** Changes a task's status; finishing a recurring task creates the next one. */
   setTaskStatus: (task: Task, status: Task["status"]) => void;
   /** Saves study time. `efficiency` is your own 0-100 rating, if you gave one. */
-  addSession: (minutes: number, courseId: string | null, efficiency?: number | null) => void;
+  addSession: (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   setStudying: (info: { courseId: string | null; until: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
@@ -739,10 +740,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addSession = useCallback(
-    (minutes: number, courseId: string | null, efficiency?: number | null) => {
+    (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => {
       if (minutes <= 0) return;
       insert("sessions", {
         course_id: courseId,
+        ...(link?.chapterId && { chapter_id: link.chapterId }),
+        ...(link?.lessonId && { lesson_id: link.lessonId }),
         minutes: Math.round(minutes),
         date: todayISO(),
         ended_at: new Date().toISOString(),

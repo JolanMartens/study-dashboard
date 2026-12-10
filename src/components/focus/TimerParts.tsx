@@ -1,7 +1,8 @@
 "use client";
 
 import { askConfirm } from "../Dialogs";
-import { Check, Pause, Play, RotateCcw, SkipForward, Trash2 } from "lucide-react";
+import { Check, Link2, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
+import type { Course } from "@/lib/types";
 import { formatHM, useTimer, type TimerMode } from "./TimerProvider";
 
 /** Pomodoro / Stopwatch switch. The other one can't be picked while one is running. */
@@ -36,7 +37,7 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
 
 /** Start/pause plus skip and reset (Pomodoro) or save and discard (Stopwatch). */
 export function TimerButtons({ big = false, compact = false }: { big?: boolean; compact?: boolean }) {
-  const { mode, running, toggle, skip, reset, stopwatch } = useTimer();
+  const { mode, running, toggle, skip, reset, stop, stopwatch, state } = useTimer();
   const icon = big ? 18 : 14;
   const isRunning = mode === "stopwatch" ? stopwatch.running : running;
   const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? "Resume" : "Start";
@@ -51,10 +52,17 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
           <button className={`btn ${big ? "px-3" : "px-2"}`} title="Skip to next phase" onClick={skip}>
             <SkipForward size={icon} />
           </button>
-          {!compact && (
-            <button className={`btn ${big ? "px-3" : "px-2"}`} title="Reset" onClick={reset}>
-              <RotateCcw size={icon} />
+          {state.link ? (
+            <button className={`btn ${big ? "px-3" : "px-2"}`} title="Stop and save the time so far" onClick={stop}>
+              <Square size={icon} />
+              {big && " Stop"}
             </button>
+          ) : (
+            !compact && (
+              <button className={`btn ${big ? "px-3" : "px-2"}`} title="Reset" onClick={reset}>
+                <RotateCcw size={icon} />
+              </button>
+            )
           )}
         </>
       ) : (
@@ -95,5 +103,37 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Which course the timer counts for. Started from the plan (play button in My Day), it shows
+ * the chapter or lesson instead, locked until you stop.
+ */
+export function TimerCourse({ courses, className = "" }: { courses: Course[]; className?: string }) {
+  const { state, setCourse } = useTimer();
+  if (state.link)
+    return (
+      <div
+        className={`flex min-w-0 items-center gap-1.5 rounded-md border border-accent bg-hover px-2 py-1 text-sm ${className}`}
+        title="Started from your plan. Stop the timer to pick something else."
+      >
+        <Link2 size={13} className="shrink-0 text-accent" />
+        <span className="min-w-0 truncate">{state.link.label}</span>
+      </div>
+    );
+  return (
+    <select
+      className={`input py-1 text-sm ${className}`}
+      value={state.courseId ?? ""}
+      onChange={(e) => setCourse(e.target.value || null)}
+    >
+      <option value="">No course</option>
+      {courses.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.name}
+        </option>
+      ))}
+    </select>
   );
 }

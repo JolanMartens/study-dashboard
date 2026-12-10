@@ -18,7 +18,7 @@ import { COURSE_LAYOUTS, courseLayoutOf } from "@/components/courses/layouts";
 import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
 import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
-import { FIXED_TABS, NAV, STATS } from "@/components/navItems";
+import { FIXED_TABS, NAV, SETTINGS, STATS } from "@/components/navItems";
 
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
@@ -695,7 +695,7 @@ function StartSection() {
 function TabsRow() {
   const { profile, setProfile } = useData();
   const hidden = profile?.hidden_tabs ?? [];
-  const tabs = [...NAV, STATS];
+  const tabs = [...NAV, STATS, SETTINGS];
   return (
     <Row
       title="Tabs in the top bar"

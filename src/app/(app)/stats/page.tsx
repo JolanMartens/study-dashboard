@@ -2,6 +2,7 @@
 
 import { WeekRecap } from "@/components/stats/WeekRecap";
 import { EfficiencyCard } from "@/components/stats/Efficiency";
+import { ChapterTime } from "@/components/stats/ChapterTime";
 import { useMemo, useState } from "react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
@@ -61,6 +62,7 @@ export default function StatsPage() {
   const bestDay = days.indexOf(Math.max(...days));
   const st = streak(sessions, studyTasks(tasks, contexts), 1, false);
   const usedCourses = courses.filter((c) => sessions.some((s) => s.course_id === c.id));
+  const selectedCourse = courses.find((c) => c.id === courseId);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -103,6 +105,10 @@ export default function StatsPage() {
             <StatTile label="Per study day" value={studyDays ? formatMinutes(total / studyDays) : "–"} />
             <StatTile label="Current streak" value={`${st.days} ${st.days === 1 ? "day" : "days"}`} />
           </div>
+
+          {selectedCourse && (
+            <ChapterTime course={selectedCourse} sessions={filtered} from={range ? dayISO(-(range - 1)) : "0000"} />
+          )}
 
           <WhenChart hours={hours} days={days} bestHour={total ? bestHour : null} bestDay={total ? bestDay : null} />
 

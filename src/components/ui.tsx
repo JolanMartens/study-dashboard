@@ -91,6 +91,7 @@ export function Popover({
         createPortal(
           <div
             ref={panel}
+            data-popover-panel
             className="fixed z-[60] overflow-y-auto rounded-lg border border-line bg-surface p-1 shadow-lg"
             style={{
               left: pos.left,

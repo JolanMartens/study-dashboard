@@ -44,10 +44,10 @@ export function sportColor(icon?: string | null): TagColor {
 /** The color of the quick "Add sport" buttons. */
 export const SPORT_COLOR = "green" as const;
 
-const EST_CHOICES = [15, 30, 45, 60, 90, 120];
+const EST_CHOICES = [30, 60, 90, 120];
 
 /**
- * How long something takes: quick choices, and your own time as hours + minutes side by side
+ * How long something takes: four quick choices (30m, 1h, 1h 30m, 2h), or type your own hours and minutes
  * (1 h and 10 min is 70 minutes; leave one empty for just minutes or just hours).
  */
 export function EstPicker({
@@ -68,10 +68,12 @@ export function EstPicker({
     const total = (Math.max(0, Number(hh) || 0) * 60 + Math.max(0, Number(mm) || 0)) | 0;
     onChange(total > 0 ? Math.min(24 * 60, total) : null);
   };
-  const size = compact ? "text-[11px]" : "text-xs";
+  const size = compact ? "text-xs" : "text-sm";
+  const field = (on: boolean) =>
+    `flex flex-1 items-center gap-1 rounded-md border px-2 ${on ? "border-accent bg-hover text-text" : "border-line"}`;
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-center gap-1">
+    <div className={`flex flex-col gap-1.5 ${size}`}>
+      <div className="grid grid-cols-4 gap-1">
         {EST_CHOICES.map((c) => (
           <button
             key={c}
@@ -82,57 +84,50 @@ export function EstPicker({
               onChange(value === c ? null : c);
             }}
             aria-pressed={value === c}
-            className={`rounded-md border px-2 py-0.5 ${size} tabular-nums ${
-              value === c ? "border-accent bg-hover font-semibold" : "border-line text-muted hover:text-text"
+            className={`rounded-md border py-1 tabular-nums ${
+              value === c ? "border-accent bg-hover font-semibold" : "border-line text-muted hover:bg-hover hover:text-text"
             }`}
           >
             {formatEst(c)}
           </button>
         ))}
-        {value != null && (
-          <button
-            type="button"
-            className="icon-btn h-5 w-5"
-            onClick={() => setCustom("", "")}
-            title="No estimate"
-            aria-label="Clear the estimate"
-          >
-            <X size={12} />
-          </button>
-        )}
       </div>
-      <div className={`flex items-center gap-1.5 ${size} text-muted`}>
-        <span>Or</span>
-        <label
-          className={`flex items-center gap-1 rounded-md border px-1.5 ${custom ? "border-accent bg-hover text-text" : "border-line"}`}
-        >
+      <div className="flex items-center gap-1 text-muted">
+        <label className={field(custom)}>
           <input
             type="number"
             min={0}
             max={24}
             placeholder="0"
-            className="w-8 bg-transparent py-0.5 text-center tabular-nums outline-none"
+            className="w-full min-w-0 bg-transparent py-1 text-center tabular-nums outline-none"
             value={h}
             onChange={(e) => setCustom(e.target.value, m)}
             aria-label="Hours"
           />
           h
         </label>
-        <label
-          className={`flex items-center gap-1 rounded-md border px-1.5 ${custom ? "border-accent bg-hover text-text" : "border-line"}`}
-        >
+        <label className={field(custom)}>
           <input
             type="number"
             min={0}
             max={59}
             placeholder="0"
-            className="w-8 bg-transparent py-0.5 text-center tabular-nums outline-none"
+            className="w-full min-w-0 bg-transparent py-1 text-center tabular-nums outline-none"
             value={m}
             onChange={(e) => setCustom(h, e.target.value)}
             aria-label="Minutes"
           />
           min
         </label>
+        <button
+          type="button"
+          className={`icon-btn h-7 w-7 ${value == null ? "invisible" : ""}`}
+          onClick={() => setCustom("", "")}
+          title="No estimate"
+          aria-label="Clear the estimate"
+        >
+          <X size={13} />
+        </button>
       </div>
     </div>
   );

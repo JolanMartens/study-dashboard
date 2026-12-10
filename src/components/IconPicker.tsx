@@ -295,10 +295,13 @@ export function IconPicker({
   value,
   onChange,
   size = "md",
+  fixedColor,
 }: {
   value: string;
   onChange: (v: string) => void;
   size?: "sm" | "md";
+  /** Icons always get this color (for example a course's color) and the color row is hidden. */
+  fixedColor?: IconColor;
 }) {
   const current = parseIcon(value);
   return (
@@ -320,7 +323,10 @@ export function IconPicker({
       {(close) => (
         <PickerPanel
           initialTab={current.kind === "emoji" ? "emoji" : current.kind === "image" ? "upload" : "icons"}
-          initialColor={current.kind === "lucide" || current.kind === "tabler" ? current.color : "default"}
+          initialColor={
+            fixedColor ?? (current.kind === "lucide" || current.kind === "tabler" ? current.color : "default")
+          }
+          fixedColor={!!fixedColor}
           onPick={(v) => {
             remember(v);
             onChange(v);
@@ -335,10 +341,12 @@ export function IconPicker({
 function PickerPanel({
   initialTab,
   initialColor,
+  fixedColor,
   onPick,
 }: {
   initialTab: Tab;
   initialColor: IconColor;
+  fixedColor?: boolean;
   onPick: (v: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -360,7 +368,7 @@ function PickerPanel({
       </div>
       {tab !== "upload" && <RecentRow onPick={onPick} />}
       {tab === "emoji" && <EmojiTab onPick={onPick} />}
-      {tab === "icons" && <IconsTab initialColor={initialColor} onPick={onPick} />}
+      {tab === "icons" && <IconsTab initialColor={initialColor} fixedColor={fixedColor} onPick={onPick} />}
       {tab === "upload" && <UploadTab onPick={onPick} />}
     </div>
   );
@@ -732,7 +740,15 @@ const NICHE_PICKS: [IconSet, string][] = [
 ];
 const NICHE = "Niche picks";
 
-function IconsTab({ initialColor, onPick }: { initialColor: IconColor; onPick: (v: string) => void }) {
+function IconsTab({
+  initialColor,
+  fixedColor,
+  onPick,
+}: {
+  initialColor: IconColor;
+  fixedColor?: boolean;
+  onPick: (v: string) => void;
+}) {
   const lib = useIconLibrary();
   const [tags, setTags] = useState<Tags | null>(tagsCache);
   const [tabler, setTabler] = useState<TablerMeta | null>(tablerMetaCache);
@@ -816,9 +832,13 @@ function IconsTab({ initialColor, onPick }: { initialColor: IconColor; onPick: (
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
-      <div className="mb-2 px-0.5">
-        <IconColorRow value={color} onChange={setColor} />
-      </div>
+      {fixedColor ? (
+        <p className="mb-2 px-0.5 text-xs text-muted">Icons take the course color. Change it under Color.</p>
+      ) : (
+        <div className="mb-2 px-0.5">
+          <IconColorRow value={color} onChange={setColor} />
+        </div>
+      )}
       {!query.trim() && <SectionChips names={sections} active={section} onPick={setSection} />}
       <div className="grid max-h-56 grid-cols-9 gap-0.5 overflow-y-auto">
         {!lib || !tags || !tabler ? (

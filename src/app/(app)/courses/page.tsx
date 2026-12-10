@@ -18,7 +18,8 @@ import {
 import { useData, nextSort } from "@/lib/data";
 import { PERIODS, tagStyle } from "@/lib/constants";
 import { parseCourseText } from "@/lib/importText";
-import type { Course, Period, Term, Year } from "@/lib/types";
+import type { Course, Period, TagColor, Term, Year } from "@/lib/types";
+import { parseIcon, recolorIcon } from "@/lib/icons";
 import { ChapterLessonTabs } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
@@ -302,7 +303,13 @@ function CourseModal({
   const existing = course ? chapters.filter((ch) => ch.course_id === course.id) : [];
   const [name, setName] = useState(course?.name ?? "");
   const [icon, setIcon] = useState(course?.icon ?? "📘");
-  const [color, setColor] = useState(course?.color ?? "blue");
+  // One color for the course and its icon. An icon that already has its own color keeps it.
+  const [color, setColor] = useState<TagColor>(() => {
+    const p = parseIcon(course?.icon);
+    if ((p.kind === "lucide" || p.kind === "tabler") && p.color !== "default") return p.color;
+    return course?.color ?? "blue";
+  });
+  const finalIcon = recolorIcon(icon, color);
   const [p, setP] = useState<Period>(course?.period ?? period ?? "s1");
   const [note, setNote] = useState(course?.note ?? "");
   const [chaptersText, setChaptersText] = useState("");
@@ -347,7 +354,7 @@ function CourseModal({
       );
       update("courses", course.id, {
         name: name.trim(),
-        icon,
+        icon: finalIcon,
         color,
         period: p,
         note,
@@ -358,7 +365,7 @@ function CourseModal({
       const c = insert("courses", {
         year_id: yearId!,
         name: name.trim(),
-        icon,
+        icon: finalIcon,
         color,
         period: p,
         note,
@@ -374,7 +381,7 @@ function CourseModal({
   return (
     <Modal title={course ? "Edit course" : "New course"} onClose={onClose}>
       <div className="mb-3 flex gap-2">
-        <IconPicker value={icon} onChange={setIcon} />
+        <IconPicker value={finalIcon} onChange={setIcon} fixedColor={color} />
         <input
           className="input"
           autoFocus
@@ -398,7 +405,7 @@ function CourseModal({
           ))}
         </div>
       </Field>
-      <Field label="Color">
+      <Field label="Color (also colors the icon)">
         <ColorPicker value={color} onChange={setColor} />
       </Field>
       <Field
