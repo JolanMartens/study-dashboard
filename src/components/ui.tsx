@@ -195,23 +195,9 @@ export function Tag({ color, children }: { color: TagColor; children: React.Reac
   );
 }
 
-const RECENT_COLORS = "recent-colors";
-function recentColors(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(RECENT_COLORS) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-function rememberColor(c: string) {
-  try {
-    localStorage.setItem(RECENT_COLORS, JSON.stringify([c, ...recentColors().filter((x) => x !== c)].slice(0, 6)));
-  } catch {}
-}
-
 /**
- * The theme's named colors, plus your own: the + button opens a color picker,
- * and colors you made recently are kept next to it.
+ * The theme's named colors, plus one box for your own: the + opens a color picker
+ * and the box then shows that color.
  */
 export function ColorPicker({
   value,
@@ -223,41 +209,32 @@ export function ColorPicker({
   round?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [recent, setRecent] = useState<string[]>([]);
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;
   });
   useEffect(() => {
-    // Read after mounting (localStorage only exists in the browser).
-    const t = setTimeout(() => setRecent(recentColors()), 0);
     // "change" fires once the color dialog closes, so the choice is saved once.
     const el = inputRef.current;
-    const onPick = () => {
-      if (!el) return;
-      const c = el.value as TagColor;
-      rememberColor(c);
-      setRecent(recentColors());
-      onChangeRef.current(c);
-    };
+    const onPick = () => el && onChangeRef.current(el.value as TagColor);
     el?.addEventListener("change", onPick);
-    return () => {
-      clearTimeout(t);
-      el?.removeEventListener("change", onPick);
-    };
+    return () => el?.removeEventListener("change", onPick);
   }, []);
   const custom = isCustomColor(value) ? value : null;
-  const swatches: TagColor[] = [...TAG_COLORS, ...(recent as TagColor[]).filter((c) => c !== custom)];
-  if (custom) swatches.push(custom);
+  // Keep the color dialog on your own color, so opening it again starts there.
+  useEffect(() => {
+    if (custom && inputRef.current) inputRef.current.value = custom;
+  }, [custom]);
   const shape = round ? "h-6 w-6 rounded-full" : "h-7 w-7 rounded-md";
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {swatches.map((c) => (
+      {TAG_COLORS.map((c) => (
         <button
           key={c}
           type="button"
           onClick={() => onChange(c)}
-          title={isCustomColor(c) ? `Your color ${c}` : c}
+          title={c}
+          aria-pressed={value === c}
           className={`${shape} border-2 ${value === c ? "border-accent" : "border-transparent"}`}
           style={{ background: round ? tagFg(c) : tagBg(c) }}
         >
@@ -268,11 +245,15 @@ export function ColorPicker({
           )}
         </button>
       ))}
+      {/* One box for your own color: it takes the color you picked and keeps its plus. */}
       <label
-        title="Pick your own color"
-        className={`${shape} relative flex cursor-pointer items-center justify-center border-2 border-dashed border-line text-muted hover:bg-hover`}
+        title={custom ? `Your color ${custom}. Click to change it.` : "Pick your own color"}
+        className={`${shape} relative flex cursor-pointer items-center justify-center border-2 ${
+          custom ? "border-accent" : "border-dashed border-line text-muted hover:bg-hover"
+        }`}
+        style={custom ? { background: round ? tagFg(custom) : tagBg(custom), color: round ? "#fff" : tagFg(custom) } : undefined}
       >
-        <Plus size={14} />
+        <Plus size={14} strokeWidth={custom ? 2.5 : 2} />
         <input
           ref={inputRef}
           type="color"
