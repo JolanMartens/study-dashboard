@@ -216,7 +216,7 @@ export default function FriendsPage() {
       </section>
 
       {/* Friends' progress */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         {friends.map((f) => (
           <section key={f.uid} className="card p-4">
             <div className="mb-3 flex items-center gap-3">

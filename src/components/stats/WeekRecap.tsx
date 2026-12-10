@@ -286,7 +286,7 @@ export function WeekRecap() {
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-[1fr_1.2fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div>
           <div className="text-5xl font-extrabold tabular-nums">{formatMinutes(r.minutes)}</div>
           <p className="mt-1 text-sm text-muted">

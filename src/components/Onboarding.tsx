@@ -31,7 +31,7 @@ export function useApplyTemplate() {
 
 export function TemplatePicker({ value, onChange }: { value: string; onChange: (id: string) => void }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2">
       {TEMPLATES.map((t) => (
         <button
           key={t.id}

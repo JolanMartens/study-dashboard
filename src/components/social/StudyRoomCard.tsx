@@ -87,7 +87,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           Study together: everyone in the room shares one timer (Pomodoro or a free timer that counts up) and sees
           who&apos;s there. Your study time is saved in your own stats.
         </p>
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-line p-3">
             <div className="mb-2 text-sm font-medium">Start a room</div>
             <input
