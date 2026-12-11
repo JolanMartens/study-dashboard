@@ -13,6 +13,7 @@ import {
   Maximize2,
   Moon,
   Palette,
+  Play,
   Plus,
   Rows3,
   Search,
@@ -28,7 +29,11 @@ import { THEMES } from "@/lib/themes";
 import { Icon } from "./Icon";
 import { TOGGLE_DONE_EVENT } from "./tasks/TasksTable";
 import { useLayoutPresets } from "./LayoutPresets";
-import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT } from "./focus/TimerProvider";
+import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT, useTimer } from "./focus/TimerProvider";
+import { clickHashTarget } from "@/lib/useHashOpen";
+import { todayISO } from "@/lib/dates";
+import { isItemDone, useDayItems } from "./day/useDayItems";
+import { blockLabel } from "./planner/PlanGrid";
 
 export const OPEN_PALETTE_EVENT = "palette:open";
 export const SHOW_SHORTCUTS_EVENT = "shortcuts:open";
@@ -79,6 +84,12 @@ function Palette_({ onClose }: { onClose: () => void }) {
   const listRef = useRef<HTMLDivElement>(null);
 
   const go = (href: string) => path !== href && router.push(href);
+  /** Goes to a page and opens one of its menus or windows (the ones marked data-hash-open). */
+  const goOpen = (href: string, id: string) => (path === href ? clickHashTarget(id) : router.push(`${href}#${id}`));
+  const { all: todayItems } = useDayItems(todayISO());
+  const { startLinked } = useTimer();
+  // The first thing on today's plan that isn't done (and isn't sport): the timer can start on it.
+  const nextUp = todayItems.find((it) => !isItemDone(it) && (it.kind === "task" || it.block.kind !== "sport"));
   const commands = useMemo<Command[]>(() => {
     const mode = THEMES.find((t) => t.id === profile?.theme)?.mode ?? "light";
     const termCourseIds = new Set(data.coursesForTerm(activeTerm).map((c) => c.id));
@@ -146,6 +157,81 @@ function Palette_({ onClose }: { onClose: () => void }) {
         hint: "F",
         icon: <Timer size={15} />,
         run: () => window.dispatchEvent(new Event(TOGGLE_TIMER_EVENT)),
+      },
+      ...(nextUp
+        ? [
+            {
+              id: "start-next",
+              group: "Actions",
+              label: `Start the timer on: ${
+                nextUp.kind === "task"
+                  ? nextUp.task.title
+                  : blockLabel(
+                      nextUp.block,
+                      courses.find((c) => c.id === nextUp.block.course_id),
+                      data.chapters.find((c) => c.id === nextUp.block.chapter_id),
+                      data.lessons.find((l) => l.id === nextUp.block.lesson_id),
+                    )
+              }`,
+              hint: "Next on today's plan",
+              icon: <Play size={15} />,
+              run: () => {
+                if (nextUp.kind === "task") {
+                  const c = courses.find((x) => x.id === nextUp.task.course_id);
+                  return startLinked({
+                    itemId: nextUp.task.id,
+                    courseId: nextUp.task.course_id ?? null,
+                    label: c ? `${c.name} · ${nextUp.task.title}` : nextUp.task.title,
+                  });
+                }
+                const b = nextUp.block;
+                const c = courses.find((x) => x.id === b.course_id);
+                startLinked({
+                  itemId: b.id,
+                  courseId: b.kind === "custom" ? null : (b.course_id ?? null),
+                  chapterId: b.chapter_id ?? null,
+                  lessonId: b.lesson_id ?? null,
+                  label:
+                    (c && b.kind !== "custom" ? `${c.name} · ` : "") +
+                    (b.kind === "review" ? "Review: " : "") +
+                    blockLabel(
+                      b,
+                      c,
+                      data.chapters.find((x) => x.id === b.chapter_id),
+                      data.lessons.find((l) => l.id === b.lesson_id),
+                    ),
+                });
+              },
+            },
+          ]
+        : []),
+      {
+        id: "add-exam",
+        group: "Actions",
+        label: "Add an exam",
+        icon: <CalendarCheck size={15} />,
+        run: () => goOpen("/exams", "add-exam"),
+      },
+      {
+        id: "day-settings",
+        group: "Settings",
+        label: "My Day settings",
+        icon: <Settings size={15} />,
+        run: () => goOpen("/day", "settings"),
+      },
+      {
+        id: "plan-settings",
+        group: "Settings",
+        label: "Exam plan settings",
+        icon: <Settings size={15} />,
+        run: () => goOpen("/exams", "plan-settings"),
+      },
+      {
+        id: "calendar-links",
+        group: "Settings",
+        label: "Calendar links (timetable)",
+        icon: <Settings size={15} />,
+        run: () => goOpen("/timetable", "calendar-links"),
       },
       {
         id: "focus",
@@ -254,7 +340,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
     ];
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, courses, terms, years, profile, activeTerm, path, presets, activePreset, applyPreset]);
+  }, [tasks, courses, terms, years, profile, activeTerm, path, presets, activePreset, applyPreset, nextUp]);
 
   const q = query.trim().toLowerCase();
   const results = useMemo(() => {

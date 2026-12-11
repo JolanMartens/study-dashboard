@@ -26,12 +26,23 @@ export function weekMinutes(sessions: Session[], start = weekStart()) {
  * Days in a row with at least `minMinutes` of focus (or a finished task, if countTasks).
  * Today still counts as "in progress": the streak isn't broken until a full day is missed.
  */
-export function streak(sessions: Session[], tasks: Task[], minMinutes = 1, countTasks = true) {
+export function streak(
+  sessions: Session[],
+  tasks: Task[],
+  minMinutes = 1,
+  countTasks = true,
+  /** Planner blocks: a ticked-off study block (not sport) counts for its day, like a finished task. */
+  blocks: PlanBlock[] = [],
+) {
   const active = new Set<string>();
   const perDay = new Map<string, number>();
   sessions.forEach((s) => perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.minutes));
   perDay.forEach((m, d) => m >= minMinutes && active.add(d));
-  if (countTasks) tasks.forEach((t) => t.completed_at && active.add(todayISO(new Date(t.completed_at))));
+  if (countTasks) {
+    tasks.forEach((t) => t.completed_at && active.add(todayISO(new Date(t.completed_at))));
+    const today = todayISO();
+    blocks.forEach((b) => b.done && b.kind !== "sport" && b.date <= today && active.add(b.date));
+  }
   let n = 0;
   let offset = active.has(dayISO(0)) ? 0 : -1;
   while (active.has(dayISO(offset))) {

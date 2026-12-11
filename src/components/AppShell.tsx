@@ -186,6 +186,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Snow />
             <Shortcuts />
             <CommandPalette />
+            <TabTitle />
             <ToastHost />
             <FocusLayer />
             <Onboarding />
@@ -194,6 +195,43 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </TimerProvider>
     </SessionReviewProvider>
   );
+}
+
+/** Page names for the browser tab, so a row of studydough tabs can be told apart. */
+const PAGE_TITLES: [string, string][] = [
+  ...[...NAV].reverse().map((n) => [n.href, n.label] as [string, string]),
+  [STATS.href, STATS.label],
+  [SETTINGS.href, SETTINGS.label],
+];
+
+/**
+ * The browser tab's title: the page you're on, and while a timer runs its time first
+ * ("18:42 Focus · My Day"), so you can see it from another tab.
+ */
+function TabTitle() {
+  const path = usePathname();
+  const { mode, running, left, state, stopwatch } = useTimer();
+  const page = PAGE_TITLES.find(([href]) => (href === "/" ? path === "/" : path.startsWith(href)))?.[1];
+  const sw = mode === "stopwatch";
+  const ticking = sw ? stopwatch.running : running;
+  const timer = ticking
+    ? sw
+      ? `⏱ ${formatHM(stopwatch.elapsed)}`
+      : `${state.phase === "focus" ? "●" : "☕"} ${formatClock(left)}`
+    : "";
+  const title = [timer, page ? `${page} · studydough` : "studydough"].filter(Boolean).join(" ");
+  useEffect(() => {
+    document.title = title;
+    // Next.js writes the page's own title when it finishes loading or navigating: put ours back.
+    const head = document.querySelector("head");
+    if (!head) return;
+    const obs = new MutationObserver(() => {
+      if (document.title !== title) document.title = title;
+    });
+    obs.observe(head, { subtree: true, childList: true, characterData: true });
+    return () => obs.disconnect();
+  }, [title]);
+  return null;
 }
 
 /** The small square icon buttons on the right of the top bar (search, stats, settings). */

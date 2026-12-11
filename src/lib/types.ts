@@ -376,6 +376,10 @@ export interface WidgetConfigs {
     barStyle?: "weeks" | "solid";
     border?: boolean;
     useTerm?: boolean; // use the selected semester's dates
+    /** What it counts down to (default: the semester, or custom dates when useTerm is off). */
+    target?: "term" | "exam" | "custom";
+    /** With target "exam": which exam; missing means always the next one. */
+    examId?: string | null;
     start?: string;
     end?: string;
   };

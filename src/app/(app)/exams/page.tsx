@@ -2,11 +2,13 @@
 
 import { clickHashTarget, useHashOpen } from "@/lib/useHashOpen";
 import { useDragSensors } from "@/components/dragSensors";
+import { useHint } from "@/lib/useHint";
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { useState } from "react";
 import { DndContext, type DragEndEvent } from "@dnd-kit/core";
 import {
   CalendarClock,
+  ChevronRight,
   Copy,
   Share2,
   MapPin,
@@ -59,7 +61,7 @@ function ExportButton() {
   return (
     <>
       <button className="btn" onClick={() => setOpen(true)} title="Save the study plan as a PDF">
-        <Printer size={14} /> Export PDF
+        <Printer size={14} /> <span className="hidden sm:inline">Export PDF</span>
       </button>
       {open && (
         <Modal title="Export the study plan" onClose={() => setOpen(false)} width={420}>
@@ -103,6 +105,9 @@ export default function ExamsPage() {
   const [editing, setEditing] = useState<Exam | "new" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const [showPast, setShowPast] = useState(false);
+  useHashOpen("add-exam", () => setEditing("new"));
+  const [hint, dismissHint] = useHint("exams-plan");
   const sensors = useDragSensors(5);
 
   const onDragEnd = (e: DragEndEvent) => {
@@ -145,8 +150,9 @@ export default function ExamsPage() {
       <div className="mb-6 flex flex-wrap items-center gap-2 print:hidden">
         <h1 className="page-title text-3xl font-bold">Exams</h1>
         <div className="ml-auto flex flex-wrap gap-2 print:hidden">
-          <button className="btn btn-primary" onClick={() => setEditing("new")}>
-            <Plus size={14} /> Add exam
+          <button className="btn btn-primary" onClick={() => setEditing("new")} data-hash-open="add-exam">
+            <Plus size={14} /> <span className="sm:hidden">Add</span>
+            <span className="hidden sm:inline">Add exam</span>
           </button>
           <button
             className="btn"
@@ -176,11 +182,37 @@ export default function ExamsPage() {
             </span>
           </button>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
-            {[...upcoming, ...past].map((e) => (
-              <ExamCard key={e.id} exam={e} onEdit={() => setEditing(e)} />
-            ))}
-          </div>
+          <>
+            {upcoming.length > 0 ? (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+                {upcoming.map((e) => (
+                  <ExamCard key={e.id} exam={e} onEdit={() => setEditing(e)} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted">No upcoming exams. Well done!</p>
+            )}
+            {/* Exams that are over fold away, so the ones still coming stay on top. */}
+            {past.length > 0 && (
+              <div className="mt-3">
+                <button
+                  className="flex items-center gap-1 text-sm text-muted hover:text-text"
+                  onClick={() => setShowPast(!showPast)}
+                  aria-expanded={showPast}
+                >
+                  <ChevronRight size={14} className={`transition-transform ${showPast ? "rotate-90" : ""}`} />
+                  Past exams ({past.length})
+                </button>
+                {showPast && (
+                  <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
+                    {[...past].reverse().map((e) => (
+                      <ExamCard key={e.id} exam={e} onEdit={() => setEditing(e)} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -222,11 +254,19 @@ export default function ExamsPage() {
             </button>
           )}
         </div>
-        <p className="mb-3 text-sm text-muted print:hidden">
-          Click + to plan a chapter, a review or anything else, and drag blocks to another day. Click a day&apos;s
-          number (or the expand icon next to it) to open the whole day. Ticking off a block moves its chapter one status
-          forward.
-        </p>
+        {hint && (
+          <div className="mb-3 flex items-start gap-2 rounded-md bg-hover px-3 py-2 text-sm text-muted print:hidden">
+            <span className="flex-1">
+              <span className="pointer-fine">Click</span>
+              <span className="pointer-coarse">Tap</span> + to plan a chapter, a review or anything else, and drag
+              blocks to another day. Open a day&apos;s number to see the whole day. Ticking off a block moves its
+              chapter one status forward.
+            </span>
+            <button className="shrink-0 text-xs font-medium text-text hover:underline" onClick={dismissHint}>
+              Got it
+            </button>
+          </div>
+        )}
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
           <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} />
         </DndContext>
@@ -262,7 +302,8 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
     ? sessions.filter((x) => x.course_id === exam.course_id && x.date >= since).reduce((a, x) => a + x.minutes, 0)
     : 0;
   return (
-    <div className={`card group relative p-4 ${isPast ? "opacity-60" : ""}`}>
+    // On phones the edit and delete buttons show when you tap the card, instead of covering the days left.
+    <div tabIndex={-1} className={`tap-reveal card group relative p-4 outline-none ${isPast ? "opacity-60" : ""}`}>
       <div className="flex items-start gap-2">
         {course && <Icon value={course.icon} size={18} />}
         <div className="min-w-0 flex-1">
@@ -307,8 +348,17 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
       )}
       {!isPast && exam.course_id && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
-          <span title="Blocks in your study plan between today and the exam that you haven't ticked off">
-            {planned ? `${planned} block${planned === 1 ? "" : "s"} planned` : "Nothing planned yet"}
+          <span
+            title="Blocks in your study plan between today and the exam that you haven't ticked off"
+            className={
+              !planned && done < list.length && left <= 21 ? "font-medium text-[var(--st-todo-fg)]" : undefined
+            }
+          >
+            {planned
+              ? `${planned} block${planned === 1 ? "" : "s"} planned`
+              : done < list.length || !list.length
+                ? "Nothing planned yet"
+                : "All ready"}
           </span>
           {studied > 0 && (
             <span title="Focus time on this course in the last 30 days">{formatMinutes(studied)} studied</span>
@@ -418,8 +468,8 @@ function PlanSettings() {
       width={320}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle} data-hash-open="plan-settings">
-          <Settings2 size={14} /> Plan settings
+        <button className="btn" onClick={toggle} data-hash-open="plan-settings" title="Plan settings">
+          <Settings2 size={14} /> <span className="hidden sm:inline">Plan settings</span>
         </button>
       )}
     >
@@ -600,8 +650,8 @@ function ShareExams() {
       width={340}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle}>
-          <Share2 size={14} /> Share
+        <button className="btn" onClick={toggle} title="Share your exams">
+          <Share2 size={14} /> <span className="hidden sm:inline">Share</span>
         </button>
       )}
     >

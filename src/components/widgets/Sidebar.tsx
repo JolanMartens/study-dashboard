@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
+import { addDays } from "@/lib/plan";
 import { shrinkImage } from "@/lib/image";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
@@ -73,7 +74,7 @@ import { SortableList } from "../Sortable";
 import { Field, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
-import { CountdownEditor, CountdownView } from "./Countdown";
+import { CountdownEditor, CountdownView, countdownTarget } from "./Countdown";
 import { ProgressChart } from "./ProgressChart";
 import {
   GoalEditor,
@@ -115,9 +116,9 @@ const WIDGET_TYPES: {
   },
   {
     type: "countdown",
-    label: "Semester countdown",
+    label: "Countdown",
     icon: Clock,
-    hint: "Weeks and days left",
+    hint: "Weeks and days to the semester's end or an exam",
   },
   {
     type: "links",
@@ -498,7 +499,9 @@ function SortableWidget({ widget, bar }: { widget: Widget; bar: boolean }) {
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={`group relative ${bar ? "max-w-full shrink-0" : ""} ${isDragging ? "opacity-40" : ""}`}
+      // Focusable, so on a phone a tap on the widget brings up its buttons (there is no hover there).
+      tabIndex={-1}
+      className={`widget-item group relative outline-none ${bar ? "max-w-full shrink-0" : ""} ${isDragging ? "opacity-40" : ""}`}
     >
       <WidgetFrame widget={widget} handle={handle} bar={bar} />
     </div>
@@ -616,7 +619,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         ...(fitted && !bar && imgAlign === "center" ? { marginRight: "auto" } : {}),
       }}
     >
-      <div className="absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="widget-tools absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         {handle}
         {zones.length > 1 && (
           <Popover
@@ -669,7 +672,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         onPointerDown={startResize}
         onDoubleClick={resetSize}
         title={fitted ? "Drag to resize the image · double-click to reset" : "Drag to resize · double-click to reset"}
-        className={`absolute -bottom-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
+        className={`widget-resize absolute -bottom-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
           handleLeft
             ? "-left-1 cursor-nesw-resize"
             : `-right-1 ${bar || fitted ? "cursor-nwse-resize" : "cursor-ns-resize"}`
@@ -784,9 +787,30 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
 }
 
 function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
-  const { activeTerm } = useData();
+  const { activeTerm, exams, courses, today } = useData();
   const cfg = widget.config as WidgetConfigs["countdown"];
-  const useTerm = cfg.useTerm ?? true;
+  const target = countdownTarget(cfg);
+  if (target === "exam") {
+    const exam = cfg.examId
+      ? exams.find((e) => e.id === cfg.examId && e.date >= today)
+      : exams.find((e) => e.date >= today);
+    if (!exam) {
+      return (
+        <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
+          <Clock size={18} className="mx-auto mb-2" />
+          {exams.some((e) => e.date >= today)
+            ? "That exam is over. Pick another one, or count down to the next exam."
+            : "No upcoming exams. Add one on the Exams tab, or count down to the semester."}
+        </button>
+      );
+    }
+    const name = exam.title || courses.find((c) => c.id === exam.course_id)?.name || "Exam";
+    // The bar runs from the start of the semester (or six weeks before) to the exam itself.
+    const ts = activeTerm?.start_date;
+    const start = ts && ts < exam.date && daysBetween(ts, exam.date) <= 200 ? ts : addDays(exam.date, -42);
+    return <CountdownView title={cfg.title || name} start={start} end={exam.date} cfg={cfg} />;
+  }
+  const useTerm = target === "term";
   const start = useTerm ? activeTerm?.start_date : cfg.start;
   const end = useTerm ? activeTerm?.end_date : cfg.end;
   if (!start || !end) {
@@ -801,6 +825,9 @@ function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => voi
   }
   return <CountdownView title={cfg.title} start={start} end={end} cfg={cfg} />;
 }
+
+const daysBetween = (a: string, b: string) =>
+  Math.round((new Date(b + "T12:00").getTime() - new Date(a + "T12:00").getTime()) / 86400000);
 
 function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
   const cfg = widget.config as WidgetConfigs["links"];

@@ -66,6 +66,88 @@ export function makeCode(len = 6) {
 }
 
 /*
+ * Friends' public profiles, live. One listener per friend is shared by everything that shows them (the
+ * Friends tab and the Friends widget), and it stays open for a minute after you leave a page, so moving
+ * between pages doesn't download every friend again. While the tab is hidden for a few minutes the
+ * listeners pause (a busy friend would otherwise cost a read on every change while nobody looks), and they
+ * pick up again when you come back.
+ */
+type FriendFeed = {
+  value: PublicProfile | null | undefined;
+  subs: Set<(p: PublicProfile | null) => void>;
+  off: (() => void) | null;
+  linger: ReturnType<typeof setTimeout> | null;
+};
+const friendFeeds = new Map<string, FriendFeed>();
+const FRIEND_LINGER_MS = 60_000;
+const FRIEND_PAUSE_HIDDEN_MS = 3 * 60_000;
+let friendPause: ReturnType<typeof setTimeout> | null = null;
+let friendVisibilityHooked = false;
+let friendDb: Firestore | null = null;
+
+function friendListen(uid: string, feed: FriendFeed) {
+  if (feed.off || !friendDb) return;
+  feed.off = onSnapshot(
+    doc(friendDb, "public_profiles", uid),
+    (snap) => {
+      feed.value = snap.exists() ? (snap.data() as PublicProfile) : null;
+      feed.subs.forEach((s) => s(feed.value!));
+    },
+    () => {
+      feed.value = null;
+      feed.subs.forEach((s) => s(null));
+    },
+  );
+}
+
+function hookFriendVisibility() {
+  if (friendVisibilityHooked || typeof document === "undefined") return;
+  friendVisibilityHooked = true;
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") {
+      friendPause ??= setTimeout(() => {
+        friendPause = null;
+        friendFeeds.forEach((f) => {
+          f.off?.();
+          f.off = null;
+        });
+      }, FRIEND_PAUSE_HIDDEN_MS);
+    } else {
+      if (friendPause) clearTimeout(friendPause);
+      friendPause = null;
+      friendFeeds.forEach((f, uid) => f.subs.size && friendListen(uid, f));
+    }
+  });
+}
+
+function friendWatch(uid: string, cb: (p: PublicProfile | null) => void) {
+  hookFriendVisibility();
+  let feed = friendFeeds.get(uid);
+  if (!feed) {
+    feed = { value: undefined, subs: new Set(), off: null, linger: null };
+    friendFeeds.set(uid, feed);
+  }
+  const f = feed;
+  if (f.linger) clearTimeout(f.linger);
+  f.linger = null;
+  f.subs.add(cb);
+  // Already known: show it right away (the listener only calls back on the next change).
+  if (f.value !== undefined) {
+    const v = f.value;
+    queueMicrotask(() => f.subs.has(cb) && cb(v));
+  }
+  if (!(typeof document !== "undefined" && document.visibilityState === "hidden" && !f.off)) friendListen(uid, f);
+  return () => {
+    f.subs.delete(cb);
+    if (f.subs.size) return;
+    f.linger = setTimeout(() => {
+      f.off?.();
+      friendFeeds.delete(uid);
+    }, FRIEND_LINGER_MS);
+  };
+}
+
+/*
  * Data layout in Firestore (each user only ever touches their own branch):
  *   users/{uid}                 -> profile (theme, active term, columns)
  *   users/{uid}/{table}/{id}    -> tasks, courses, chapters, years, terms, contexts, widgets, sessions, images
@@ -88,6 +170,7 @@ export function createFirebaseBackend(): Backend {
       tabManager: persistentMultipleTabManager(),
     }),
   });
+  friendDb = db;
   if (useEmulator) {
     connectAuthEmulator(auth, "http://127.0.0.1:9099", {
       disableWarnings: true,
@@ -270,17 +353,10 @@ export function createFirebaseBackend(): Backend {
       const latest = new Map<string, PublicProfile | null>();
       const emit = () => cb(uids.map((u) => latest.get(u)).filter((p): p is PublicProfile => !!p));
       const offs = uids.map((u) =>
-        onSnapshot(
-          doc(db, "public_profiles", u),
-          (snap) => {
-            latest.set(u, snap.exists() ? (snap.data() as PublicProfile) : null);
-            if (latest.size === uids.length) emit();
-          },
-          () => {
-            latest.set(u, null);
-            if (latest.size === uids.length) emit();
-          },
-        ),
+        friendWatch(u, (p) => {
+          latest.set(u, p);
+          if (latest.size === uids.length) emit();
+        }),
       );
       return () => offs.forEach((off) => off());
     },

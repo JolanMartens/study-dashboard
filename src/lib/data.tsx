@@ -295,6 +295,33 @@ async function replayUnsaved(uid: string) {
   clearUnsaved(uid);
 }
 
+/** A short fingerprint of a text (to tell if something changed without keeping all of it). */
+function hashText(text: string) {
+  let h1 = 5381;
+  let h2 = 52711;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = (h1 * 33) ^ c;
+    h2 = (h2 * 33) ^ c;
+  }
+  return `${text.length}:${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+const readLocal = (key: string) => {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+const writeLocal = (key: string, value: string) => {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* private mode */
+  }
+};
+
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
   const [user, setUser] = useState<AppUser | null>(null);
@@ -782,6 +809,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (patch.density) applyDensity(patch.density);
       if (user && patch.share_profile === false) {
         lastPublished.current = "";
+        writeLocal(`pub-profile:${user.uid}`, "");
         getBackend()
           .savePublicProfile(user.uid, null)
           .catch(() => {});
@@ -1164,7 +1192,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           studying,
           weekMinutes: weekMinutes(s.sessions),
           todayMinutes: minutesOn(s.sessions, today),
-          streak: streak(s.sessions, studyTasks(s.tasks, s.contexts)).days,
+          streak: streak(s.sessions, studyTasks(s.tasks, s.contexts), 1, true, s.blocks).days,
           courses: [...s.courses]
             .sort(bySort)
             .slice(0, 30)
@@ -1208,11 +1236,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         // Only write when something friends can see actually changed (a theme switch changes nothing there).
         const { updated_at: _skip, ...seen } = pub;
         void _skip;
-        const key = JSON.stringify(seen);
+        const key = hashText(JSON.stringify(seen));
+        // Also remembered in this browser, so simply opening the app doesn't write the same profile again.
+        const stored = `pub-profile:${user.uid}`;
+        if (!lastPublished.current) lastPublished.current = readLocal(stored);
         if (key === lastPublished.current) return;
         lastPublished.current = key;
+        writeLocal(stored, key);
         backend.savePublicProfile(user.uid, pub).catch(() => {
           lastPublished.current = "";
+          writeLocal(stored, "");
         });
       },
       urgent ? 150 : 3000,

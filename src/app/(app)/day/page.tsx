@@ -19,11 +19,8 @@ import {
   PanelRightOpen,
   Trash2,
   Clock,
-  Play,
-  Square,
 } from "lucide-react";
-import { useTimer } from "@/components/focus/TimerProvider";
-import type { SessionLink } from "@/lib/types";
+import { PlayButton } from "@/components/focus/PlayButton";
 import { useData } from "@/lib/data";
 import type { PlanBlock } from "@/lib/types";
 import { todayISO } from "@/lib/dates";
@@ -382,43 +379,6 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
   );
 }
 
-/**
- * Starts the timer for this block or task. Time from a block with a chapter or lesson counts for it in Stats.
- * While it runs, the button turns into a live stop button (stop saves the time).
- */
-function PlayButton({ link }: { link: SessionLink }) {
-  const { state, running, stopwatch, mode, startLinked, stop } = useTimer();
-  const live = state.link?.itemId === link.itemId;
-  if (live) {
-    const ticking = mode === "stopwatch" ? stopwatch.running : running;
-    return (
-      <button
-        onClick={stop}
-        className="flex h-6 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-white"
-        style={{ background: "var(--accent)" }}
-        title="Stop and save the time"
-      >
-        <span className={`h-1.5 w-1.5 rounded-full bg-white ${ticking ? "animate-pulse" : "opacity-60"}`} />
-        <Square size={11} fill="currentColor" />
-      </button>
-    );
-  }
-  return (
-    <button
-      onClick={() => startLinked(link)}
-      className="icon-btn text-muted hover:text-accent"
-      title={
-        link.chapterId || link.lessonId
-          ? "Start the timer; the time counts for this chapter or lesson"
-          : "Start the timer for this"
-      }
-      aria-label="Start the timer"
-    >
-      <Play size={14} />
-    </button>
-  );
-}
-
 function Tick({ done, onClick }: { done: boolean; onClick: (el: HTMLElement) => void }) {
   return (
     <button
@@ -654,8 +614,16 @@ function DaySettings() {
       width={360}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle} data-tour="day-settings" data-hash-open="settings">
-          <Settings2 size={14} /> My Day settings
+        <button
+          className="btn"
+          onClick={toggle}
+          data-tour="day-settings"
+          data-hash-open="settings"
+          title="My Day settings"
+          aria-label="My Day settings"
+        >
+          {/* Just the gear on phones, so it stays on the same line as the title. */}
+          <Settings2 size={14} /> <span className="hidden sm:inline">My Day settings</span>
         </button>
       )}
     >

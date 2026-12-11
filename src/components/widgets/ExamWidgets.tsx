@@ -9,12 +9,13 @@ import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import type { Chapter, Exam, Lesson, Profile, Widget, WidgetConfigs } from "@/lib/types";
+import type { Chapter, Exam, Lesson, Profile, SessionLink, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { Icon } from "../Icon";
 import { isItemDone, useDayItems, type DayItem } from "../day/useDayItems";
 import { blockLabel } from "../planner/PlanGrid";
 import { useWidgetConfig } from "./FocusWidgets";
+import { PlayButton } from "../focus/PlayButton";
 
 // =====================================================================
 // Today's plan: the same list as My Day (planned, exam plan and due soon)
@@ -60,31 +61,49 @@ function PlanDay({ date, heading, restDay }: { date: string; heading: string | n
       {all.length === 0 ? (
         <p className="py-1 text-sm text-muted">{restDay ? "Rest day. Enjoy it." : "Nothing planned."}</p>
       ) : (
-        all.map((it) => <PlanItem key={it.kind === "block" ? it.block.id : it.task.id} item={it} />)
+        all.map((it) => (
+          <PlanItem key={it.kind === "block" ? it.block.id : it.task.id} item={it} canStart={date === todayISO()} />
+        ))
       )}
     </div>
   );
 }
 
-function PlanItem({ item }: { item: DayItem }) {
+function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
   const { courses, chapters, lessons, toggleBlockDone, setTaskStatus } = useData();
   const done = isItemDone(item);
   const courseId = item.kind === "block" ? item.block.course_id : item.task.course_id;
   const course = courses.find((c) => c.id === courseId);
   let label: React.ReactNode;
-  if (item.kind === "task") label = item.task.title;
-  else {
+  // The same play button as in My Day: start the timer for this, and the time counts for its chapter or lesson.
+  let link: SessionLink | null = null;
+  if (item.kind === "task") {
+    label = item.task.title;
+    link = {
+      itemId: item.task.id,
+      courseId: item.task.course_id ?? null,
+      label: course ? `${course.name} · ${item.task.title}` : item.task.title,
+    };
+  } else {
     const b = item.block;
+    const chapter = chapters.find((c) => c.id === b.chapter_id);
+    const lesson = lessons.find((l) => l.id === b.lesson_id);
+    if (b.kind !== "sport")
+      link = {
+        itemId: b.id,
+        courseId: b.kind === "custom" ? null : (b.course_id ?? null),
+        chapterId: b.chapter_id ?? null,
+        lessonId: b.lesson_id ?? null,
+        label:
+          (course && b.kind !== "custom" ? `${course.name} · ` : "") +
+          (b.kind === "review" ? "Review: " : "") +
+          blockLabel(b, course, chapter, lesson),
+      };
     label = (
       <>
         {b.kind === "review" && <RotateCcw size={11} className="mr-1 inline align-[-1px] text-muted" />}
         {b.kind === "review" ? "Review: " : ""}
-        {blockLabel(
-          b,
-          course,
-          chapters.find((c) => c.id === b.chapter_id),
-          lessons.find((l) => l.id === b.lesson_id),
-        )}
+        {blockLabel(b, course, chapter, lesson)}
       </>
     );
   }
@@ -114,6 +133,11 @@ function PlanItem({ item }: { item: DayItem }) {
           </div>
         )}
       </div>
+      {canStart && !done && link && (
+        <span className="-my-1 shrink-0">
+          <PlayButton link={link} />
+        </span>
+      )}
     </div>
   );
 }
@@ -144,7 +168,7 @@ export function TodayPlanEditor({ widget, def = "Today's plan" }: { widget: Widg
 // =====================================================================
 
 export function ExamsWidget({ widget }: { widget: Widget }) {
-  const { exams, courses, chapters, lessons, profile, today } = useData();
+  const { exams, courses, chapters, lessons, blocks, profile, today } = useData();
   const cfg = widget.config as WidgetConfigs["exams"];
   const next = exams.filter((e) => e.date >= today).slice(0, cfg.count ?? 3);
   return (
@@ -195,21 +219,71 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
                   {cfg.showDetails !== false && e.location && ` · ${e.location}`}
                 </div>
                 {list.length > 0 && (
-                  <div
-                    className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
-                    title={`${ready} of ${list.length} ${unit} ${unit === "lessons" ? "done" : "ready"}`}
-                  >
+                  <>
                     <div
-                      className="h-full rounded-full bg-[var(--st-ready)]"
-                      style={{ width: `${(ready / list.length) * 100}%` }}
-                    />
-                  </div>
+                      className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
+                      title={`${ready} of ${list.length} ${unit} ${unit === "lessons" ? "done" : "ready"}`}
+                    >
+                      <div
+                        className="h-full rounded-full bg-[var(--st-ready)]"
+                        style={{ width: `${(ready / list.length) * 100}%` }}
+                      />
+                    </div>
+                    {cfg.showDetails !== false && (
+                      <ExamPlanLine
+                        ready={ready}
+                        total={list.length}
+                        unit={unit}
+                        planned={
+                          blocks.filter(
+                            (b) =>
+                              b.plan !== "week" &&
+                              b.course_id === e.course_id &&
+                              !b.done &&
+                              b.date >= today &&
+                              b.date <= e.date,
+                          ).length
+                        }
+                      />
+                    )}
+                  </>
                 )}
               </div>
             </div>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** "3/5 ready · 4 planned": how far along you are, and a nudge when nothing is planned yet. */
+function ExamPlanLine({
+  ready,
+  total,
+  unit,
+  planned,
+}: {
+  ready: number;
+  total: number;
+  unit: string;
+  planned: number;
+}) {
+  const allReady = ready >= total;
+  return (
+    <div className="mt-0.5 flex gap-2 text-[11px] text-muted tabular-nums">
+      <span>
+        {ready}/{total} {unit === "lessons" ? "done" : "ready"}
+      </span>
+      {!allReady && (
+        <Link
+          href="/exams"
+          className={planned ? "hover:text-text" : "font-medium text-[var(--st-todo-fg)] hover:underline"}
+          title={planned ? "Study blocks still to do before the exam" : "Plan it on the Exams tab (or press Auto-fill)"}
+        >
+          {planned ? `${planned} planned` : "nothing planned"}
+        </Link>
+      )}
     </div>
   );
 }
@@ -257,7 +331,7 @@ export function CountEditor({
             checked={cfg.showDetails !== false}
             onChange={(e) => set({ showDetails: e.target.checked })}
           />
-          Show the time and room
+          Show the time, the room and how much is planned
         </label>
       )}
     </div>
@@ -269,7 +343,7 @@ export function CountEditor({
 // =====================================================================
 
 export function FriendsWidget({ widget }: { widget: Widget }) {
-  const { profile, user, sessions, tasks, contexts } = useData();
+  const { profile, user, sessions, tasks, contexts, blocks } = useData();
   const cfg = widget.config as WidgetConfigs["friends"];
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [now, setNow] = useState(() => Date.now());
@@ -298,7 +372,7 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     uid: user?.uid ?? "me",
     name: "You",
     weekMinutes: weekMinutes(sessions),
-    streak: streak(sessions, studyTasks(tasks, contexts)).days,
+    streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
     todayMinutes: minutesOn(sessions, todayISO()),
   };
   const board = [me, ...friends.map((f) => freshFriendStats(f))]

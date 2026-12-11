@@ -43,7 +43,7 @@ function isStudying(p: PublicProfile, now: number) {
 }
 
 export default function FriendsPage() {
-  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts } = useData();
+  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks } = useData();
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -104,7 +104,7 @@ export default function FriendsPage() {
     photoURL: user?.photoURL ?? null,
     weekMinutes: weekMinutes(sessions),
     todayMinutes: minutesOn(sessions, todayISO()),
-    streak: streak(sessions, studyTasks(tasks, contexts)).days,
+    streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
   };
   const board = [me, ...friends.map((f) => freshFriendStats(f))].sort((a, b) => b.weekMinutes - a.weekMinutes);
   const studyingNow = friends.filter((f) => isStudying(f, now));

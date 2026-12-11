@@ -1,7 +1,7 @@
 "use client";
 
 import { askConfirm, confirmDelete } from "@/components/Dialogs";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -18,8 +18,10 @@ import {
   LayoutDashboard,
   Palette,
   Plus,
+  Search,
   ShieldCheck,
   Sun,
+  X,
   Timer,
   Trash2,
   UserRound,
@@ -41,9 +43,21 @@ import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
 import { FIXED_TABS, NAV, SETTINGS, STATS } from "@/components/navItems";
 
+/** What you typed in "Find a setting" (lowercase), and whether the section around a row already matches. */
+const SearchCtx = createContext<{ q: string; groupHit: boolean }>({ q: "", groupHit: false });
+
+/** Plain text of a title or help text, for searching. */
+const textOf = (n: React.ReactNode): string =>
+  typeof n === "string" || typeof n === "number" ? String(n) : Array.isArray(n) ? n.map(textOf).join(" ") : "";
+
+const matches = (q: string, ...parts: (React.ReactNode | undefined)[]) =>
+  !q || q.split(/\s+/).every((w) => parts.map(textOf).join(" ").toLowerCase().includes(w));
+
 export default function SettingsPage() {
   const { profile, setProfile } = useData();
   const active = useActiveSection();
+  const [query, setQuery] = useState("");
+  const q = query.trim().toLowerCase();
   // On phones, keep the chip of the section you're in visible in the row.
   useEffect(() => {
     document
@@ -71,7 +85,30 @@ export default function SettingsPage() {
         </nav>
       </aside>
       <div className="min-w-0 max-w-3xl">
-        <h1 className="page-title mb-3 text-3xl font-bold">Settings</h1>
+        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="page-title text-3xl font-bold">Settings</h1>
+          {/* Find a setting by name or by what it does ("snow", "rest days", "sound"). */}
+          <label className="relative ml-auto w-full sm:w-64">
+            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+            <input
+              className="input pl-8 pr-8"
+              placeholder="Find a setting…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+              aria-label="Find a setting"
+            />
+            {query && (
+              <button
+                className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+                onClick={() => setQuery("")}
+                aria-label="Clear"
+              >
+                <X size={13} />
+              </button>
+            )}
+          </label>
+        </div>
         <nav
           className="sticky top-12 z-20 -mx-4 mb-6 flex gap-1 overflow-x-auto bg-bg/90 px-4 py-2 text-sm backdrop-blur [scrollbar-width:none] lg:hidden"
           aria-label="Settings sections"
@@ -93,121 +130,139 @@ export default function SettingsPage() {
           ))}
         </nav>
 
-        <ProfileSection />
+        <SearchCtx.Provider value={{ q, groupHit: false }}>
+          <div data-settings-search={q ? "" : undefined}>
+            {q && (
+              <p className="settings-empty mb-6 rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
+                No setting matches “{query.trim()}”. Widgets have their own settings: hover over one and click the gear.
+              </p>
+            )}
+            <ProfileSection />
 
-        <Group id="appearance" title="Appearance">
-          <Row
-            title="Theme"
-            help="The colors of the whole app."
-            more="Your exam day color and the bunny's grass can follow the theme too."
-          >
-            {(["light", "dark"] as const).map((mode) => (
-              <div key={mode} className="mb-3 last:mb-0">
-                <div className="mb-1.5 text-xs text-muted">{mode === "light" ? "Light" : "Dark"}</div>
+            <Group id="appearance" title="Appearance">
+              <Row
+                title="Theme"
+                help="The colors of the whole app."
+                keywords="dark light mode colors christmas snow"
+                more="Your exam day color and the bunny's grass can follow the theme too."
+              >
+                {(["light", "dark"] as const).map((mode) => (
+                  <div key={mode} className="mb-3 last:mb-0">
+                    <div className="mb-1.5 text-xs text-muted">{mode === "light" ? "Light" : "Dark"}</div>
+                    <div className="flex flex-wrap gap-3">
+                      {THEMES.filter((t) => t.mode === mode).map((t) => (
+                        <button
+                          key={t.id}
+                          data-theme={t.id}
+                          onClick={() => setProfile({ theme: t.id })}
+                          className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
+                          style={{ background: "var(--bg)", color: "var(--text)" }}
+                        >
+                          <div className="mb-2 flex gap-1">
+                            {(["todo", "active", "ready", "mastered"] as const).map((s) => (
+                              <span
+                                key={s}
+                                className="h-3 flex-1 rounded-sm"
+                                style={{ background: `var(--st-${s})` }}
+                              />
+                            ))}
+                          </div>
+                          <span className="flex items-center gap-1 text-sm font-medium">
+                            {t.name}
+                            {profile?.theme === t.id && <Check size={14} />}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {profile?.theme?.startsWith("christmas") && (
+                  <div className="mt-3">
+                    <Toggle
+                      on={profile?.snow !== false}
+                      onChange={(v) => setProfile({ snow: v })}
+                      label="Falling snow"
+                      hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
+                    />
+                  </div>
+                )}
+              </Row>
+              <Row title="Font" keywords="serif mono typeface letters">
                 <div className="flex flex-wrap gap-3">
-                  {THEMES.filter((t) => t.mode === mode).map((t) => (
+                  {FONTS.map((f) => {
+                    const active = (profile?.font ?? "default") === f.id;
+                    return (
+                      <button
+                        key={f.id}
+                        onClick={() => setProfile({ font: f.id })}
+                        className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+                      >
+                        <span className="text-2xl" style={{ fontFamily: f.css }}>
+                          {f.sample}
+                        </span>
+                        <span className="mt-1 text-xs text-muted">{f.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Row>
+              <Row title="Icons" keywords="bold thick thin" help="Thin or thick lines for the icons across the app.">
+                <div className="flex gap-3">
+                  {(["regular", "bold"] as const).map((w) => {
+                    const active = (profile?.icon_weight ?? "regular") === w;
+                    return (
+                      <button
+                        key={w}
+                        onClick={() => setProfile({ icon_weight: w })}
+                        className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
+                      >
+                        <span className="flex gap-1 text-text">
+                          <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                          <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
+                        </span>
+                        <span className="mt-1 text-xs capitalize text-muted">{w}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Row>
+              <Row
+                title="Density"
+                keywords="compact comfortable spacing"
+                help="Compact puts a bit less space between things, so more fits on screen."
+              >
+                <div className="flex gap-1">
+                  {(["comfortable", "compact"] as const).map((d) => (
                     <button
-                      key={t.id}
-                      data-theme={t.id}
-                      onClick={() => setProfile({ theme: t.id })}
-                      className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
-                      style={{ background: "var(--bg)", color: "var(--text)" }}
+                      key={d}
+                      onClick={() => setProfile({ density: d })}
+                      className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
+                        (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
+                      }`}
                     >
-                      <div className="mb-2 flex gap-1">
-                        {(["todo", "active", "ready", "mastered"] as const).map((s) => (
-                          <span key={s} className="h-3 flex-1 rounded-sm" style={{ background: `var(--st-${s})` }} />
-                        ))}
-                      </div>
-                      <span className="flex items-center gap-1 text-sm font-medium">
-                        {t.name}
-                        {profile?.theme === t.id && <Check size={14} />}
-                      </span>
+                      {d}
                     </button>
                   ))}
                 </div>
-              </div>
-            ))}
-            {profile?.theme?.startsWith("christmas") && (
-              <div className="mt-3">
-                <Toggle
-                  on={profile?.snow !== false}
-                  onChange={(v) => setProfile({ snow: v })}
-                  label="Falling snow"
-                  hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
-                />
-              </div>
-            )}
-          </Row>
-          <Row title="Font">
-            <div className="flex flex-wrap gap-3">
-              {FONTS.map((f) => {
-                const active = (profile?.font ?? "default") === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    onClick={() => setProfile({ font: f.id })}
-                    className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
-                  >
-                    <span className="text-2xl" style={{ fontFamily: f.css }}>
-                      {f.sample}
-                    </span>
-                    <span className="mt-1 text-xs text-muted">{f.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </Row>
-          <Row title="Icons" help="Thin or thick lines for the icons across the app.">
-            <div className="flex gap-3">
-              {(["regular", "bold"] as const).map((w) => {
-                const active = (profile?.icon_weight ?? "regular") === w;
-                return (
-                  <button
-                    key={w}
-                    onClick={() => setProfile({ icon_weight: w })}
-                    className={`flex w-24 flex-col items-center rounded-lg border-2 py-3 ${active ? "border-accent" : "border-line"}`}
-                  >
-                    <span className="flex gap-1 text-text">
-                      <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
-                      <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
-                    </span>
-                    <span className="mt-1 text-xs capitalize text-muted">{w}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </Row>
-          <Row title="Density" help="Compact puts a bit less space between things, so more fits on screen.">
-            <div className="flex gap-1">
-              {(["comfortable", "compact"] as const).map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setProfile({ density: d })}
-                  className={`rounded-md border px-3 py-1.5 text-sm capitalize ${
-                    (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
-                  }`}
-                >
-                  {d}
-                </button>
-              ))}
-            </div>
-          </Row>
-        </Group>
+              </Row>
+            </Group>
 
-        <LayoutSection />
+            <LayoutSection />
 
-        <Group id="courses" title="Courses & tasks">
-          <LessonsSection />
-          <ContextsSection />
-        </Group>
+            <Group id="courses" title="Courses & tasks">
+              <LessonsSection />
+              <ContextsSection />
+            </Group>
 
-        <TimerSection />
+            <TimerSection />
 
-        <ElsewhereSection />
+            <ElsewhereSection />
 
-        <StartSection />
+            <StartSection />
 
-        <PrivacySection />
+            <PrivacySection />
+          </div>
+        </SearchCtx.Provider>
       </div>
     </div>
   );
@@ -240,23 +295,26 @@ function useActiveSection() {
 
 /** Settings that live on their own page, so they're near what they change. Links open them directly. */
 function ElsewhereSection() {
-  const links: { href: string; title: string; text: string; icon: React.ElementType }[] = [
+  const links: { href: string; title: string; text: string; keywords: string; icon: React.ElementType }[] = [
     {
       href: "/day#settings",
       title: "My Day settings",
       text: "Which tasks show, the progress bar style (animals too), the planner's day parts and sidebar.",
+      keywords: "bunny dachshund piggy fish reindeer grass rollover week planner progress",
       icon: Sun,
     },
     {
       href: "/exams#plan-settings",
       title: "Exam plan settings",
       text: "Parts of the day, rest days, what Auto-fill plans and the exam day color.",
+      keywords: "weekends review day morning afternoon evening chapters lessons",
       icon: CalendarCheck,
     },
     {
       href: "/timetable#calendar-links",
       title: "Calendar links",
       text: "Keep your timetable in sync with TimeEdit, Google Calendar or Outlook.",
+      keywords: "ics ical feed subscribe classes",
       icon: CalendarDays,
     },
   ];
@@ -267,17 +325,37 @@ function ElsewhereSection() {
       help="Some settings sit on the page they change."
       more="Each widget also has its own settings: hover over it and click the gear."
     >
-      {links.map(({ href, title, text, icon: LinkIcon }) => (
-        <Link key={href} href={href} className="flex items-center gap-3 p-4 hover:bg-hover">
-          <LinkIcon size={18} className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">{title}</span>
-            <span className="block text-xs text-muted">{text}</span>
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-muted" />
-        </Link>
+      {links.map(({ href, title, text, keywords, icon: LinkIcon }) => (
+        <ElsewhereLink key={href} href={href} title={title} text={text} keywords={keywords} icon={LinkIcon} />
       ))}
     </Group>
+  );
+}
+
+function ElsewhereLink({
+  href,
+  title,
+  text,
+  keywords,
+  icon: LinkIcon,
+}: {
+  href: string;
+  title: string;
+  text: string;
+  keywords: string;
+  icon: React.ElementType;
+}) {
+  const { q, groupHit } = useContext(SearchCtx);
+  if (q && !groupHit && !matches(q, title, text, keywords)) return null;
+  return (
+    <Link href={href} data-setting className="flex items-center gap-3 p-4 hover:bg-hover">
+      <LinkIcon size={18} className="shrink-0 text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block text-xs text-muted">{text}</span>
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-muted" />
+    </Link>
   );
 }
 
@@ -320,7 +398,11 @@ function ProfileSection() {
           }}
         />
       )}
-      <Row title="Name and picture" help="How you show up in the app, on the Friends tab and in study rooms.">
+      <Row
+        title="Name and picture"
+        keywords="profile photo avatar display name"
+        help="How you show up in the app, on the Friends tab and in study rooms."
+      >
         <div className="flex items-center gap-4">
           {user?.photoURL ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -390,13 +472,18 @@ function Group({
   more?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const { q } = useContext(SearchCtx);
+  // Typing a section's name shows all of it; otherwise only the matching settings in it.
+  const groupHit = !!q && matches(q, title);
   return (
-    <section id={id} className="mb-10 scroll-mt-28 lg:scroll-mt-20">
-      <SettingTitle className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase" help={help} more={more}>
-        {title}
-      </SettingTitle>
-      <div className="divide-y divide-line rounded-xl border border-line bg-surface">{children}</div>
-    </section>
+    <SearchCtx.Provider value={{ q, groupHit }}>
+      <section id={id} data-settings-group className="mb-10 scroll-mt-28 lg:scroll-mt-20">
+        <SettingTitle className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase" help={help} more={more}>
+          {title}
+        </SettingTitle>
+        <div className="divide-y divide-line rounded-xl border border-line bg-surface">{children}</div>
+      </section>
+    </SearchCtx.Provider>
   );
 }
 
@@ -405,15 +492,20 @@ function Row({
   title,
   help,
   more,
+  keywords,
   children,
 }: {
   title: string;
   help?: React.ReactNode;
   more?: React.ReactNode;
+  /** Extra words "Find a setting" should know this row by. */
+  keywords?: string;
   children: React.ReactNode;
 }) {
+  const { q, groupHit } = useContext(SearchCtx);
+  if (q && !groupHit && !matches(q, title, help, more, keywords)) return null;
   return (
-    <div className="p-4">
+    <div className="p-4" data-setting>
       <SettingTitle className="mb-2 text-sm font-medium" help={help} more={more}>
         {title}
       </SettingTitle>
@@ -428,6 +520,7 @@ function LessonsSection() {
   return (
     <Row
       title="Lessons"
+      keywords="timetable track les"
       help="Lessons help you keep up during the year. Chapters are what you plan for your exams."
       more="Turn lessons on if you like to tick off each lesson after class."
     >
@@ -473,6 +566,7 @@ function ContextsSection() {
   return (
     <Row
       title="Contexts"
+      keywords="labels tags categories sport personal"
       help="The labels you pick for a task, next to your courses. For example Personal, Chores or Lab prep."
       more="Your courses show up automatically, so you don't need to add them here. Drag to reorder. Tasks in a Sport / exercise context can go in your planner but never count toward your study stats."
     >
@@ -482,15 +576,19 @@ function ContextsSection() {
         className="mb-3 flex flex-col gap-1"
         renderItem={(c, handle) => <ContextRow ctx={c} handle={handle} />}
       />
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         <input
-          className="input"
+          className="input basis-full sm:basis-auto"
           placeholder="New context name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
-        <select className="input w-36" value={type} onChange={(e) => setType(e.target.value as ContextType)}>
+        <select
+          className="input min-w-0 flex-1 sm:w-36 sm:flex-none"
+          value={type}
+          onChange={(e) => setType(e.target.value as ContextType)}
+        >
           {CONTEXT_TYPES.map((t) => (
             <option key={t.id} value={t.id}>
               {t.label}
@@ -515,7 +613,7 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         <InlineEdit value={ctx.name} onSave={(name) => update("contexts", ctx.id, { name })} className="text-sm" />
       </div>
       <select
-        className="input w-32 py-1 text-sm"
+        className="input w-24 shrink-0 py-1 text-sm sm:w-32"
         value={ctx.type}
         onChange={(e) => update("contexts", ctx.id, { type: e.target.value as ContextType })}
       >
@@ -563,6 +661,7 @@ function TimerSection() {
     <Group id="timer" title="Timer">
       <Row
         title="Focus timer"
+        keywords="pomodoro minutes break rounds sound"
         help="How long a focus block and the breaks last."
         more="The same as the settings of your focus timer widget: both change together, on the dashboard and in My Day. They also work without a focus timer widget, in focus mode (Z) and with F."
       >
@@ -570,6 +669,7 @@ function TimerSection() {
       </Row>
       <Row
         title="When a session ends"
+        keywords="efficiency rate review correct time stopwatch"
         help="Works for the Pomodoro timer, the stopwatch and study rooms."
         more="Forgot to pause while you ate or chatted? Take that time off before it's saved. Efficiency is your own rating of how well it went; Stats shows when you study best."
       >
@@ -635,6 +735,7 @@ function LayoutSection() {
       <TabsRow />
       <Row
         title="Widget areas"
+        keywords="left sidebar top bar bottom bar"
         help="Extra places for widgets, next to the right sidebar."
         more="Turning an area off moves its widgets to the right sidebar until you turn it back on."
       >
@@ -654,12 +755,17 @@ function LayoutSection() {
       </Row>
       <Row
         title="Layout presets"
+        keywords="save layout exam period"
         help="Save your dashboard and My Day together, like “Exam period” and “Normal week”, and switch in one click."
         more="A preset remembers every widget (on the dashboard and in My Day's own sidebar), where it sits and its size, plus the widget areas, course cards and My Day look. Your courses, tasks and other data stay the same. Switch from here or with Ctrl+K."
       >
         <LayoutPresetList />
       </Row>
-      <Row title="Course cards" help="How your course cards are arranged on the dashboard.">
+      <Row
+        title="Course cards"
+        keywords="columns masonry list grid dashboard"
+        help="How your course cards are arranged on the dashboard."
+      >
         <div className="flex flex-wrap gap-1">
           {COURSE_LAYOUTS.map(({ id, label, icon: Icon }) => (
             <button
@@ -720,6 +826,7 @@ function PrivacySection() {
     <Group id="privacy" title="Privacy & your data">
       <Row
         title="Your data"
+        keywords="download export delete account gdpr privacy"
         help="Take all your data with you, or delete your account at any time."
         more="Download gives you one file with everything in your account. Deleting can't be undone."
       >
@@ -789,13 +896,18 @@ function StartSection() {
   const [done, setDone] = useState(false);
   return (
     <Group id="start" title="Getting started">
-      <Row title="Tour" help="A short walk through the app, like the first time you signed in.">
+      <Row
+        title="Tour"
+        keywords="help onboarding"
+        help="A short walk through the app, like the first time you signed in."
+      >
         <button className="btn" onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}>
           <Compass size={14} /> Show the tour
         </button>
       </Row>
       <Row
         title="Starter layouts"
+        keywords="templates widgets reset"
         help="Start over with a ready-made set of dashboard widgets."
         more="A layout only replaces the widgets on your dashboard. Your courses, tasks and other data stay."
       >
@@ -839,6 +951,7 @@ function TabsRow() {
   return (
     <Row
       title="Tabs in the top bar"
+      keywords="navigation menu hide pages stats friends"
       help="Turn off the tabs you don't use to keep the top bar simple."
       more="Dashboard and Settings always stay. A hidden page still works: open it with Ctrl K, and anything on it (like your exams or friends) keeps working as before. On phones the bottom tab bar follows the same choice."
     >

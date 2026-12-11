@@ -37,9 +37,10 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 // =====================================================================
 
 export function PomodoroWidget() {
-  const { activeTerm, coursesForTerm } = useData();
+  const { activeTerm, coursesForTerm, sessions, today } = useData();
   const { mode, state, rounds, setFocusMode, stopwatch } = useTimer();
   const courses = coursesForTerm(activeTerm);
+  const todayMin = useMemo(() => (today ? minutesOn(sessions, today) : 0), [sessions, today]);
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -64,6 +65,11 @@ export function PomodoroWidget() {
           </button>
         </div>
       </div>
+      {todayMin > 0 && (
+        <div className="mt-2 text-center text-xs text-muted" title="Saved focus and stopwatch time today">
+          {formatMinutes(todayMin)} studied today
+        </div>
+      )}
     </div>
   );
 }
@@ -148,11 +154,11 @@ export function NumberInput({
 // =====================================================================
 
 export function StreakWidget({ widget }: { widget: Widget }) {
-  const { sessions, tasks, contexts } = useData();
+  const { sessions, tasks, contexts, blocks } = useData();
   const cfg = widget.config as WidgetConfigs["streak"];
   const s = useMemo(
-    () => streak(sessions, studyTasks(tasks, contexts), cfg.minMinutes ?? 1, cfg.countTasks ?? true),
-    [sessions, tasks, contexts, cfg.minMinutes, cfg.countTasks],
+    () => streak(sessions, studyTasks(tasks, contexts), cfg.minMinutes ?? 1, cfg.countTasks ?? true, blocks),
+    [sessions, tasks, contexts, blocks, cfg.minMinutes, cfg.countTasks],
   );
   const days = Array.from({ length: 7 }, (_, i) => dayISO(i - 6));
   const best = useMemo(() => Math.max(s.days, longestStreak(s.activeDays)), [s]);
@@ -225,7 +231,7 @@ export function StreakEditor({ widget }: { widget: Widget }) {
           checked={cfg.countTasks ?? true}
           onChange={(e) => set({ countTasks: e.target.checked })}
         />
-        Finishing a task also counts as a study day
+        Finishing a task or ticking off a planned block also counts as a study day
       </label>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.showBest !== false} onChange={(e) => set({ showBest: e.target.checked })} />
