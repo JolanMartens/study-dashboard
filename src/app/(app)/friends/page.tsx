@@ -261,109 +261,13 @@ export default function FriendsPage() {
       {/* Friends' progress */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
         {friends.map((f) => (
-          <section key={f.uid} className="card p-4">
-            <div className="mb-3 flex items-center gap-3">
-              <Avatar p={f} />
-              <div className="min-w-0 flex-1">
-                <div className="font-medium">{f.name}</div>
-                <div className="text-xs text-muted">
-                  {isStudying(f, now)
-                    ? "🟢 Studying now"
-                    : `Last active ${new Date(f.updated_at).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}`}
-                </div>
-              </div>
-              <FriendMenu
-                onCopy={() => navigator.clipboard?.writeText(f.uid)}
-                onRemove={() => confirmRemove(f.uid, f.name)}
-              />
-            </div>
-            {(f.exams ?? []).filter((e) => e.date >= todayISO()).length > 0 && (
-              <div className="mb-3 rounded-md p-2" style={{ background: "var(--st-todo-bg)" }}>
-                <div
-                  className="mb-1 flex items-center gap-1 text-xs font-semibold"
-                  style={{ color: "var(--st-todo-fg)" }}
-                >
-                  <CalendarClock size={12} /> Upcoming exams
-                </div>
-                {(f.exams ?? [])
-                  .filter((e) => e.date >= todayISO())
-                  .map((e) => {
-                    // Older profiles don't send the icon: borrow it from their course with the same name.
-                    const icon = e.icon || f.courses.find((c) => c.name === e.course)?.icon;
-                    return (
-                      <div key={e.date + e.course} className="flex items-center justify-between gap-2 text-xs">
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          {icon && <Icon value={icon} size={12} className="shrink-0" />}
-                          <span className="truncate">{e.course}</span>
-                        </span>
-                        <span className="shrink-0 tabular-nums text-muted">
-                          {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                          {e.time && ` · ${e.time}`}
-                        </span>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-            {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
-            {f.courses.map((c) => {
-              const todo = c.total - c.ready - c.mastered;
-              return (
-                <div key={c.name} className="mb-2 text-sm">
-                  <div className="mb-0.5 flex items-center gap-1.5">
-                    <Icon value={c.icon} size={13} />
-                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                    <span className="text-xs tabular-nums text-muted">
-                      {c.ready + c.mastered}/{c.total}
-                    </span>
-                  </div>
-                  <div className="flex h-2 gap-[2px] overflow-hidden rounded-full bg-hover">
-                    {c.mastered > 0 && (
-                      <div
-                        style={{
-                          flexGrow: c.mastered,
-                          background: "var(--st-mastered)",
-                        }}
-                      />
-                    )}
-                    {c.ready > 0 && (
-                      <div
-                        style={{
-                          flexGrow: c.ready,
-                          background: "var(--st-ready)",
-                        }}
-                      />
-                    )}
-                    {todo > 0 && <div style={{ flexGrow: todo, background: "var(--hover)" }} />}
-                  </div>
-                  {c.lessons && c.lessons.total > 0 && (
-                    <div className="mt-1 flex items-center gap-1.5" title="Lessons done or reviewed">
-                      <span className="w-12 shrink-0 text-[10px] text-muted uppercase">Lessons</span>
-                      <div className="flex h-1.5 flex-1 gap-[2px] overflow-hidden rounded-full bg-hover">
-                        {c.lessons.reviewed > 0 && (
-                          <div style={{ flexGrow: c.lessons.reviewed, background: "var(--st-mastered)" }} />
-                        )}
-                        {c.lessons.done > 0 && (
-                          <div style={{ flexGrow: c.lessons.done, background: "var(--st-ready)" }} />
-                        )}
-                        {c.lessons.total - c.lessons.done - c.lessons.reviewed > 0 && (
-                          <div
-                            style={{
-                              flexGrow: c.lessons.total - c.lessons.done - c.lessons.reviewed,
-                              background: "var(--hover)",
-                            }}
-                          />
-                        )}
-                      </div>
-                      <span className="text-[10px] tabular-nums text-muted">
-                        {c.lessons.done + c.lessons.reviewed}/{c.lessons.total}
-                      </span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
+          <FriendCard
+            key={f.uid}
+            f={f}
+            now={now}
+            onCopy={() => navigator.clipboard?.writeText(f.uid)}
+            onRemove={() => confirmRemove(f.uid, f.name)}
+          />
         ))}
       </div>
     </div>
@@ -409,5 +313,225 @@ function FriendMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => 
         </>
       )}
     </Popover>
+  );
+}
+
+const DAY_MS = 86_400_000;
+
+/** "Active today 13:45", "Last active Sat 13:45", or a date once it's more than a week ago. */
+function lastActive(iso: string, now: number) {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (todayISO(at) === todayISO(new Date(now))) return `Active today ${time}`;
+  if (now - at.getTime() < 6 * DAY_MS)
+    return `Last active ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
+  return `Last active ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+}
+
+/** Whole days from today to an ISO date. */
+function daysUntil(date: string) {
+  const a = new Date(todayISO() + "T12:00").getTime();
+  const b = new Date(date + "T12:00").getTime();
+  return Math.round((b - a) / DAY_MS);
+}
+
+/** One thin progress bar: gold for mastered / reviewed, green for ready / done, the rest is the track. */
+function ProgressBar({ gold, green, total }: { gold: number; green: number; total: number }) {
+  const pct = (n: number) => `${total > 0 ? Math.min(100, (n / total) * 100) : 0}%`;
+  return (
+    <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
+      <div style={{ width: pct(gold), background: "var(--st-mastered)" }} />
+      <div style={{ width: pct(green), background: "var(--st-ready)" }} />
+    </div>
+  );
+}
+
+function Metric({
+  label,
+  gold,
+  green,
+  total,
+  title,
+}: {
+  label: string;
+  gold: number;
+  green: number;
+  total: number;
+  title: string;
+}) {
+  return (
+    <div className="flex items-center gap-2.5 text-[11px] text-muted" title={title}>
+      <span className="w-14 shrink-0">{label}</span>
+      <div className="min-w-0 flex-1">
+        <ProgressBar gold={gold} green={green} total={total} />
+      </div>
+      <span className="w-11 shrink-0 text-right tabular-nums">
+        <span className={gold + green >= total ? "font-medium text-text" : ""}>{gold + green}</span>/{total}
+      </span>
+    </div>
+  );
+}
+
+const EXAMS_SHOWN = 3;
+
+/** A friend's card: who they are, what they're up to, their next exams, and how far each course is. */
+function FriendCard({
+  f,
+  now,
+  onCopy,
+  onRemove,
+}: {
+  f: PublicProfile;
+  now: number;
+  onCopy: () => void;
+  onRemove: () => void;
+}) {
+  const [allExams, setAllExams] = useState(false);
+  const studying = isStudying(f, now);
+  const mins = studying ? Math.max(0, Math.floor((now - new Date(f.studying!.since).getTime()) / 60000)) : 0;
+  const today = todayISO();
+  const exams = (f.exams ?? [])
+    .filter((e) => e.date >= today)
+    .sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
+  const shownExams = allExams ? exams : exams.slice(0, EXAMS_SHOWN);
+  const next = exams[0] ? daysUntil(exams[0].date) : null;
+
+  return (
+    <section className="card flex flex-col p-0">
+      {/* Who */}
+      <div className="flex items-center gap-3 p-4 pb-3">
+        <span className="relative shrink-0">
+          <Avatar p={f} size={40} />
+          {studying && (
+            <span
+              className="absolute -right-0.5 -bottom-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)]"
+              title="Studying now"
+            />
+          )}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold">{f.name}</div>
+          {studying ? (
+            <div className="flex min-w-0 items-center gap-1 text-xs" style={{ color: "var(--st-ready-fg)" }}>
+              <span className="shrink-0 font-medium">{mins < 1 ? "Just started" : `${formatMinutes(mins)} studying`}</span>
+              {f.studying!.course && <span className="truncate opacity-80">· {f.studying!.course}</span>}
+            </div>
+          ) : (
+            <div className="truncate text-xs text-muted">{lastActive(f.updated_at, now)}</div>
+          )}
+        </div>
+        {f.streak > 0 && (
+          <span
+            className="flex shrink-0 items-center gap-1 rounded-full bg-hover px-2 py-0.5 text-xs font-medium tabular-nums"
+            title={`${f.streak}-day streak`}
+          >
+            <Flame size={12} color="var(--st-mastered)" /> {f.streak}
+          </span>
+        )}
+        <FriendMenu onCopy={onCopy} onRemove={onRemove} />
+      </div>
+
+      {/* Exams */}
+      {exams.length > 0 && (
+        <div className="border-t border-line px-4 py-3">
+          <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+            <CalendarClock size={12} /> Exams
+            <span className="flex-1" />
+            {next !== null && (
+              <span
+                className="rounded-full px-1.5 py-px text-[10px] font-semibold tracking-normal normal-case"
+                style={
+                  next <= 7
+                    ? { background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }
+                    : { background: "var(--hover)" }
+                }
+              >
+                {next === 0 ? "Next one today" : next === 1 ? "Next one tomorrow" : `Next in ${next} days`}
+              </span>
+            )}
+          </div>
+          <ul className="flex flex-col">
+            {shownExams.map((e, i) => {
+              // Older profiles don't send the icon: borrow it from their course with the same name.
+              const icon = e.icon || f.courses.find((c) => c.name === e.course)?.icon;
+              const d = new Date(e.date + "T12:00");
+              return (
+                <li key={e.date + e.course + i} className="flex items-center gap-2.5 py-1 text-sm">
+                  <span className="w-12 shrink-0 text-xs tabular-nums text-muted">
+                    {d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                  </span>
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    {icon && <Icon value={icon} size={13} className="shrink-0 text-muted" />}
+                    <span className="truncate" title={e.course}>
+                      {e.course}
+                    </span>
+                  </span>
+                  {e.time && <span className="shrink-0 text-xs tabular-nums text-muted">{e.time}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {exams.length > EXAMS_SHOWN && (
+            <button
+              className="mt-1 text-xs text-muted hover:text-text"
+              onClick={() => setAllExams((v) => !v)}
+            >
+              {allExams ? "Show fewer" : `+${exams.length - EXAMS_SHOWN} more`}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Courses */}
+      <div className="flex flex-col gap-3 border-t border-line px-4 py-3.5">
+        {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
+        {f.courses.map((c) => {
+          const hasChapters = c.total > 0;
+          const hasLessons = !!c.lessons && c.lessons.total > 0;
+          const done =
+            (hasChapters && c.ready + c.mastered >= c.total ? 1 : 0) +
+            (hasLessons && c.lessons!.done + c.lessons!.reviewed >= c.lessons!.total ? 1 : 0);
+          const complete = done > 0 && done === Number(hasChapters) + Number(hasLessons);
+          return (
+            <div key={c.name}>
+              <div className="mb-1 flex items-start gap-2 text-sm">
+                <Icon value={c.icon} size={14} className="mt-[3px] shrink-0" />
+                <span className="line-clamp-2 min-w-0 flex-1 leading-snug font-medium" title={c.name}>
+                  {c.name}
+                </span>
+                {complete && <Check size={14} className="mt-[3px] shrink-0" color="var(--st-ready)" aria-label="Done" />}
+              </div>
+              {hasChapters || hasLessons ? (
+                <div className="flex flex-col gap-1 pl-[22px]">
+                  {hasChapters && (
+                    <Metric
+                      label="Chapters"
+                      gold={c.mastered}
+                      green={c.ready}
+                      total={c.total}
+                      title={`${c.mastered} mastered, ${c.ready} ready, ${c.total - c.ready - c.mastered} to do`}
+                    />
+                  )}
+                  {hasLessons && (
+                    <Metric
+                      label="Lessons"
+                      gold={c.lessons!.reviewed}
+                      green={c.lessons!.done}
+                      total={c.lessons!.total}
+                      title={`${c.lessons!.reviewed} reviewed, ${c.lessons!.done} done, ${
+                        c.lessons!.total - c.lessons!.done - c.lessons!.reviewed
+                      } to go`}
+                    />
+                  )}
+                </div>
+              ) : (
+                <p className="pl-[22px] text-[11px] text-muted">Nothing to track yet</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }
