@@ -107,7 +107,8 @@ interface DataApi extends State {
   /** Saves study time. `efficiency` is your own 0-100 rating, if you gave one. */
   addSession: (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
-  setStudying: (info: { courseId: string | null; until: Date } | null) => void;
+  /** since: when you started (counting earlier stretches of a paused timer); default now. */
+  setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
   importSharedCourse: (
     code: string,
@@ -1184,12 +1185,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // ---------- Social ----------
   const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
-  const setStudying = useCallback((info: { courseId: string | null; until: Date } | null) => {
+  const setStudying = useCallback((info: { courseId: string | null; until: Date; since?: Date } | null) => {
     if (!info) return setStudyingState(null);
     const course = stateRef.current.courses.find((c) => c.id === info.courseId);
     setStudyingState({
       course: course?.name ?? null,
-      since: new Date().toISOString(),
+      since: (info.since ?? new Date()).toISOString(),
       until: info.until.toISOString(),
     });
   }, []);

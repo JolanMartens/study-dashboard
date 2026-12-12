@@ -209,7 +209,8 @@ export default function FriendsPage() {
           <h2 className="mb-2 font-semibold">Studying right now</h2>
           <div className="flex flex-wrap gap-2">
             {studyingNow.map((f) => {
-              const left = Math.max(0, Math.round((new Date(f.studying!.until).getTime() - now) / 60000));
+              // How long they've been at it since they started their Pomodoro or stopwatch.
+              const mins = Math.max(0, Math.floor((now - new Date(f.studying!.since).getTime()) / 60000));
               return (
                 <div key={f.uid} className="card flex items-center gap-3 px-3 py-2">
                   <span className="relative">
@@ -219,7 +220,8 @@ export default function FriendsPage() {
                   <span className="text-sm">
                     <span className="font-medium">{f.name}</span>
                     <span className="block text-xs text-muted">
-                      {f.studying!.course ?? "Focusing"} · {left} min left
+                      {f.studying!.course ?? "Focusing"} ·{" "}
+                      {mins < 1 ? "just started" : `${formatMinutes(mins)} studying`}
                     </span>
                   </span>
                 </div>

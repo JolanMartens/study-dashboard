@@ -256,7 +256,13 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     setState((s) => {
       if (s.endsAt) return s;
       const endsAt = Date.now() + s.remaining * 1000;
-      if (s.phase === "focus") setStudying({ courseId: s.courseId, until: new Date(endsAt) });
+      // Friends see how long you've been studying: a resumed block counts the minutes before the pause.
+      if (s.phase === "focus")
+        setStudying({
+          courseId: s.courseId,
+          until: new Date(endsAt),
+          since: new Date(Date.now() - Math.max(0, minutesFor("focus") * 60 - s.remaining) * 1000),
+        });
       return {
         ...s,
         endsAt,
@@ -264,7 +270,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       };
     });
     setNow(Date.now());
-  }, [setStudying]);
+  }, [setStudying, minutesFor]);
 
   const pause = useCallback(() => {
     setStudying(null);
@@ -293,7 +299,11 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     setSw((s) => ({ ...s, startedAt: t }));
     setNow(t);
     // Friends see you studying; refreshed when you pause or stop.
-    setStudying({ courseId: stateRef.current.courseId, until: new Date(t + 4 * 3600000) });
+    setStudying({
+      courseId: stateRef.current.courseId,
+      until: new Date(t + 4 * 3600000),
+      since: new Date(t - swRef.current.acc),
+    });
   }, [setStudying]);
   const swPause = useCallback(() => {
     const s = swRef.current;
