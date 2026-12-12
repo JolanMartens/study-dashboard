@@ -805,17 +805,49 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
       <iframe
-        src={cfg.url}
+        src={toEmbedUrl(cfg.url)}
         title={cfg.title || "Embedded page"}
         className="block w-full border-0"
         style={{ height: cfg.height ?? 300 }}
         sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
         loading="lazy"
-        referrerPolicy="no-referrer"
+        // YouTube refuses to play without knowing which site embeds it (error 153), so send our origin.
+        referrerPolicy="strict-origin-when-cross-origin"
       />
     </div>
   );
+}
+
+/** A YouTube link (watch, youtu.be, shorts, live, embed, playlist) as its embeddable address. */
+function youtubeEmbed(url: URL): string | null {
+  const host = url.hostname.replace(/^(www|m|music)\./, "");
+  const isYt = host === "youtube.com" || host === "youtube-nocookie.com";
+  if (!isYt && host !== "youtu.be") return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  let id: string | null = null;
+  if (host === "youtu.be") id = parts[0] ?? null;
+  else if (url.searchParams.get("v")) id = url.searchParams.get("v");
+  else if (["shorts", "live", "embed", "v"].includes(parts[0]) && parts[1] && parts[1] !== "videoseries") id = parts[1];
+  const list = url.searchParams.get("list");
+  const params = new URLSearchParams();
+  // Start time: ?t=90, ?t=1m30s or ?start=90
+  const t = url.searchParams.get("t") ?? url.searchParams.get("start");
+  if (t) {
+    const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/.exec(t);
+    const secs = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
+    if (secs > 0) params.set("start", String(secs));
+  }
+  if (id && /^[\w-]{6,}$/.test(id)) {
+    if (list) params.set("list", list);
+    const q = params.toString();
+    return `https://www.youtube-nocookie.com/embed/${id}${q ? `?${q}` : ""}`;
+  }
+  if (list) {
+    params.set("list", list);
+    return `https://www.youtube-nocookie.com/embed/videoseries?${params}`;
+  }
+  return null;
 }
 
 /** Turns normal share links into their embeddable version where we know how. */
@@ -828,11 +860,10 @@ function toEmbedUrl(raw: string) {
   } catch {
     return s;
   }
-  if (url.hostname.includes("youtube.com") && url.searchParams.get("v"))
-    return `https://www.youtube-nocookie.com/embed/${url.searchParams.get("v")}`;
-  if (url.hostname === "youtu.be") return `https://www.youtube-nocookie.com/embed${url.pathname}`;
+  const yt = youtubeEmbed(url);
+  if (yt) return yt;
   if (url.hostname === "open.spotify.com" && !url.pathname.startsWith("/embed"))
-    return `https://open.spotify.com/embed${url.pathname}`;
+    return `https://open.spotify.com/embed${url.pathname.replace(/^\/intl-[a-z]{2}(-[a-z]{2})?/i, "")}`;
   return url.toString();
 }
 
@@ -865,7 +896,7 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
         />
       </Field>
       <p className="text-xs text-muted">
-        Spotify and YouTube links are converted automatically. Some sites (like Google or Toledo) don&apos;t allow being
+        Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted automatically. Some sites (like Google or Toledo) don&apos;t allow being
         shown inside other pages; for those, use a link button instead.
       </p>
     </div>

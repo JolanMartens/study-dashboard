@@ -25,6 +25,7 @@ export type WidgetType =
   | "habits"
   | "reading"
   | "ambient"
+  | "lofi"
   | "todayplan"
   | "exams"
   | "friends"
@@ -435,6 +436,7 @@ export interface WidgetConfigs {
   habits: { title?: string; habits?: Habit[]; log?: Record<string, string[]>; days?: number };
   reading: { title?: string; books?: Book[]; showFinished?: boolean };
   ambient: { title?: string };
+  lofi: { title?: string };
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number; /** Room and time under each exam (default on). */ showDetails?: boolean };
   /** Empty or missing examIds means just the next exam. */

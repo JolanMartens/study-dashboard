@@ -44,6 +44,7 @@ import {
   NotebookPen,
   Plus,
   Quote,
+  Radio,
   Settings2,
   Target,
   Timer,
@@ -60,6 +61,7 @@ import { shrinkImage } from "@/lib/image";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
+import { LofiWidget } from "../focus/Lofi";
 import { ClassesWidget } from "./ClassesWidget";
 import {
   CountEditor,
@@ -216,6 +218,12 @@ const WIDGET_TYPES: {
     label: "Focus sounds",
     icon: Headphones,
     hint: "Rain, waves, fire, noise",
+  },
+  {
+    type: "lofi",
+    label: "Lofi radio",
+    icon: Radio,
+    hint: "Live lofi beats, a new station any time",
   },
   {
     type: "todayplan",
@@ -383,7 +391,7 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
 /** The Add widget menu, grouped so 24 widgets are easy to scan, with a search box. */
 const WIDGET_GROUPS: { label: string; types: WidgetType[] }[] = [
   { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
-  { label: "Focus & friends", types: ["pomodoro", "goal", "streak", "weekly", "ambient", "friends"] },
+  { label: "Focus & friends", types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "friends"] },
   { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
   { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
 ];
@@ -745,6 +753,8 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
       return <ReadingWidget widget={widget} onEdit={onEdit} />;
     case "ambient":
       return <AmbientWidget widget={widget} />;
+    case "lofi":
+      return <LofiWidget widget={widget} />;
     case "todayplan":
       return <TodayPlanWidget widget={widget} />;
     case "exams":
@@ -1013,6 +1023,7 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "reading":
       return <ReadingEditor widget={widget} />;
     case "ambient":
+    case "lofi":
       return <TitleEditor widget={widget} onDone={onDone} />;
     case "todayplan":
       return <TodayPlanEditor widget={widget} />;

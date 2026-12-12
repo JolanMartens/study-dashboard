@@ -133,6 +133,12 @@ export default function PrivacyPolicyPage() {
             embed widget yourself. That provider then loads in your browser and its own privacy policy applies. YouTube
             videos use the privacy-enhanced youtube-nocookie.com address.
           </li>
+          <li>
+            <strong>Lofi radio</strong>: only if you add the lofi radio widget. Your browser asks the open Radio Browser
+            directory (radio-browser.info) for a list of lofi stations, and when you press play it streams straight from
+            that station&apos;s server, which sees your IP address like any website does. Nothing about you is sent to
+            them by studydough.
+          </li>
         </ul>
         <p>
           Some of these companies may process data outside the European Economic Area, for example in the United States.
