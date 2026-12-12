@@ -72,6 +72,8 @@ export interface Profile {
   plan_review_day?: boolean;
   plan_hide_weekends?: boolean;
   plan_dim_done?: boolean;
+  /** Plan settings: estimated time on planner blocks (picker, badges, day totals). Default on. */
+  plan_est?: boolean;
   /** What the exam planner works with. Default: chapters. */
   plan_what?: "chapters" | "lessons" | "both";
   /** My Day: show tasks this many days before they're due (-1 = never). Default 1. */

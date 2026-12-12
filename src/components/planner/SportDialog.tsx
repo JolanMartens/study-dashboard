@@ -85,7 +85,9 @@ export function EstPicker({
             }}
             aria-pressed={value === c}
             className={`rounded-md border py-1 tabular-nums ${
-              value === c ? "border-accent bg-hover font-semibold" : "border-line text-muted hover:bg-hover hover:text-text"
+              value === c
+                ? "border-accent bg-hover font-semibold"
+                : "border-line text-muted hover:bg-hover hover:text-text"
             }`}
           >
             {formatEst(c)}
@@ -133,6 +135,12 @@ export function EstPicker({
   );
 }
 
+/** Plan settings: whether estimated time shows up in the planners (default on). */
+export function useShowEst() {
+  const { profile } = useData();
+  return profile?.plan_est !== false;
+}
+
 /** The little "⏱ 45m" label for a block with an estimate. */
 export function EstBadge({ minutes, className = "" }: { minutes: number; className?: string }) {
   return (
@@ -157,10 +165,11 @@ export function SportDialog({
   onClose: () => void;
 }) {
   const { insert, update } = useData();
+  const showEst = useShowEst();
   const [title, setTitle] = useState(block?.text ?? "");
   const [note, setNote] = useState(block?.note ?? "");
   const [icon, setIcon] = useState(block?.icon ?? DEFAULT_SPORT_ICON);
-  const [est, setEst] = useState<number | null>(block?.est ?? 60);
+  const [est, setEst] = useState<number | null>(block?.est ?? (showEst ? 60 : null));
   const day = new Date(date + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 
   const save = () => {
@@ -226,10 +235,14 @@ export function SportDialog({
         maxLength={500}
         onChange={(e) => setNote(e.target.value)}
       />
-      <div className="mb-5">
-        <div className="mb-1 text-sm font-medium">Estimated time</div>
-        <EstPicker value={est} onChange={setEst} />
-      </div>
+      {showEst ? (
+        <div className="mb-5">
+          <div className="mb-1 text-sm font-medium">Estimated time</div>
+          <EstPicker value={est} onChange={setEst} />
+        </div>
+      ) : (
+        <div className="mb-5" />
+      )}
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={onClose}>
           Cancel

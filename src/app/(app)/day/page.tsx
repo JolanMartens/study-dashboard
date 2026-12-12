@@ -32,7 +32,14 @@ import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/da
 import { ANIMALS } from "@/components/day/Bunny";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { LESSON_DRAG, SPORT_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
-import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SportDialog, sportColor } from "@/components/planner/SportDialog";
+import {
+  DEFAULT_SPORT_ICON,
+  EstBadge,
+  EstPicker,
+  SportDialog,
+  sportColor,
+  useShowEst,
+} from "@/components/planner/SportDialog";
 import { formatEst } from "@/lib/stats";
 import { useFestive } from "@/components/festive/Festive";
 import { isItemDone, useDayItems, type DayItem } from "@/components/day/useDayItems";
@@ -187,7 +194,7 @@ function Today() {
                   : "All done for today. Nice work."
                 : `${all.length - done} to go`}
           </span>
-          {(estStudy > 0 || estSport > 0) && (
+          {profile?.plan_est !== false && (estStudy > 0 || estSport > 0) && (
             <span className="flex items-center gap-1" title="Estimated time for what's left">
               <Clock size={11} />
               {estStudy > 0 && `~${formatEst(estStudy)} of study left`}
@@ -283,6 +290,7 @@ function Row({ item, date }: { item: Item; date: string }) {
 function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
   const { courses, chapters, lessons, toggleBlockDone, update, remove } = useData();
   const [editing, setEditing] = useState(false);
+  const showEst = useShowEst();
   const course = courses.find((c) => c.id === b.course_id);
   const chapter = chapters.find((c) => c.id === b.chapter_id);
   const lesson = lessons.find((l) => l.id === b.lesson_id);
@@ -320,32 +328,34 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
           }}
         />
       )}
-      <Popover
-        width={300}
-        align="right"
-        trigger={({ toggle }) =>
-          b.est != null ? (
-            <button onClick={toggle} className="rounded px-1 text-xs text-muted hover:bg-hover hover:text-text">
-              <EstBadge minutes={b.est} />
-            </button>
-          ) : (
-            <button
-              onClick={toggle}
-              className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-              title="How long will it take?"
-            >
-              <Clock size={13} />
-            </button>
-          )
-        }
-      >
-        {() => (
-          <div className="p-2 text-sm">
-            <div className="mb-1.5 font-medium">Estimated time</div>
-            <EstPicker value={b.est} onChange={(est) => update("blocks", b.id, { est })} />
-          </div>
-        )}
-      </Popover>
+      {showEst && (
+        <Popover
+          width={300}
+          align="right"
+          trigger={({ toggle }) =>
+            b.est != null ? (
+              <button onClick={toggle} className="rounded px-1 text-xs text-muted hover:bg-hover hover:text-text">
+                <EstBadge minutes={b.est} />
+              </button>
+            ) : (
+              <button
+                onClick={toggle}
+                className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
+                title="How long will it take?"
+              >
+                <Clock size={13} />
+              </button>
+            )
+          }
+        >
+          {() => (
+            <div className="p-2 text-sm">
+              <div className="mb-1.5 font-medium">Estimated time</div>
+              <EstPicker value={b.est} onChange={(est) => update("blocks", b.id, { est })} />
+            </div>
+          )}
+        </Popover>
+      )}
       {sport && (
         <button
           className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"

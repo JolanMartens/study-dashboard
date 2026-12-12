@@ -12,6 +12,7 @@ import {
   ChevronRight,
   Compass,
   Download,
+  CalendarClock,
   ExternalLink,
   FlaskConical,
   GraduationCap,
@@ -261,6 +262,7 @@ export default function SettingsPage() {
             </Group>
 
             <TimerSection />
+            <PlanSection />
 
             <ElsewhereSection />
 
@@ -371,6 +373,7 @@ const GROUPS = [
   ["dashboard", "Layout", LayoutDashboard],
   ["courses", "Courses & tasks", BookOpen],
   ["timer", "Timer", Timer],
+  ["plan", "Plan settings", CalendarClock],
   ["elsewhere", "On other pages", ExternalLink],
   ["start", "Getting started", Compass],
   ["privacy", "Privacy", ShieldCheck],
@@ -656,6 +659,31 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         <Trash2 size={14} />
       </button>
     </div>
+  );
+}
+
+/**
+ * Plan settings: how the week planner (My Day) and the exam planner treat time.
+ * One Row per setting, so more time settings can slot in here later.
+ */
+function PlanSection() {
+  const { profile, setProfile } = useData();
+  return (
+    <Group id="plan" title="Plan settings">
+      <Row
+        title="Estimated time"
+        keywords="estimate duration minutes hours planner exam plan my day how long"
+        help="Say how long a planned block will take, in My Day and the exam planner."
+        more="Turning it off hides the time picker, the little clock labels on blocks and the day totals. Times you already set are kept and come back when you turn it on again."
+      >
+        <Toggle
+          on={profile?.plan_est !== false}
+          onChange={(v) => setProfile({ plan_est: v })}
+          label="Show estimated time"
+          hint="When you add a block, and on the blocks in your plan."
+        />
+      </Row>
+    </Group>
   );
 }
 

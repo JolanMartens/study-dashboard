@@ -33,7 +33,15 @@ import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { formatEst } from "@/lib/stats";
-import { DEFAULT_SPORT_ICON, EstBadge, EstPicker, SPORT_COLOR, SportDialog, sportColor } from "./SportDialog";
+import {
+  DEFAULT_SPORT_ICON,
+  EstBadge,
+  EstPicker,
+  SPORT_COLOR,
+  SportDialog,
+  sportColor,
+  useShowEst,
+} from "./SportDialog";
 
 /**
  * The planner grid, shared by the exam planner and the week planner (My Day).
@@ -296,6 +304,7 @@ export function DayModal({
 }) {
   const { exams, courses, profile, setProfile } = useData();
   const blocks = usePlanBlocks();
+  const showEst = useShowEst();
   const dayExams = exams.filter((e) => e.date === date);
   const ex = examColors(profile?.plan_exam_color);
   const weekdayRest = restWeekdays(profile).includes(new Date(date + "T12:00").getDay());
@@ -326,8 +335,8 @@ export function DayModal({
         <span className="ml-1">
           {total.length} {total.length === 1 ? "block" : "blocks"} planned
           {total.length > 0 && `, ${total.filter((b) => b.done).length} done`}
-          {estStudy > 0 && ` · ~${formatEst(estStudy)} study`}
-          {estSport > 0 && ` · ~${formatEst(estSport)} sport`}
+          {showEst && estStudy > 0 && ` · ~${formatEst(estStudy)} study`}
+          {showEst && estSport > 0 && ` · ~${formatEst(estSport)} sport`}
         </span>
         <label
           className="ml-auto flex items-center gap-1.5 text-sm"
@@ -384,6 +393,7 @@ export function DayModal({
 export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[] }) {
   const { courses, chapters, lessons, exams, update, remove, toggleBlockDone } = useData();
   const [editing, setEditing] = useState(false);
+  const showEst = useShowEst();
   const sport = block.kind === "sport";
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
@@ -440,10 +450,12 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               );
             })()}
         </div>
-        <div className="mt-2 text-xs text-muted">
-          <div className="mb-1">Estimated time</div>
-          <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
-        </div>
+        {showEst && (
+          <div className="mt-2 text-xs text-muted">
+            <div className="mb-1">Estimated time</div>
+            <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
+          </div>
+        )}
       </div>
       {sport && (
         <button className="icon-btn" title="Edit" onClick={() => setEditing(true)}>
@@ -492,6 +504,7 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
   const { courses, chapters, lessons, remove, toggleBlockDone, profile } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const fade = block.done && profile?.plan_dim_done !== false;
+  const showEst = profile?.plan_est !== false;
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
@@ -543,7 +556,7 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
         </button>
         <div
           className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
-          title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
+          title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
         >
           <div className={`font-medium ${compact ? "truncate" : ""}`}>
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
@@ -554,7 +567,7 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
           {course && block.kind !== "custom" && !sport && !compact && (
             <div className="truncate opacity-75">{course.name}</div>
           )}
-          {block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
+          {showEst && block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
         </div>
         <button
           onPointerDown={(e) => e.stopPropagation()}
@@ -657,6 +670,7 @@ function AddPanel({
 }) {
   const { exams, courses, chapters, lessons, insert, profile } = useData();
   const kind = usePlanKind();
+  const showEst = useShowEst();
   // The week planner can always use chapters and lessons; the exam planner follows "What can I plan?".
   const what = kind === "week" ? "both" : (profile?.plan_what ?? "chapters");
   const examCourseIds = [...new Set(exams.map((e) => e.course_id).filter(Boolean))] as string[];
@@ -818,9 +832,7 @@ function AddPanel({
             >
               {review ? "Review" : "Study"}
             </span>
-            <span className="min-w-0 flex-1 truncate">
-              {targetLabel ?? (ownTask ? "Own task" : "Whole course")}
-            </span>
+            <span className="min-w-0 flex-1 truncate">{targetLabel ?? (ownTask ? "Own task" : "Whole course")}</span>
             <ChevronRight size={15} className="shrink-0 text-muted" />
           </button>
         </div>
@@ -850,14 +862,16 @@ function AddPanel({
         />
       )}
 
-      <div className="border-t border-line pt-2.5">
-        <div className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
-          <Clock size={14} className="self-center text-muted" />
-          Estimated time
-          <span className="text-xs font-normal text-muted">optional</span>
+      {showEst && (
+        <div className="border-t border-line pt-2.5">
+          <div className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
+            <Clock size={14} className="self-center text-muted" />
+            Estimated time
+            <span className="text-xs font-normal text-muted">optional</span>
+          </div>
+          <EstPicker value={est} onChange={setEst} compact />
         </div>
-        <EstPicker value={est} onChange={setEst} compact />
-      </div>
+      )}
 
       <button className="btn btn-primary justify-center py-1.5" onClick={add}>
         <Plus size={14} /> Add to plan
