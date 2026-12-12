@@ -63,11 +63,31 @@ interface RoomApi {
   setTask: (task: RoomTask | null) => void;
   /** Done with it: saves the time it took, ticks it off, and you pick the next one. */
   completeTask: () => void;
+  /** What you finished in this room, newest first (kept in this browser, per room). */
+  done: RoomDone[];
+}
+
+/** One thing you completed in a study room, for the "Done in this room" timeline. */
+export interface RoomDone {
+  label: string;
+  courseId: string | null;
+  minutes: number;
+  /** When you pressed Complete (ms). */
+  at: number;
 }
 
 /** A task, planned block, chapter or lesson you work on in a study room. */
 export type RoomTask = SessionLink & { kind: "task" | "block" | "chapter" | "lesson" };
 const TASK_STORE = "room-task";
+
+function readDone(key: string | null): RoomDone[] {
+  if (!key || typeof localStorage === "undefined") return [];
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "[]");
+  } catch {
+    return [];
+  }
+}
 
 const NEXT_CHAPTER: Record<ChapterStatus, ChapterStatus> = {
   todo: "ready",
@@ -104,6 +124,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
   });
+  // Room time spent on the current task (for the timeline), saved or not.
+  const taskMs = useRef(0);
   const taskRef = useRef(task);
   useEffect(() => {
     taskRef.current = task;
@@ -113,6 +135,16 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     } catch {}
   }, [task]);
   const code = profile?.room_code ?? null;
+  const doneKey = code ? `room-done:${code}` : null;
+  const [doneState, setDoneState] = useState<{ key: string | null; list: RoomDone[] }>({ key: null, list: [] });
+  // The list belongs to the room you're in; read it when you enter one.
+  const done = doneState.key === doneKey ? doneState.list : readDone(doneKey);
+  const setDone = (list: RoomDone[]) => {
+    setDoneState({ key: doneKey, list });
+    try {
+      if (doneKey) localStorage.setItem(doneKey, JSON.stringify(list.slice(0, 100)));
+    } catch {}
+  };
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -125,6 +157,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const a = acc.current;
     const mins = a.ms / 60000;
     acc.current = { ms: 0, since: null };
+    taskMs.current += a.ms;
     const t = taskRef.current;
     if (mins >= 1) saveSession(Math.round(mins), t?.courseId ?? null, "room", t ?? undefined);
   }, [saveSession]);
@@ -331,12 +364,23 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     task,
     setTask(next) {
       splitOff();
+      taskMs.current = 0;
       setTaskState(next);
     },
+    done,
     completeTask() {
       const t = taskRef.current;
       if (!t) return;
-      splitOff();
+      // Everything up to now counts for this one (under a minute isn't saved as a session, but shows here).
+      cut();
+      const since = acc.current.since;
+      flushFocus();
+      acc.current.since = since;
+      setDone([
+        { label: t.label, courseId: t.courseId, minutes: Math.round(taskMs.current / 60000), at: Date.now() },
+        ...done,
+      ]);
+      taskMs.current = 0;
       if (t.kind === "task") {
         const row = tasks.find((x) => x.id === t.itemId);
         if (row && row.status !== "done") setTaskStatus(row, "done");

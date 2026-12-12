@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, Target, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Target, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
-import { studyTasks } from "@/lib/stats";
+import { formatMinutes, studyTasks } from "@/lib/stats";
 import { Icon } from "../Icon";
 import { MenuItem, Popover } from "../ui";
 import { isItemDone, useDayItems } from "../day/useDayItems";
@@ -16,7 +16,21 @@ import { useRoom, type RoomTask } from "./Room";
  * it took and ticks it off, and you pick the next one. The room's timer never stops for this.
  */
 export function RoomTaskPicker() {
-  const { task, setTask, completeTask } = useRoom();
+  const { task, setTask, completeTask, done } = useRoom();
+  // Folded by default, so the room stays calm; remembered in this browser.
+  const [open, setOpenState] = useState(() => {
+    try {
+      return localStorage.getItem("room-done-open") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    try {
+      localStorage.setItem("room-done-open", v ? "1" : "0");
+    } catch {}
+  };
   const { courses, chapters, lessons, tasks, contexts, activeTerm, coursesForTerm } = useData();
   const { all: today } = useDayItems(todayISO());
   const [q, setQ] = useState("");
@@ -167,6 +181,46 @@ export function RoomTaskPicker() {
           </>
         )}
       </div>
+      {done.length > 0 && (
+        <div className="mt-2.5 border-t border-line pt-2">
+          <button
+            className="flex w-full items-center gap-1.5 text-left text-xs text-muted hover:text-text"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+          >
+            <ChevronRight size={13} className={`transition-transform ${open ? "rotate-90" : ""}`} />
+            <span className="font-medium">Done in this room ({done.length})</span>
+            <span className="ml-auto tabular-nums">{formatMinutes(done.reduce((a, d) => a + d.minutes, 0))}</span>
+          </button>
+          {open && (
+            // A timeline going down: newest on top, a line joining the dots.
+            <ol className="relative mt-2 ml-[7px] border-l border-line pl-4">
+              {done.map((d, i) => (
+                <li key={d.at + ":" + i} className="relative pb-2.5 last:pb-0">
+                  <span
+                    className="absolute -left-[23px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-white"
+                    style={{ background: "var(--st-ready)" }}
+                  >
+                    <Check size={9} strokeWidth={3} />
+                  </span>
+                  <div className="flex items-baseline gap-2 text-sm">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      {courses.find((c) => c.id === d.courseId) && (
+                        <Icon value={courses.find((c) => c.id === d.courseId)!.icon} size={12} />
+                      )}
+                      <span className="truncate">{d.label}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">
+                      {d.minutes ? formatMinutes(d.minutes) : "< 1 min"} ·{" "}
+                      {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
     </div>
   );
 }
