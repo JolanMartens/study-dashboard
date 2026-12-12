@@ -11,6 +11,7 @@ import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
+import { useVideoSlot } from "./VideoHost";
 
 // =====================================================================
 // Quick notes: a scratchpad that saves itself
@@ -802,24 +803,35 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
     );
   }
   const src = toEmbedUrl(cfg.url);
+  const youtube = isYoutubeEmbed(src);
   // A YouTube video without a height of its own fits the widget's width at 16:9, like the player itself.
-  const fit = !cfg.height && isYoutubeEmbed(src);
+  const size: React.CSSProperties = youtube && !cfg.height ? { aspectRatio: "16 / 9" } : { height: cfg.height ?? 300 };
   return (
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
-      <iframe
-        src={src}
-        title={cfg.title || "Embedded page"}
-        className="block w-full border-0"
-        style={fit ? { aspectRatio: "16 / 9", height: "auto" } : { height: cfg.height ?? 300 }}
-        sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
-        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-        loading="lazy"
-        // YouTube refuses to play without knowing which site embeds it (error 153), so send our origin.
-        referrerPolicy="strict-origin-when-cross-origin"
-      />
+      {youtube ? (
+        <VideoSlot id={widget.id} src={src} title={cfg.title || "YouTube video"} style={size} />
+      ) : (
+        <iframe
+          src={src}
+          title={cfg.title || "Embedded page"}
+          className="block w-full border-0"
+          style={size}
+          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          loading="lazy"
+          // YouTube refuses to play without knowing which site embeds it (error 153), so send our origin.
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      )}
     </div>
   );
+}
+
+/** YouTube videos play from the app-wide player (so they keep going on other pages); this is where it shows. */
+function VideoSlot({ id, src, title, style }: { id: string; src: string; title: string; style: React.CSSProperties }) {
+  const ref = useVideoSlot(id, src, title);
+  return <div ref={ref} className="block w-full bg-black" style={style} />;
 }
 
 /** A YouTube link (watch, youtu.be, shorts, live, embed, playlist) as its embeddable address. */
