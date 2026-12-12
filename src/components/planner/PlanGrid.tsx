@@ -365,7 +365,9 @@ export function SlotArea({
   return (
     <div
       ref={setNodeRef}
-      className={`group/cell flex min-h-7 flex-auto flex-col gap-1 rounded-md p-0.5 ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
+      // Only the last part of the day stretches to the bottom of the cell, so the next part sits
+      // right under the blocks above it instead of halfway down a tall day.
+      className={`group/cell flex min-h-7 flex-col gap-1 rounded-md p-0.5 ${slot === slots - 1 ? "flex-auto" : ""} ${isOver ? "bg-hover ring-1 ring-accent" : ""}`}
     >
       {name && (
         <div className="flex items-center justify-between px-0.5 text-[10px] uppercase tracking-wide text-muted">
