@@ -483,6 +483,8 @@ export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Ch
   if (b.kind === "sport") return b.text || "Sport";
   if (chapter) return chapter.title;
   if (lesson) return lesson.title;
+  // Your own task for the course (exercises, old exams…).
+  if (b.text) return b.text;
   return course ? "Whole course" : "Chapter";
 }
 
@@ -572,7 +574,12 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
 }
 
 /** What the plus menu adds for a course: the whole course, one chapter or one lesson. */
-type AddTarget = { type: "whole" } | { type: "chapter"; id: string } | { type: "lesson"; id: string };
+/** "task": your own task for the course (exercises, old exams…), not tied to a chapter or lesson. */
+type AddTarget =
+  | { type: "whole" }
+  | { type: "task" }
+  | { type: "chapter"; id: string }
+  | { type: "lesson"; id: string };
 /** The plus menu remembers your last pick on this device (no saves to your account needed). */
 const ADD_LAST = "plan-add-last";
 type AddLast = { courseId?: string; review?: boolean; lessons?: boolean; target?: AddTarget };
@@ -673,7 +680,8 @@ function AddPanel({
     // After "Chapter 1" you probably plan "Chapter 2" next.
     let target: AddTarget = { type: "whole" };
     const t = last.target;
-    if (t && t.type !== "whole" && courseId === last.courseId) {
+    if (t?.type === "task" && courseId === last.courseId) target = t;
+    else if (t && t.type !== "whole" && t.type !== "task" && courseId === last.courseId) {
       const list: { id: string }[] = t.type === "chapter" ? chaptersOf(courseId) : lessonsOf(courseId);
       const i = list.findIndex((x) => x.id === t.id);
       if (i >= 0) target = { type: t.type, id: (list[i + 1] ?? list[i]).id };
@@ -707,13 +715,15 @@ function AddPanel({
         ? lessons.find((l) => l.id === target.id)?.title
         : null;
 
-  const targetKey = target.type === "whole" ? "" : `${target.type}:${target.id}`;
+  const targetKey = target.type === "whole" || target.type === "task" ? "" : `${target.type}:${target.id}`;
   const goal = goalPick.key === targetKey ? goalPick.goal : null;
   const goalChapter = target.type === "chapter" ? chapters.find((c) => c.id === target.id) : undefined;
   const goalLesson = target.type === "lesson" ? lessons.find((l) => l.id === target.id) : undefined;
 
+  const ownTask = !other && target.type === "task";
+
   const add = () => {
-    if (other && !text.trim()) return textRef.current?.focus();
+    if ((other || ownTask) && !text.trim()) return textRef.current?.focus();
     insert("blocks", {
       date,
       slot,
@@ -727,6 +737,7 @@ function AddPanel({
         : {
             course_id: courseId,
             kind: review ? ("review" as const) : ("study" as const),
+            ...(ownTask && { text: text.trim() }),
             ...(target.type === "chapter" && { chapter_id: target.id }),
             ...(target.type === "lesson" && { lesson_id: target.id }),
             ...(goal && (goalChapter || goalLesson) && { goal }),
@@ -737,7 +748,7 @@ function AddPanel({
         courseId,
         review,
         lessons: pickLessons,
-        target: targetLabel ? target : { type: "whole" },
+        target: targetLabel || target.type === "task" ? target : { type: "whole" },
       };
       localStorage.setItem(ADD_LAST, JSON.stringify(last));
     } catch {}
@@ -745,7 +756,7 @@ function AddPanel({
   };
 
   const pickCourse = (id: string) => {
-    if (id !== courseId) setTarget({ type: "whole" });
+    if (id !== courseId) setTarget((t) => (t.type === "task" ? t : { type: "whole" }));
     setCourseId(id);
     // Straight on to the chapter (or to typing what else you'll do).
     if (id === OTHER) {
@@ -807,9 +818,26 @@ function AddPanel({
             >
               {review ? "Review" : "Study"}
             </span>
-            <span className="min-w-0 flex-1 truncate">{targetLabel ?? "Whole course"}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {targetLabel ?? (ownTask ? "Own task" : "Whole course")}
+            </span>
             <ChevronRight size={15} className="shrink-0 text-muted" />
           </button>
+        </div>
+      )}
+
+      {ownTask && (
+        <div>
+          <div className="mb-1 text-xs font-medium text-muted">What will you do?</div>
+          <input
+            ref={textRef}
+            autoFocus
+            className="input py-1.5 text-sm"
+            placeholder="e.g. Exercises, old exams… (Enter adds)"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
         </div>
       )}
 
@@ -913,6 +941,20 @@ function AddPanel({
             >
               <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
               <span className="min-w-0 flex-1 truncate">{review ? "Review the whole course" : "Whole course"}</span>
+            </FlyItem>
+            <FlyItem
+              on={target.type === "task"}
+              onClick={() => {
+                setTarget({ type: "task" });
+                setFly(null);
+                setTimeout(() => textRef.current?.focus(), 0);
+              }}
+            >
+              <span className="flex w-[68px] shrink-0 justify-center text-muted">
+                <Pencil size={13} />
+              </span>
+              <span className="shrink-0">Own task</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted">exercises, old exams…</span>
             </FlyItem>
             {showLessons && lessonList.length === 0 && (
               <p className="px-2 py-1.5 text-xs text-muted">
@@ -1105,7 +1147,8 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
     day: "numeric",
     month: "long",
   });
-  const editableTitle = block.kind === "custom" && !block.task_id;
+  const ownCourseTask = block.kind !== "sport" && !!block.text && !block.chapter_id && !block.lesson_id;
+  const editableTitle = (block.kind === "custom" || ownCourseTask) && !block.task_id;
   return (
     <Modal title={day} onClose={onClose} width={520}>
       {editableTitle && (
