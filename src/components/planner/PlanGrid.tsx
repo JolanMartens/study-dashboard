@@ -23,7 +23,9 @@ import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, restWeekdays, slotsFor } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { isCustomColor, tagBg, tagFg } from "@/lib/constants";
-import type { Chapter, Course, Lesson, PlanBlock, TagColor } from "@/lib/types";
+import type { Chapter, ChapterStatus, Course, Lesson, LessonStatus, PlanBlock, TagColor } from "@/lib/types";
+import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS } from "@/lib/constants";
+import { LESSON_STATUSES, NEXT_LESSON_STATUS } from "@/lib/lessons";
 import { LessonStatusLabel } from "@/components/courses/Lessons";
 import { formatLessonDate } from "@/lib/lessons";
 import { Modal, Popover } from "@/components/ui";
@@ -686,6 +688,8 @@ function AddPanel({
   );
   const [text, setText] = useState("");
   const [est, setEst] = useState<number | null>(null);
+  // Where the chapter or lesson ends up when you tick the block off; picked again for each chapter or lesson.
+  const [goalPick, setGoalPick] = useState<{ key: string; goal: PlanBlock["goal"] }>({ key: "", goal: null });
   const [fly, setFly] = useState<null | "course" | "what">(null);
   const courseBtn = useRef<HTMLButtonElement>(null);
   const whatBtn = useRef<HTMLButtonElement>(null);
@@ -702,6 +706,11 @@ function AddPanel({
       : target.type === "lesson"
         ? lessons.find((l) => l.id === target.id)?.title
         : null;
+
+  const targetKey = target.type === "whole" ? "" : `${target.type}:${target.id}`;
+  const goal = goalPick.key === targetKey ? goalPick.goal : null;
+  const goalChapter = target.type === "chapter" ? chapters.find((c) => c.id === target.id) : undefined;
+  const goalLesson = target.type === "lesson" ? lessons.find((l) => l.id === target.id) : undefined;
 
   const add = () => {
     if (other && !text.trim()) return textRef.current?.focus();
@@ -720,6 +729,7 @@ function AddPanel({
             kind: review ? ("review" as const) : ("study" as const),
             ...(target.type === "chapter" && { chapter_id: target.id }),
             ...(target.type === "lesson" && { lesson_id: target.id }),
+            ...(goal && (goalChapter || goalLesson) && { goal }),
           }),
     });
     try {
@@ -801,6 +811,15 @@ function AddPanel({
             <ChevronRight size={15} className="shrink-0 text-muted" />
           </button>
         </div>
+      )}
+
+      {!other && (goalChapter || goalLesson) && (
+        <GoalPicker
+          lesson={!!goalLesson}
+          current={(goalChapter?.status ?? goalLesson?.status)!}
+          value={goal}
+          onChange={(g) => setGoalPick({ key: targetKey, goal: g })}
+        />
       )}
 
       <div className="border-t border-line pt-2.5">
@@ -1099,6 +1118,7 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
         />
       )}
       <BlockDetail block={block} slots={slots} />
+      {!block.done && <BlockGoal block={block} />}
       {block.kind !== "sport" && (
         <textarea
           className="input mt-3 min-h-20 resize-y text-sm"
@@ -1109,5 +1129,83 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
         />
       )}
     </Modal>
+  );
+}
+
+/**
+ * "When done, it becomes": the status a chapter or lesson gets when you tick its block off. Only its current
+ * status and the ones after it (keeping the current one is fine too). Nothing picked: one step further.
+ */
+export function GoalPicker({
+  lesson,
+  current,
+  value,
+  onChange,
+}: {
+  lesson: boolean;
+  current: ChapterStatus | LessonStatus;
+  value: PlanBlock["goal"];
+  onChange: (goal: PlanBlock["goal"]) => void;
+}) {
+  const list: { id: ChapterStatus | LessonStatus; label: string; palette: string }[] = lesson
+    ? LESSON_STATUSES
+    : CHAPTER_STATUSES.map((c) => ({ ...c, palette: c.id }));
+  const from = list.findIndex((x) => x.id === current);
+  const options = list.slice(Math.max(0, from));
+  // Without a pick it moves one step on (To do → Done for lessons), as it always did.
+  const fallback = lesson
+    ? current === "reviewed"
+      ? current
+      : NEXT_LESSON_STATUS[current as LessonStatus]
+    : current === "mastered"
+      ? current
+      : NEXT_CHAPTER_STATUS[current as ChapterStatus];
+  const picked = value && options.some((o) => o.id === value) ? value : fallback;
+  return (
+    <div>
+      <div className="mb-1 text-xs font-medium text-muted">When done, it becomes</div>
+      <div className="flex flex-wrap gap-1">
+        {options.map((o) => {
+          const on = picked === o.id;
+          return (
+            <button
+              key={o.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(o.id === fallback ? null : o.id)}
+              className="rounded-md border px-2 py-0.5 text-xs font-medium"
+              style={{
+                background: on ? `color-mix(in srgb, var(--st-${o.palette}) 18%, transparent)` : undefined,
+                color: on ? `var(--st-${o.palette}-fg)` : "var(--muted)",
+                borderColor: on ? `var(--st-${o.palette})` : "var(--line)",
+              }}
+              title={o.id === current ? "Stays as it is now" : undefined}
+            >
+              {o.label}
+              {o.id === current && <span className="font-normal opacity-70"> (now)</span>}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** The block window's "When done, it becomes", for a block that isn't ticked off yet. */
+function BlockGoal({ block }: { block: PlanBlock }) {
+  const { chapters, lessons, update } = useData();
+  if (block.task_id) return null;
+  const ch = block.chapter_id ? chapters.find((c) => c.id === block.chapter_id) : undefined;
+  const ls = block.lesson_id ? lessons.find((l) => l.id === block.lesson_id) : undefined;
+  if (!ch && !ls) return null;
+  return (
+    <div className="mt-3">
+      <GoalPicker
+        lesson={!!ls}
+        current={(ls?.status ?? ch?.status)!}
+        value={block.goal ?? null}
+        onChange={(goal) => update("blocks", block.id, { goal })}
+      />
+    </div>
   );
 }

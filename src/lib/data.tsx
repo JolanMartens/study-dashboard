@@ -295,6 +295,28 @@ async function replayUnsaved(uid: string) {
   clearUnsaved(uid);
 }
 
+const CHAPTER_RANK: Record<ChapterStatus, number> = { todo: 0, active: 1, ready: 2, mastered: 3 };
+const LESSON_RANK: Record<LessonStatus, number> = { todo: 0, ongoing: 1, done: 2, reviewed: 3 };
+
+/**
+ * The status a chapter moves to when its block is ticked off: the one picked when planning (it never moves a
+ * chapter back), or else one step further. null: nothing changes.
+ */
+function chapterGoal(from: ChapterStatus, goal: PlanBlock["goal"]): ChapterStatus | null {
+  if (goal && goal in CHAPTER_RANK) {
+    const g = goal as ChapterStatus;
+    return CHAPTER_RANK[g] > CHAPTER_RANK[from] ? g : null;
+  }
+  return from === "mastered" ? null : NEXT_CHAPTER_STATUS[from];
+}
+function lessonGoal(from: LessonStatus, goal: PlanBlock["goal"]): LessonStatus | null {
+  if (goal && goal in LESSON_RANK) {
+    const g = goal as LessonStatus;
+    return LESSON_RANK[g] > LESSON_RANK[from] ? g : null;
+  }
+  return from === "reviewed" ? null : NEXT_LESSON_STATUS[from];
+}
+
 /** A short fingerprint of a text (to tell if something changed without keeping all of it). */
 function hashText(text: string) {
   let h1 = 5381;
@@ -956,26 +978,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const ch = block.chapter_id ? stateRef.current.chapters.find((c) => c.id === block.chapter_id) : undefined;
       const ls = block.lesson_id ? stateRef.current.lessons.find((l) => l.id === block.lesson_id) : undefined;
       if (ls) {
-        // Lessons move To do → Done → Reviewed. Returns a chapter-like status for the confetti.
+        // Lessons move To do → Done → Reviewed, or to the status you picked when planning (block.goal).
+        // Returns a chapter-like status for the confetti.
         if (!block.done) {
-          if (ls.status === "reviewed") {
+          const next = lessonGoal(ls.status, block.goal);
+          if (!next) {
             update("blocks", block.id, { done: true, prev_status: null });
             return null;
           }
-          const next = NEXT_LESSON_STATUS[ls.status];
           update("blocks", block.id, { done: true, prev_status: ls.status });
           update("lessons", ls.id, { status: next, status_at: new Date().toISOString() });
-          return next === "reviewed" ? "mastered" : "ready";
+          return next === "reviewed" ? "mastered" : next === "done" ? "ready" : null;
         }
         update("blocks", block.id, { done: false, prev_status: null });
         const prev = block.prev_status as LessonStatus | null | undefined;
-        if (prev && prev in NEXT_LESSON_STATUS && ls.status === NEXT_LESSON_STATUS[prev])
+        if (prev && prev in NEXT_LESSON_STATUS && ls.status === lessonGoal(prev, block.goal))
           update("lessons", ls.id, { status: prev });
         return null;
       }
       if (!block.done) {
-        if (ch && ch.status !== "mastered") {
-          const next = NEXT_CHAPTER_STATUS[ch.status];
+        const next = ch ? chapterGoal(ch.status, block.goal) : null;
+        if (ch && next) {
           update("blocks", block.id, { done: true, prev_status: ch.status });
           update("chapters", ch.id, { status: next, status_at: new Date().toISOString() });
           return next;
@@ -985,7 +1008,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       update("blocks", block.id, { done: false, prev_status: null });
       const prev = block.prev_status as ChapterStatus | null | undefined;
-      if (ch && prev && ch.status === NEXT_CHAPTER_STATUS[prev]) update("chapters", ch.id, { status: prev });
+      if (ch && prev && ch.status === chapterGoal(prev, block.goal)) update("chapters", ch.id, { status: prev });
       return null;
     },
     [update, setTaskStatus],

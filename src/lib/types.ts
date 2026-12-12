@@ -505,6 +505,8 @@ export interface PlanBlock {
   /** How long you think it will take, in minutes. */
   est?: number | null;
   done: boolean;
+  /** The status its chapter or lesson gets when you tick this block off. Missing: one step further. */
+  goal?: ChapterStatus | LessonStatus | null;
   /** The chapter's status before this block was ticked off, so un-ticking can put it back. */
   prev_status?: ChapterStatus | LessonStatus | null;
   sort: number;
