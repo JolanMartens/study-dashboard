@@ -450,6 +450,39 @@ html[data-density="compact"] .card.p-4 {
   .hidden[class*="group-hover:flex"] {
     display: flex;
   }
+  /* Widget buttons (move, settings, remove) show when you tap the widget, instead of always floating over
+     it half-visible. Resizing by dragging a corner doesn't work with a finger, so that handle goes. */
+  .widget-tools.opacity-0 {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .widget-item:focus-within > div > .widget-tools.opacity-0 {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .widget-resize {
+    display: none;
+  }
+  /* Cards marked tap-reveal show their hover buttons after a tap instead of all the time. */
+  .tap-reveal .hidden[class*="group-hover:flex"] {
+    display: none;
+  }
+  .tap-reveal:focus-within .hidden[class*="group-hover:flex"] {
+    display: flex;
+  }
+}
+
+/* Words that depend on mouse or finger ("Click" / "Tap"). */
+.pointer-coarse {
+  display: none;
+}
+@media (pointer: coarse) {
+  .pointer-fine {
+    display: none;
+  }
+  .pointer-coarse {
+    display: inline;
+  }
 }
 
 /* Bigger tap targets for fingers */
@@ -637,4 +670,13 @@ html[data-density="compact"] .card.p-4 {
   .loading-bob {
     animation: none;
   }
+}
+
+/* Settings > Find a setting: sections without a match hide, and the "nothing found" note only shows
+   when every section is hidden. */
+[data-settings-search] [data-settings-group]:not(:has([data-setting])) {
+  display: none;
+}
+[data-settings-search]:has([data-setting]) .settings-empty {
+  display: none;
 }

@@ -149,6 +149,10 @@ export interface Backend {
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
   /** Live updates of friends' public profiles (room invites show up within a second or two). */
   watchPublicProfiles(uids: string[], cb: (profiles: PublicProfile[]) => void): () => void;
+  /** Tells someone you added them as a friend, so they get you back without typing your code. */
+  sendFriendRequest(from: string, to: string): Promise<void>;
+  /** People who added you since last time (their friend codes); each note is removed once read. */
+  takeFriendRequests(uid: string): Promise<string[]>;
 
   /** Study rooms */
   createRoom(room: StudyRoom): Promise<string>;

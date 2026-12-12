@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, DoorOpen, Pause, Play, Send, Settings2, SkipForward, Square, Users } from "lucide-react";
 import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
+import { RoomTaskPicker } from "./RoomTask";
 import { Popover } from "../ui";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -302,6 +303,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               </button>
             )}
           </div>
+          <RoomTaskPicker />
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">Here now ({r.here.length})</span>
             {r.here.map((m) => (

@@ -17,8 +17,13 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
     return () => clearInterval(t);
   }, []);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const { events, loading } = useTimetable(today, addDaysDate(today, cfg.showTomorrow ? 2 : 1));
-  const days = cfg.showTomorrow ? [today, addDaysDate(today, 1)] : [today];
+  const { events, loading } = useTimetable(today, addDaysDate(today, 2));
+  const tomorrow = addDaysDate(today, 1);
+  const on = (d: Date) => events.filter((e) => !e.allDay && e.start.toDateString() === d.toDateString());
+  // Once today's last class is over, the widget looks ahead to tomorrow by itself.
+  const doneToday = !loading && on(today).every((e) => e.end <= now) && on(tomorrow).length > 0;
+  const days = cfg.showTomorrow ? [today, tomorrow] : doneToday ? [tomorrow] : [today];
+  const ahead = !cfg.showTomorrow && doneToday;
 
   return (
     <div className="card p-4">
@@ -29,16 +34,22 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
         </Link>
       </div>
       {days.map((d, di) => {
-        const list = events.filter((e) => !e.allDay && e.start.toDateString() === d.toDateString());
+        const list = on(d);
+        const isTomorrow = d.getTime() === tomorrow.getTime();
         return (
           <div key={d.getTime()} className={di ? "mt-3 border-t border-line pt-2" : ""}>
             {cfg.showTomorrow && <div className="mb-1 text-xs font-medium text-muted">{di ? "Tomorrow" : "Today"}</div>}
+            {ahead && (
+              <div className="mb-1 text-xs font-medium text-muted">
+                {on(today).length ? "Done for today · " : "No classes today · "}tomorrow
+              </div>
+            )}
             {list.length === 0 ? (
               <p className="py-1 text-sm text-muted">{loading ? "Loading…" : "No classes."}</p>
             ) : (
               <ul className="space-y-1">
                 {list.map((e) => {
-                  const on = e.start <= now && e.end > now;
+                  const live = e.start <= now && e.end > now;
                   const past = e.end <= now;
                   const mins = Math.round((e.start.getTime() - now.getTime()) / 60000);
                   return (
@@ -47,7 +58,7 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
                       className={`flex gap-2 rounded-md py-1 pr-1 pl-2 text-sm ${past ? "opacity-50" : ""}`}
                       style={{
                         borderLeft: `3px solid ${tagFg(e.color)}`,
-                        background: on ? tagBg(e.color) : undefined,
+                        background: live ? tagBg(e.color) : undefined,
                       }}
                     >
                       <span className="w-11 shrink-0 text-xs leading-5 text-muted tabular-nums">{hhmm(e.start)}</span>
@@ -65,8 +76,8 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
                           )}
                         </div>
                       </div>
-                      {on && <span className="self-center text-[10px] font-semibold uppercase">Now</span>}
-                      {!on && mins > 0 && mins <= 60 && di === 0 && (
+                      {live && <span className="self-center text-[10px] font-semibold uppercase">Now</span>}
+                      {!live && mins > 0 && mins <= 60 && !isTomorrow && (
                         <span className="self-center text-[10px] text-muted">in {mins} min</span>
                       )}
                     </li>

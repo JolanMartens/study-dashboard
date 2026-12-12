@@ -38,6 +38,21 @@ service cloud.firestore {
       allow write: if isOwner(uid);
     }
 
+    // "I added you as a friend": a small note so the other person gets you back automatically.
+    // Its id is <to>_<from>. Only the sender can write it, only the receiver can read it (with a query on
+    // "to"), and either of them can delete it. Nobody else can see who added whom.
+    match /friend_requests/{id} {
+      allow create, update: if signedIn()
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && id == request.resource.data.to + '_' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['from', 'to', 'at']);
+      allow read: if signedIn() && resource.data.to == request.auth.uid;
+      allow delete: if signedIn()
+        && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
+    }
+
     // A study room: friends share one focus timer. Anyone signed in with the code can read it and join.
     // You can only add, refresh or remove yourself in the member list; only people in the room can
     // start, pause or skip the timer; only the person who made it can close it. Nobody can list rooms.

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
+import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
 import { useSaveSession } from "@/components/focus/SessionReview";
 
 /**
@@ -56,7 +57,59 @@ interface RoomApi {
   setMode: (mode: "pomodoro" | "free") => void;
   /** Free timer: everyone's time is saved and the timer goes back to 0:00. */
   stop: () => void;
+  /** What you are working on in the room (only you see it). Your room time counts for it. */
+  task: RoomTask | null;
+  /** Switch to something else: the time so far is saved for what you were on. The room timer keeps going. */
+  setTask: (task: RoomTask | null) => void;
+  /** Done with it: saves the time it took, ticks it off, and you pick the next one. */
+  completeTask: () => void;
+  /** What you finished in this room, newest first (kept in this browser, per room). */
+  done: RoomDone[];
+  /** Pressed Complete by accident: back to how it was, and back to working on it. */
+  undoDone: (at: number) => void;
+  /** Work on a finished item some more: it stays done, and its time keeps adding up from where it was. */
+  continueDone: (at: number) => void;
 }
+
+/** One thing you completed in a study room, for the "Done in this room" timeline. */
+export interface RoomDone {
+  label: string;
+  courseId: string | null;
+  minutes: number;
+  /** When you pressed Complete (ms). */
+  at: number;
+  /** What it was, and its status before (for Undo). */
+  task?: RoomTask;
+  prev?: string | null;
+  changed?: boolean;
+}
+
+/** A task, planned block, chapter or lesson you work on in a study room. */
+export type RoomTask = SessionLink & {
+  kind: "task" | "block" | "chapter" | "lesson";
+  /** Continued after it was completed: completing it again doesn't move its status again. */
+  again?: boolean;
+  /** With again: its status before the first Complete, so Undo still puts that back. */
+  againPrev?: string | null;
+  againChanged?: boolean;
+};
+const TASK_STORE = "room-task";
+
+function readDone(key: string | null): RoomDone[] {
+  if (!key || typeof localStorage === "undefined") return [];
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "[]");
+  } catch {
+    return [];
+  }
+}
+
+const NEXT_CHAPTER: Record<ChapterStatus, ChapterStatus> = {
+  todo: "ready",
+  active: "ready",
+  ready: "mastered",
+  mastered: "mastered",
+};
 
 const Ctx = createContext<RoomApi | null>(null);
 export function useRoom() {
@@ -66,9 +119,48 @@ export function useRoom() {
 }
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
-  const { user, profile, setProfile } = useData();
+  const {
+    user,
+    profile,
+    setProfile,
+    tasks,
+    blocks,
+    chapters,
+    lessons,
+    setTaskStatus,
+    toggleBlockDone,
+    update: updateRow,
+  } = useData();
   const saveSession = useSaveSession();
+  // Kept in this browser, so a refresh doesn't forget what you were on.
+  const [task, setTaskState] = useState<RoomTask | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(TASK_STORE) ?? "null");
+    } catch {
+      return null;
+    }
+  });
+  // Room time spent on the current task (for the timeline), saved or not.
+  const taskMs = useRef(0);
+  const taskRef = useRef(task);
+  useEffect(() => {
+    taskRef.current = task;
+    try {
+      if (task) localStorage.setItem(TASK_STORE, JSON.stringify(task));
+      else localStorage.removeItem(TASK_STORE);
+    } catch {}
+  }, [task]);
   const code = profile?.room_code ?? null;
+  const doneKey = code ? `room-done:${code}` : null;
+  const [doneState, setDoneState] = useState<{ key: string | null; list: RoomDone[] }>({ key: null, list: [] });
+  // The list belongs to the room you're in; read it when you enter one.
+  const done = doneState.key === doneKey ? doneState.list : readDone(doneKey);
+  const setDone = (list: RoomDone[]) => {
+    setDoneState({ key: doneKey, list });
+    try {
+      if (doneKey) localStorage.setItem(doneKey, JSON.stringify(list.slice(0, 100)));
+    } catch {}
+  };
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -76,12 +168,35 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Focus time you were in the room for, saved as a session when the focus block ends.
   const acc = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
 
+  /** Saves the room time collected so far, for what you're working on (if anything). */
   const flushFocus = useCallback(() => {
     const a = acc.current;
     const mins = a.ms / 60000;
     acc.current = { ms: 0, since: null };
-    if (mins >= 1) saveSession(Math.round(mins), null, "room");
+    taskMs.current += a.ms;
+    const t = taskRef.current;
+    if (mins >= 1) saveSession(Math.round(mins), t?.courseId ?? null, "room", t ?? undefined);
   }, [saveSession]);
+
+  /** Counts the running time up to now, without stopping anything (to split it between two tasks). */
+  const cut = () => {
+    const r = roomRef.current;
+    const a = acc.current;
+    const n = Date.now();
+    if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at && a.since !== null) {
+      a.ms += Math.max(0, (r.phase === "focus" ? Math.min(n, r.ends_at) : n) - a.since);
+      a.since = n;
+    }
+  };
+  /** Saves the time for the current task when there's at least a minute; less carries over to the next. */
+  const splitOff = () => {
+    cut();
+    const a = acc.current;
+    if (a.ms < 60000) return;
+    const since = a.since;
+    flushFocus();
+    acc.current.since = since;
+  };
 
   // Follow the room.
   useEffect(() => {
@@ -220,6 +335,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const a = acc.current;
       if ((r?.phase === "focus" || r?.phase === "free") && a.since !== null) a.ms += Date.now() - a.since;
       flushFocus();
+      setTaskState(null);
       setProfile({ room_code: null, room_invite: null });
       setRoom(null);
       const b = getBackend();
@@ -260,6 +376,91 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           round: room.round + 1,
         });
       else update({ phase: "focus", ends_at: null, remaining: room.focus * 60 });
+    },
+    task,
+    setTask(next) {
+      splitOff();
+      taskMs.current = 0;
+      setTaskState(next);
+    },
+    done,
+    completeTask() {
+      const t = taskRef.current;
+      if (!t) return;
+      // Everything up to now counts for this one (under a minute isn't saved as a session, but shows here).
+      cut();
+      const since = acc.current.since;
+      flushFocus();
+      acc.current.since = since;
+      // What it was before, so Undo can put it back.
+      let prev: string | null = null;
+      let changed = true;
+      if (t.again) {
+        prev = t.againPrev ?? null;
+        changed = !!t.againChanged;
+      } else if (t.kind === "task") {
+        const row = tasks.find((x) => x.id === t.itemId);
+        prev = row?.status ?? null;
+        if (row && row.status !== "done") setTaskStatus(row, "done");
+        else changed = false;
+      } else if (t.kind === "block") {
+        const b = blocks.find((x) => x.id === t.itemId);
+        if (b && !b.done) toggleBlockDone(b);
+        else changed = false;
+      } else if (t.kind === "chapter") {
+        const c = chapters.find((x) => x.id === t.itemId);
+        prev = c?.status ?? null;
+        if (c) updateRow("chapters", c.id, { status: NEXT_CHAPTER[c.status], status_at: new Date().toISOString() });
+        else changed = false;
+      } else if (t.kind === "lesson") {
+        prev = lessons.find((x) => x.id === t.itemId)?.status ?? null;
+        updateRow("lessons", t.itemId, { status: "done", status_at: new Date().toISOString() });
+      }
+      setDone([
+        {
+          label: t.label,
+          courseId: t.courseId,
+          minutes: Math.round(taskMs.current / 60000),
+          at: Date.now(),
+          task: t,
+          prev: changed ? prev : null,
+          changed,
+        },
+        ...done,
+      ]);
+      taskMs.current = 0;
+      setTaskState(null);
+    },
+    undoDone(at) {
+      const d = done.find((x) => x.at === at);
+      if (!d) return;
+      const t = d.task;
+      // Put its status back (the time you studied stays saved: you really did study it).
+      if (t && d.changed) {
+        if (t.kind === "task") {
+          const row = tasks.find((x) => x.id === t.itemId);
+          if (row && row.status === "done") setTaskStatus(row, (d.prev as "todo" | "active") || "todo");
+        } else if (t.kind === "block") {
+          const b = blocks.find((x) => x.id === t.itemId);
+          if (b?.done) toggleBlockDone(b);
+        } else if (t.kind === "chapter" && d.prev) {
+          updateRow("chapters", t.itemId, { status: d.prev as ChapterStatus });
+        } else if (t.kind === "lesson" && d.prev) {
+          updateRow("lessons", t.itemId, { status: d.prev as LessonStatus });
+        }
+      }
+      setDone(done.filter((x) => x.at !== at));
+      // Back to working on it, unless you already picked something else.
+      if (t && !taskRef.current) setTaskState({ ...t, again: false, againPrev: undefined, againChanged: undefined });
+    },
+    continueDone(at) {
+      const d = done.find((x) => x.at === at);
+      if (!d?.task) return;
+      // Whatever you were on gets its time first, then this one picks up with its earlier minutes.
+      splitOff();
+      taskMs.current = d.minutes * 60000;
+      setDone(done.filter((x) => x.at !== at));
+      setTaskState({ ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed });
     },
     setLengths(focus, brk) {
       if (!room) return;

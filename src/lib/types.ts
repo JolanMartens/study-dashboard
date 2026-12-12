@@ -124,6 +124,8 @@ export interface Profile {
   onboarding_pending?: boolean;
   /** Christmas themes: gently falling snow (default on). */
   snow?: boolean;
+  /** Christmas themes: "12 days to Christmas" in the top bar (default on). */
+  xmas_countdown?: boolean;
   /** When a focus block or the stopwatch ends: a window to correct the time (default on). */
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
@@ -376,6 +378,10 @@ export interface WidgetConfigs {
     barStyle?: "weeks" | "solid";
     border?: boolean;
     useTerm?: boolean; // use the selected semester's dates
+    /** What it counts down to (default: the semester, or custom dates when useTerm is off). */
+    target?: "term" | "exam" | "custom";
+    /** With target "exam": which exam; missing means always the next one. */
+    examId?: string | null;
     start?: string;
     end?: string;
   };
@@ -499,6 +505,8 @@ export interface PlanBlock {
   /** How long you think it will take, in minutes. */
   est?: number | null;
   done: boolean;
+  /** The status its chapter or lesson gets when you tick this block off. Missing: one step further. */
+  goal?: ChapterStatus | LessonStatus | null;
   /** The chapter's status before this block was ticked off, so un-ticking can put it back. */
   prev_status?: ChapterStatus | LessonStatus | null;
   sort: number;

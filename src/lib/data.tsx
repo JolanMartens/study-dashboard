@@ -107,7 +107,8 @@ interface DataApi extends State {
   /** Saves study time. `efficiency` is your own 0-100 rating, if you gave one. */
   addSession: (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
-  setStudying: (info: { courseId: string | null; until: Date } | null) => void;
+  /** since: when you started (counting earlier stretches of a paused timer); default now. */
+  setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
   importSharedCourse: (
     code: string,
@@ -294,6 +295,55 @@ async function replayUnsaved(uid: string) {
   ]);
   clearUnsaved(uid);
 }
+
+const CHAPTER_RANK: Record<ChapterStatus, number> = { todo: 0, active: 1, ready: 2, mastered: 3 };
+const LESSON_RANK: Record<LessonStatus, number> = { todo: 0, ongoing: 1, done: 2, reviewed: 3 };
+
+/**
+ * The status a chapter moves to when its block is ticked off: the one picked when planning (it never moves a
+ * chapter back), or else one step further. null: nothing changes.
+ */
+function chapterGoal(from: ChapterStatus, goal: PlanBlock["goal"]): ChapterStatus | null {
+  if (goal && goal in CHAPTER_RANK) {
+    const g = goal as ChapterStatus;
+    return CHAPTER_RANK[g] > CHAPTER_RANK[from] ? g : null;
+  }
+  return from === "mastered" ? null : NEXT_CHAPTER_STATUS[from];
+}
+function lessonGoal(from: LessonStatus, goal: PlanBlock["goal"]): LessonStatus | null {
+  if (goal && goal in LESSON_RANK) {
+    const g = goal as LessonStatus;
+    return LESSON_RANK[g] > LESSON_RANK[from] ? g : null;
+  }
+  return from === "reviewed" ? null : NEXT_LESSON_STATUS[from];
+}
+
+/** A short fingerprint of a text (to tell if something changed without keeping all of it). */
+function hashText(text: string) {
+  let h1 = 5381;
+  let h2 = 52711;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = (h1 * 33) ^ c;
+    h2 = (h2 * 33) ^ c;
+  }
+  return `${text.length}:${(h1 >>> 0).toString(36)}${(h2 >>> 0).toString(36)}`;
+}
+const readLocal = (key: string) => {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+};
+const writeLocal = (key: string, value: string) => {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* private mode */
+  }
+};
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
@@ -782,6 +832,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (patch.density) applyDensity(patch.density);
       if (user && patch.share_profile === false) {
         lastPublished.current = "";
+        writeLocal(`pub-profile:${user.uid}`, "");
         getBackend()
           .savePublicProfile(user.uid, null)
           .catch(() => {});
@@ -928,26 +979,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       const ch = block.chapter_id ? stateRef.current.chapters.find((c) => c.id === block.chapter_id) : undefined;
       const ls = block.lesson_id ? stateRef.current.lessons.find((l) => l.id === block.lesson_id) : undefined;
       if (ls) {
-        // Lessons move To do → Done → Reviewed. Returns a chapter-like status for the confetti.
+        // Lessons move To do → Done → Reviewed, or to the status you picked when planning (block.goal).
+        // Returns a chapter-like status for the confetti.
         if (!block.done) {
-          if (ls.status === "reviewed") {
+          const next = lessonGoal(ls.status, block.goal);
+          if (!next) {
             update("blocks", block.id, { done: true, prev_status: null });
             return null;
           }
-          const next = NEXT_LESSON_STATUS[ls.status];
           update("blocks", block.id, { done: true, prev_status: ls.status });
           update("lessons", ls.id, { status: next, status_at: new Date().toISOString() });
-          return next === "reviewed" ? "mastered" : "ready";
+          return next === "reviewed" ? "mastered" : next === "done" ? "ready" : null;
         }
         update("blocks", block.id, { done: false, prev_status: null });
         const prev = block.prev_status as LessonStatus | null | undefined;
-        if (prev && prev in NEXT_LESSON_STATUS && ls.status === NEXT_LESSON_STATUS[prev])
+        if (prev && prev in NEXT_LESSON_STATUS && ls.status === lessonGoal(prev, block.goal))
           update("lessons", ls.id, { status: prev });
         return null;
       }
       if (!block.done) {
-        if (ch && ch.status !== "mastered") {
-          const next = NEXT_CHAPTER_STATUS[ch.status];
+        const next = ch ? chapterGoal(ch.status, block.goal) : null;
+        if (ch && next) {
           update("blocks", block.id, { done: true, prev_status: ch.status });
           update("chapters", ch.id, { status: next, status_at: new Date().toISOString() });
           return next;
@@ -957,7 +1009,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       update("blocks", block.id, { done: false, prev_status: null });
       const prev = block.prev_status as ChapterStatus | null | undefined;
-      if (ch && prev && ch.status === NEXT_CHAPTER_STATUS[prev]) update("chapters", ch.id, { status: prev });
+      if (ch && prev && ch.status === chapterGoal(prev, block.goal)) update("chapters", ch.id, { status: prev });
       return null;
     },
     [update, setTaskStatus],
@@ -1133,12 +1185,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // ---------- Social ----------
   const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
-  const setStudying = useCallback((info: { courseId: string | null; until: Date } | null) => {
+  const setStudying = useCallback((info: { courseId: string | null; until: Date; since?: Date } | null) => {
     if (!info) return setStudyingState(null);
     const course = stateRef.current.courses.find((c) => c.id === info.courseId);
     setStudyingState({
       course: course?.name ?? null,
-      since: new Date().toISOString(),
+      since: (info.since ?? new Date()).toISOString(),
       until: info.until.toISOString(),
     });
   }, []);
@@ -1164,7 +1216,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           studying,
           weekMinutes: weekMinutes(s.sessions),
           todayMinutes: minutesOn(s.sessions, today),
-          streak: streak(s.sessions, studyTasks(s.tasks, s.contexts)).days,
+          streak: streak(s.sessions, studyTasks(s.tasks, s.contexts), 1, true, s.blocks).days,
           courses: [...s.courses]
             .sort(bySort)
             .slice(0, 30)
@@ -1190,7 +1242,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             ? [...s.exams]
                 .filter((e) => e.date >= today)
                 .sort((a, b) => a.date.localeCompare(b.date))
-                .slice(0, 20)
+                .slice(0, 40)
                 .map((e) => {
                   const c = s.courses.find((x) => x.id === e.course_id);
                   return {
@@ -1208,11 +1260,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         // Only write when something friends can see actually changed (a theme switch changes nothing there).
         const { updated_at: _skip, ...seen } = pub;
         void _skip;
-        const key = JSON.stringify(seen);
+        const key = hashText(JSON.stringify(seen));
+        // Also remembered in this browser, so simply opening the app doesn't write the same profile again.
+        const stored = `pub-profile:${user.uid}`;
+        if (!lastPublished.current) lastPublished.current = readLocal(stored);
         if (key === lastPublished.current) return;
         lastPublished.current = key;
+        writeLocal(stored, key);
         backend.savePublicProfile(user.uid, pub).catch(() => {
           lastPublished.current = "";
+          writeLocal(stored, "");
         });
       },
       urgent ? 150 : 3000,
@@ -1228,10 +1285,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!found) return null;
       const friends = Array.from(new Set([...(profile?.friends ?? []), uid]));
       setProfile({ friends });
+      // They get you as a friend too, without needing your code. (Needs the friend_requests rule.)
+      if (user)
+        getBackend()
+          .sendFriendRequest(user.uid, uid)
+          .catch(() => {});
       return found;
     },
     [user, profile, setProfile],
   );
+
+  // Someone added you with your code: add them back, once per app start.
+  const checkedRequests = useRef(false);
+  useEffect(() => {
+    if (!user || !profile || checkedRequests.current) return;
+    checkedRequests.current = true;
+    getBackend()
+      .takeFriendRequests(user.uid)
+      .then((from) => {
+        const mine = profileRef.current?.friends ?? [];
+        const fresh = from.filter((u) => u !== user.uid && !mine.includes(u));
+        if (fresh.length) setProfile({ friends: [...mine, ...fresh] });
+      })
+      .catch(() => {
+        // The rule isn't published yet, or offline: friends still work one way, like before.
+      });
+  }, [user, profile, setProfile]);
 
   const removeFriend = useCallback(
     (uid: string) =>

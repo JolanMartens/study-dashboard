@@ -1,0 +1,244 @@
+"use client";
+
+import { useState } from "react";
+import { Check, ChevronDown, ChevronRight, Play, RotateCcw, Target, X } from "lucide-react";
+import { useData } from "@/lib/data";
+import { todayISO } from "@/lib/dates";
+import { formatMinutes, studyTasks } from "@/lib/stats";
+import { Icon } from "../Icon";
+import { MenuItem, Popover } from "../ui";
+import { isItemDone, useDayItems } from "../day/useDayItems";
+import { blockLabel } from "../planner/PlanGrid";
+import { useRoom, type RoomTask } from "./Room";
+
+/**
+ * "Working on": pick a chapter or task in a study room. Your room time counts for it; Complete saves the time
+ * it took and ticks it off, and you pick the next one. The room's timer never stops for this.
+ */
+export function RoomTaskPicker() {
+  const { task, setTask, completeTask, done, undoDone, continueDone } = useRoom();
+  // Folded by default, so the room stays calm; remembered in this browser.
+  const [open, setOpenState] = useState(() => {
+    try {
+      return localStorage.getItem("room-done-open") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const setOpen = (v: boolean) => {
+    setOpenState(v);
+    try {
+      localStorage.setItem("room-done-open", v ? "1" : "0");
+    } catch {}
+  };
+  const { courses, chapters, lessons, tasks, contexts, activeTerm, coursesForTerm } = useData();
+  const { all: today } = useDayItems(todayISO());
+  const [q, setQ] = useState("");
+
+  const courseName = (id: string | null | undefined) => courses.find((c) => c.id === id)?.name;
+  const planned: RoomTask[] = today
+    .filter((it) => !isItemDone(it) && (it.kind === "task" || it.block.kind !== "sport"))
+    .map((it) => {
+      if (it.kind === "task") {
+        const c = courseName(it.task.course_id);
+        return {
+          kind: "task",
+          itemId: it.task.id,
+          courseId: it.task.course_id ?? null,
+          label: c ? `${c} · ${it.task.title}` : it.task.title,
+        };
+      }
+      const b = it.block;
+      const course = courses.find((c) => c.id === b.course_id);
+      const name = blockLabel(
+        b,
+        course,
+        chapters.find((c) => c.id === b.chapter_id),
+        lessons.find((l) => l.id === b.lesson_id),
+      );
+      return {
+        kind: "block",
+        itemId: b.id,
+        courseId: b.kind === "custom" ? null : (b.course_id ?? null),
+        chapterId: b.chapter_id ?? null,
+        lessonId: b.lesson_id ?? null,
+        label:
+          (course && b.kind !== "custom" ? `${course.name} · ` : "") + (b.kind === "review" ? "Review: " : "") + name,
+      };
+    });
+  const plannedIds = new Set(planned.map((p) => p.itemId));
+  const openTasks: RoomTask[] = studyTasks(tasks, contexts)
+    .filter((t) => t.status !== "done" && !plannedIds.has(t.id))
+    .map((t) => {
+      const c = courseName(t.course_id);
+      return { kind: "task", itemId: t.id, courseId: t.course_id ?? null, label: c ? `${c} · ${t.title}` : t.title };
+    });
+  const termCourses = coursesForTerm(activeTerm);
+  const openChapters: RoomTask[] = termCourses.flatMap((c) =>
+    chapters
+      .filter((ch) => ch.course_id === c.id && ch.status !== "mastered")
+      .map((ch) => ({
+        kind: "chapter" as const,
+        itemId: ch.id,
+        courseId: c.id,
+        chapterId: ch.id,
+        label: `${c.name} · ${ch.title}`,
+      })),
+  );
+
+  const query = q.trim().toLowerCase();
+  const groups = [
+    { label: "Today's plan", items: planned },
+    { label: "Tasks", items: openTasks },
+    { label: "Chapters", items: openChapters },
+  ]
+    .map((g) => ({ ...g, items: g.items.filter((i) => !query || i.label.toLowerCase().includes(query)) }))
+    .filter((g) => g.items.length);
+  const iconOf = (t: RoomTask) => courses.find((c) => c.id === t.courseId)?.icon;
+
+  return (
+    <div className="mb-4 rounded-lg border border-line p-2.5">
+      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+        <Target size={12} /> Working on
+        <span className="font-normal">· only you see this; your time counts for it</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Popover
+          width={360}
+          trigger={({ toggle }) => (
+            <button
+              className="btn min-w-0 flex-1 justify-between py-1 text-sm"
+              onClick={() => {
+                setQ("");
+                toggle();
+              }}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                {task && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
+                <span className={`truncate ${task ? "" : "text-muted"}`}>
+                  {task ? task.label : "Pick a chapter or task…"}
+                </span>
+              </span>
+              <ChevronDown size={14} className="shrink-0 text-muted" />
+            </button>
+          )}
+        >
+          {(close) => (
+            <div>
+              <div className="sticky -top-1 z-10 -mx-1 -mt-1 bg-surface p-1">
+                <input
+                  autoFocus
+                  className="input"
+                  placeholder="Search…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                />
+              </div>
+              {groups.length === 0 && (
+                <p className="px-2 py-3 text-sm text-muted">
+                  {query ? `Nothing matches “${q}”.` : "No open tasks or chapters. Add some first."}
+                </p>
+              )}
+              {groups.map((g) => (
+                <div key={g.label} className="mt-1">
+                  <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                    {g.label}
+                  </div>
+                  {g.items.slice(0, 40).map((it) => (
+                    <MenuItem
+                      key={it.kind + it.itemId}
+                      active={task?.itemId === it.itemId}
+                      onClick={() => {
+                        setTask(it);
+                        close();
+                      }}
+                    >
+                      {iconOf(it) ? <Icon value={iconOf(it)!} size={13} /> : <span className="w-[13px]" />}
+                      <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                    </MenuItem>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </Popover>
+        {task && (
+          <>
+            <button
+              className="btn btn-primary py-1 text-sm"
+              onClick={completeTask}
+              title="Save the time it took, tick it off and pick the next one. The room timer keeps going."
+            >
+              <Check size={14} /> Complete
+            </button>
+            <button
+              className="icon-btn"
+              onClick={() => setTask(null)}
+              title="Stop working on this (time so far is saved)"
+            >
+              <X size={14} />
+            </button>
+          </>
+        )}
+      </div>
+      {done.length > 0 && (
+        <div className="mt-2.5 border-t border-line pt-2">
+          <button
+            className="flex w-full items-center gap-1.5 text-left text-xs text-muted hover:text-text"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+          >
+            <ChevronRight size={13} className={`transition-transform ${open ? "rotate-90" : ""}`} />
+            <span className="font-medium">Done in this room ({done.length})</span>
+            <span className="ml-auto tabular-nums">{formatMinutes(done.reduce((a, d) => a + d.minutes, 0))}</span>
+          </button>
+          {open && (
+            // A timeline going down: newest on top, a line joining the dots.
+            <ol className="relative mt-2 ml-[7px] border-l border-line pl-4">
+              {done.map((d, i) => (
+                <li key={d.at + ":" + i} className="relative pb-2.5 last:pb-0">
+                  <span
+                    className="absolute -left-[23px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-white"
+                    style={{ background: "var(--st-ready)" }}
+                  >
+                    <Check size={9} strokeWidth={3} />
+                  </span>
+                  <div className="flex items-baseline gap-2 text-sm">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                      {courses.find((c) => c.id === d.courseId) && (
+                        <Icon value={courses.find((c) => c.id === d.courseId)!.icon} size={12} />
+                      )}
+                      <span className="truncate">{d.label}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">
+                      {d.minutes ? formatMinutes(d.minutes) : "< 1 min"} ·{" "}
+                      {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                    </span>
+                    {d.task && (
+                      <button
+                        className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
+                        onClick={() => continueDone(d.at)}
+                        title="Work on it some more: it stays done, and the time adds to what it took so far"
+                      >
+                        <Play size={10} className="mr-0.5 inline align-[-1px]" />
+                        Continue
+                      </button>
+                    )}
+                    <button
+                      className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
+                      onClick={() => undoDone(d.at)}
+                      title="Not done after all: put its status back and work on it again. The time stays saved."
+                    >
+                      <RotateCcw size={11} className="mr-0.5 inline align-[-1px]" />
+                      Undo
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

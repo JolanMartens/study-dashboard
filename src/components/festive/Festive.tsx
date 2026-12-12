@@ -95,6 +95,7 @@ export function FestiveLights() {
 /** "🎅 16 days to Christmas" in the top bar during Advent, "Merry Christmas!" on the days themselves. */
 export function ChristmasCountdown() {
   const festive = useFestive();
+  const { profile } = useData();
   const days = useMemo(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -102,7 +103,7 @@ export function ChristmasCountdown() {
     if (today > new Date(now.getFullYear(), 11, 26)) xmas = new Date(now.getFullYear() + 1, 11, 25);
     return Math.round((xmas.getTime() - today.getTime()) / 86400000);
   }, []);
-  if (!festive || days > 40) return null;
+  if (!festive || days > 40 || profile?.xmas_countdown === false) return null;
   const text = days <= 0 ? "Merry Christmas!" : days === 1 ? "Christmas Eve tomorrow" : `${days} days to Christmas`;
   return (
     <span

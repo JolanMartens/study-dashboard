@@ -590,6 +590,16 @@ export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
   useEffect(() => {
     if (cfg.lat === undefined || cfg.lon === undefined) return;
     let alive = true;
+    // Kept for 20 minutes in this tab, so switching pages shows the weather at once instead of asking again.
+    const key = `weather:${cfg.lat},${cfg.lon},${unit}`;
+    const cached = (() => {
+      try {
+        const c = JSON.parse(sessionStorage.getItem(key) ?? "null") as { at: number; data: Forecast } | null;
+        return c && Date.now() - c.at < 20 * 60 * 1000 ? c : null;
+      } catch {
+        return null;
+      }
+    })();
     const load = () => {
       const u = new URL("https://api.open-meteo.com/v1/forecast");
       u.searchParams.set("latitude", String(cfg.lat));
@@ -602,16 +612,33 @@ export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
       fetch(u)
         .then((r) => (r.ok ? r.json() : Promise.reject()))
         .then((j) => {
+          try {
+            sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), data: j }));
+          } catch {
+            /* storage full: just don't cache */
+          }
           if (!alive) return;
           setData(j);
           setFailed(false);
         })
         .catch(() => alive && setFailed(true));
     };
-    load();
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    if (cached) {
+      // Shown right away (after this effect), and refreshed when the 20 minutes are up.
+      timers.push(
+        setTimeout(() => {
+          if (!alive) return;
+          setData(cached.data);
+          setFailed(false);
+        }, 0),
+        setTimeout(load, Math.max(0, 20 * 60 * 1000 - (Date.now() - cached.at))),
+      );
+    } else load();
     const id = setInterval(load, 30 * 60 * 1000);
     return () => {
       alive = false;
+      timers.forEach(clearTimeout);
       clearInterval(id);
     };
   }, [cfg.lat, cfg.lon, unit]);

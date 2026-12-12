@@ -12,6 +12,10 @@ import { useWidgetConfig } from "./FocusWidgets";
 const DAY = 86400000;
 type Cfg = WidgetConfigs["countdown"];
 
+/** What the countdown counts to. Older widgets only had useTerm (on = semester, off = custom dates). */
+export const countdownTarget = (cfg: Cfg): "term" | "exam" | "custom" =>
+  cfg.target ?? (cfg.useTerm === false ? "custom" : "term");
+
 /**
  * Semester countdown, rebuilt from the Countdown embed:
  * weeks + days left, one progress segment per week, start / percent / end below.
@@ -248,9 +252,10 @@ function ColorSetting({
 }
 
 export function CountdownEditor({ widget }: { widget: Widget }) {
-  const { activeTerm } = useData();
+  const { activeTerm, exams, courses, today } = useData();
   const [cfg, set] = useWidgetConfig<"countdown">(widget);
-  const useTerm = cfg.useTerm ?? true;
+  const target = countdownTarget(cfg);
+  const upcoming = exams.filter((e) => e.date >= today);
   const preview = (() => {
     const s = new Date();
     s.setDate(s.getDate() - 40);
@@ -263,16 +268,46 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
     <div>
       <WidgetTitle widget={widget} label="Small title above the numbers (optional)" />
       <div className="mb-3">
-        <span className="mb-1 block text-xs font-medium text-muted">Dates</span>
+        <span className="mb-1 block text-xs font-medium text-muted">Count down to</span>
         <label className="mb-1 flex items-center gap-2 text-sm">
-          <input type="radio" checked={useTerm} onChange={() => set({ useTerm: true })} />
-          Use the selected semester ({activeTerm?.name ?? "none"}). Set its dates on the Courses page.
+          <input type="radio" checked={target === "term"} onChange={() => set({ target: "term", useTerm: true })} />
+          The end of the selected semester ({activeTerm?.name ?? "none"}). Set its dates on the Courses page.
         </label>
+        <label className="mb-1 flex items-center gap-2 text-sm">
+          <input type="radio" checked={target === "exam"} onChange={() => set({ target: "exam", useTerm: true })} />
+          An exam
+        </label>
+        {target === "exam" && (
+          <div className="mb-2 ml-6">
+            <select
+              className="input py-1 text-sm"
+              value={cfg.examId ?? ""}
+              onChange={(e) => set({ examId: e.target.value || null })}
+            >
+              <option value="">Always the next exam</option>
+              {upcoming.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {(e.title || courses.find((c) => c.id === e.course_id)?.name || "Exam") +
+                    " · " +
+                    new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted">
+              The exam&apos;s name shows as the title unless you type your own.
+              {!upcoming.length && " You have no upcoming exams yet: add them on the Exams tab."}
+            </p>
+          </div>
+        )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="radio" checked={!useTerm} onChange={() => set({ useTerm: false })} />
+          <input
+            type="radio"
+            checked={target === "custom"}
+            onChange={() => set({ target: "custom", useTerm: false })}
+          />
           Custom dates
         </label>
-        {!useTerm && (
+        {target === "custom" && (
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Field label="First day">
               <input

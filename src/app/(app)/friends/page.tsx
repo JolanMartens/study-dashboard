@@ -43,7 +43,7 @@ function isStudying(p: PublicProfile, now: number) {
 }
 
 export default function FriendsPage() {
-  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts } = useData();
+  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks } = useData();
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -81,7 +81,7 @@ export default function FriendsPage() {
     setMsg(null);
     const found = await addFriend(code);
     if (found) {
-      setMsg(`Added ${found.name}.`);
+      setMsg(`Added ${found.name}. You show up on their Friends tab too, the next time they open the app.`);
       setCode("");
     } else setMsg("No one found with that code. Ask them to turn on sharing on their Friends page first.");
   };
@@ -104,7 +104,7 @@ export default function FriendsPage() {
     photoURL: user?.photoURL ?? null,
     weekMinutes: weekMinutes(sessions),
     todayMinutes: minutesOn(sessions, todayISO()),
-    streak: streak(sessions, studyTasks(tasks, contexts)).days,
+    streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
   };
   const board = [me, ...friends.map((f) => freshFriendStats(f))].sort((a, b) => b.weekMinutes - a.weekMinutes);
   const studyingNow = friends.filter((f) => isStudying(f, now));
@@ -174,7 +174,11 @@ export default function FriendsPage() {
                     Add
                   </button>
                 </div>
-                {msg && <p className="mt-1.5 text-xs text-muted">{msg}</p>}
+                {msg ? (
+                  <p className="mt-1.5 text-xs text-muted">{msg}</p>
+                ) : (
+                  <p className="mt-1.5 text-xs text-muted">One code is enough: they get you back automatically.</p>
+                )}
               </div>
               {hidden.length > 0 && (
                 <div>
@@ -205,7 +209,8 @@ export default function FriendsPage() {
           <h2 className="mb-2 font-semibold">Studying right now</h2>
           <div className="flex flex-wrap gap-2">
             {studyingNow.map((f) => {
-              const left = Math.max(0, Math.round((new Date(f.studying!.until).getTime() - now) / 60000));
+              // How long they've been at it since they started their Pomodoro or stopwatch.
+              const mins = Math.max(0, Math.floor((now - new Date(f.studying!.since).getTime()) / 60000));
               return (
                 <div key={f.uid} className="card flex items-center gap-3 px-3 py-2">
                   <span className="relative">
@@ -215,7 +220,8 @@ export default function FriendsPage() {
                   <span className="text-sm">
                     <span className="font-medium">{f.name}</span>
                     <span className="block text-xs text-muted">
-                      {f.studying!.course ?? "Focusing"} · {left} min left
+                      {f.studying!.course ?? "Focusing"} ·{" "}
+                      {mins < 1 ? "just started" : `${formatMinutes(mins)} studying`}
                     </span>
                   </span>
                 </div>
@@ -281,7 +287,6 @@ export default function FriendsPage() {
                 </div>
                 {(f.exams ?? [])
                   .filter((e) => e.date >= todayISO())
-                  .slice(0, 5)
                   .map((e) => {
                     // Older profiles don't send the icon: borrow it from their course with the same name.
                     const icon = e.icon || f.courses.find((c) => c.name === e.course)?.icon;
