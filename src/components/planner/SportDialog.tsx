@@ -54,12 +54,15 @@ export function EstPicker({
   value,
   onChange,
   compact = false,
+  choices = EST_CHOICES,
 }: {
   value: number | null | undefined;
   onChange: (m: number | null) => void;
   compact?: boolean;
+  /** The quick choices, in minutes (four fit a row). */
+  choices?: number[];
 }) {
-  const custom = value != null && !EST_CHOICES.includes(value);
+  const custom = value != null && !choices.includes(value);
   const [h, setH] = useState(custom ? String(Math.floor(value! / 60) || "") : "");
   const [m, setM] = useState(custom ? String(value! % 60 || "") : "");
   const setCustom = (hh: string, mm: string) => {
@@ -74,7 +77,7 @@ export function EstPicker({
   return (
     <div className={`flex flex-col gap-1.5 ${size}`}>
       <div className="grid grid-cols-4 gap-1">
-        {EST_CHOICES.map((c) => (
+        {choices.map((c) => (
           <button
             key={c}
             type="button"

@@ -683,6 +683,19 @@ function PlanSection() {
           hint="When you add a block, and on the blocks in your plan."
         />
       </Row>
+      <Row
+        title="Advanced time keeping"
+        keywords="advanced time keeping chapter estimate hours ready master progress time spent per chapter"
+        help="Say how long each chapter takes, and see your progress in hours instead of chapters."
+        more="Each chapter gets a small clock: set the time to get it ready and the extra time to master it. The time you study on a chapter is counted for you, from a timer started on a planned chapter or a study room session where you're working on it. Course cards and the progress widget can then switch between chapters and time, and Stats compares your estimates with the time you spent."
+      >
+        <Toggle
+          on={!!profile?.adv_time}
+          onChange={(v) => setProfile({ adv_time: v })}
+          label="Time estimates per chapter"
+          hint="Time estimates per chapter, and progress in time."
+        />
+      </Row>
     </Group>
   );
 }

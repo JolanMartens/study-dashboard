@@ -5,6 +5,9 @@ import { CHAPTER_STATUSES } from "@/lib/constants";
 import { LESSON_STATUSES } from "@/lib/lessons";
 import type { Chapter, Course, Lesson } from "@/lib/types";
 import { Icon } from "../Icon";
+import { useData } from "@/lib/data";
+import { advTime, progressInTime, shortHours, studiedByChapter, timeSplit } from "@/lib/chapterTime";
+import { formatMinutes } from "@/lib/stats";
 
 export type ProgressShow = "chapters" | "lessons" | "both";
 
@@ -21,7 +24,7 @@ const LS_SEGS: Seg[] = [...LESSON_STATUSES].reverse().map((s) => ({
   color: `var(--st-${s.palette})`,
 }));
 
-type Bar = { kind: "chapters" | "lessons"; counts: Record<string, number>; total: number };
+type Bar = { kind: "chapters" | "lessons"; counts: Record<string, number>; total: number; missing?: number };
 type Row = { course: Course; bars: Bar[] };
 
 const segsOf = (kind: Bar["kind"]) => (kind === "chapters" ? CH_SEGS : LS_SEGS);
@@ -43,11 +46,29 @@ export function ProgressChart({
 }) {
   const [hover, setHover] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
-  const kinds: Bar["kind"][] = show === "both" ? ["chapters", "lessons"] : [show];
+  const { profile, setProfile, sessions } = useData();
+  const adv = advTime(profile) && show !== "lessons";
+  // Advanced time keeping: chapters weighed by their estimated time (lessons have no estimates, so they step aside).
+  const inTime = adv && progressInTime(profile);
+  const kinds: Bar["kind"][] = inTime ? ["chapters"] : show === "both" ? ["chapters", "lessons"] : [show];
+  const studied = inTime ? studiedByChapter(sessions) : null;
+  const fmt = (n: number) => (inTime ? shortHours(n) : String(n));
 
   const rows: Row[] = courses.map((course) => ({
     course,
     bars: kinds.map((kind) => {
+      if (studied) {
+        const t = timeSplit(
+          chapters.filter((c) => c.course_id === course.id),
+          studied,
+        );
+        return {
+          kind,
+          counts: { mastered: t.mastered, ready: t.ready, active: t.active, todo: t.todo },
+          total: t.total,
+          missing: t.missing,
+        };
+      }
       const list: { status: string }[] =
         kind === "chapters"
           ? chapters.filter((c) => c.course_id === course.id)
@@ -61,6 +82,27 @@ export function ProgressChart({
   const max = Math.max(1, ...rows.flatMap((r) => r.bars.map((b) => b.total)));
   const H = 160;
   const both = kinds.length > 1;
+
+  const missing = rows.reduce((n, r) => n + (r.bars[0]?.missing ?? 0), 0);
+  const unitSwitch = adv && (
+    <div className="flex rounded-md border border-line p-px">
+      {(
+        [
+          [false, "Chapters"],
+          [true, "Time"],
+        ] as const
+      ).map(([t, label]) => (
+        <button
+          key={label}
+          onClick={() => setProfile({ progress_unit: t ? "time" : "chapters" })}
+          aria-pressed={inTime === t}
+          className={`rounded px-1.5 py-px ${inTime === t ? "bg-hover font-medium text-text" : "hover:text-text"}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
 
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted">No courses in this semester yet.</p>;
 
@@ -84,10 +126,20 @@ export function ProgressChart({
             <div key={k}>{legend(k)}</div>
           ))}
         </div>
-        <button className="ml-auto underline-offset-2 hover:underline" onClick={() => setShowTable((t) => !t)}>
-          {showTable ? "Chart" : "Table"}
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {unitSwitch}
+          <button className="underline-offset-2 hover:underline" onClick={() => setShowTable((t) => !t)}>
+            {showTable ? "Chart" : "Table"}
+          </button>
+        </div>
       </div>
+      {inTime && (
+        <p className="-mt-1 mb-2 text-[11px] text-muted">
+          {missing
+            ? `Estimated hours per course. ${missing} ${missing === 1 ? "chapter has" : "chapters have"} no time estimate yet (the clock on a chapter).`
+            : "Estimated hours per course. Active counts the time you studied on a chapter."}
+        </p>
+      )}
       {both && !showTable && (
         <p className="-mt-1 mb-2 text-[11px] text-muted">Left bar: chapters. Right bar (striped): lessons.</p>
       )}
@@ -116,7 +168,7 @@ export function ProgressChart({
                     </td>
                     {[...segsOf(kind)].reverse().map((s) => (
                       <td key={s.key} className="py-1 text-right tabular-nums">
-                        {bar.counts[s.key]}
+                        {fmt(bar.counts[s.key])}
                       </td>
                     ))}
                   </tr>
@@ -141,7 +193,9 @@ export function ProgressChart({
                 >
                   {r.bars.map((bar) => (
                     <div key={bar.kind} className="flex h-full flex-1 flex-col items-center justify-end">
-                      <span className="mb-1 text-[11px] tabular-nums text-muted">{bar.total || ""}</span>
+                      <span className="mb-1 text-[11px] tabular-nums text-muted">
+                        {bar.total ? fmt(bar.total) : ""}
+                      </span>
                       <div
                         className={`flex w-full flex-col-reverse gap-[2px] overflow-hidden rounded-t-[4px] ${
                           both ? "max-w-[16px]" : "max-w-[22px]"
@@ -188,7 +242,9 @@ export function ProgressChart({
                             <div key={s.key} className="flex items-center gap-1.5">
                               <span className="h-2 w-2 rounded-sm" style={{ background: s.color }} />
                               <span className="text-muted">{s.label}</span>
-                              <span className="ml-auto tabular-nums">{bar.counts[s.key]}</span>
+                              <span className="ml-auto tabular-nums">
+                                {inTime ? formatMinutes(bar.counts[s.key]) : bar.counts[s.key]}
+                              </span>
                             </div>
                           ))}
                         </div>

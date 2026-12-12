@@ -74,6 +74,10 @@ export interface Profile {
   plan_dim_done?: boolean;
   /** Plan settings: estimated time on planner blocks (picker, badges, day totals). Default on. */
   plan_est?: boolean;
+  /** Plan settings: time estimates per chapter (to ready and to master) and progress in time. Default off. */
+  adv_time?: boolean;
+  /** With adv_time: show course progress in chapters or in estimated time. Default chapters. */
+  progress_unit?: "chapters" | "time" | null;
   /** What the exam planner works with. Default: chapters. */
   plan_what?: "chapters" | "lessons" | "both";
   /** My Day: show tasks this many days before they're due (-1 = never). Default 1. */
@@ -280,6 +284,9 @@ export interface Chapter {
   status: ChapterStatus;
   /** When the status last changed (for the daily goal widget). */
   status_at?: string;
+  /** Advanced time keeping: minutes you think it takes to get it ready, and the extra minutes to master it. */
+  est_ready?: number | null;
+  est_master?: number | null;
   sort: number;
 }
 

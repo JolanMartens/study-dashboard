@@ -5,13 +5,16 @@ import { useData } from "@/lib/data";
 import { tagFg } from "@/lib/constants";
 import { formatMinutes } from "@/lib/stats";
 import { tracksLessons } from "@/lib/lessons";
-import type { Course, Session } from "@/lib/types";
+import { advTime, chapterEst } from "@/lib/chapterTime";
+import type { Chapter, Course, Session } from "@/lib/types";
 
 interface Row {
   id: string;
   title: string;
   studied: number;
   planned: number;
+  /** Advanced time keeping: your estimate for the chapter (to ready plus to master). */
+  est: number;
 }
 
 /**
@@ -24,6 +27,7 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
   const [byLesson, setByLesson] = useState(false);
   const [view, setView] = useState<"bars" | "list">("bars");
   const lessonMode = hasLessons && byLesson;
+  const withEst = advTime(profile) && !lessonMode;
 
   const { rows, loose } = useMemo(() => {
     const items = lessonMode
@@ -45,13 +49,19 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
       if (k) planned.set(k, (planned.get(k) ?? 0) + b.est);
     }
     const rows: Row[] = items
-      .map((it) => ({ id: it.id, title: it.title, studied: studied.get(it.id) ?? 0, planned: planned.get(it.id) ?? 0 }))
-      .filter((r) => r.studied || r.planned);
+      .map((it) => ({
+        id: it.id,
+        title: it.title,
+        studied: studied.get(it.id) ?? 0,
+        planned: planned.get(it.id) ?? 0,
+        est: withEst ? chapterEst(it as Chapter) : 0,
+      }))
+      .filter((r) => r.studied || r.planned || r.est);
     return { rows, loose };
-  }, [lessonMode, lessons, chapters, sessions, blocks, course.id, from]);
+  }, [lessonMode, withEst, lessons, chapters, sessions, blocks, course.id, from]);
 
   const word = lessonMode ? "lesson" : "chapter";
-  const max = Math.max(1, ...rows.map((r) => Math.max(r.studied, r.planned)));
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.studied, r.planned, r.est)));
   const sorted = [...rows].sort((a, b) => b.studied - a.studied || b.planned - a.planned);
   const strong = tagFg(course.color);
   const soft = `color-mix(in srgb, ${strong} 28%, var(--surface))`;
@@ -82,8 +92,9 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
         </div>
       </div>
       <p className="mb-4 text-sm text-muted">
-        Studied time counts when you start the timer with the play button on a planned {word} in My Day. Planned is
-        the estimated time of your planner blocks.
+        Studied time counts when you start the timer with the play button on a planned {word} in My Day, or work on it
+        in a study room. Planned is the estimated time of your planner blocks
+        {withEst ? ", and the line is your own estimate for the chapter" : ""}.
       </p>
 
       {rows.length === 0 ? (
@@ -99,13 +110,18 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
             <span className="flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: soft }} /> Planned
             </span>
+            {withEst && (
+              <span className="flex items-center gap-1.5">
+                <span className="h-3 w-0.5 rounded-sm bg-text" /> Estimate
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-2">
             {sorted.map((r) => (
               <div
                 key={r.id}
                 className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 rounded-md text-sm hover:bg-hover sm:grid-cols-[minmax(0,14rem)_1fr_auto]"
-                title={`${r.title}: ${formatMinutes(r.studied)} studied${r.planned ? `, ${formatMinutes(r.planned)} planned` : ""}`}
+                title={`${r.title}: ${formatMinutes(r.studied)} studied${r.planned ? `, ${formatMinutes(r.planned)} planned` : ""}${r.est ? `, estimate ${formatMinutes(r.est)}` : ""}`}
               >
                 <span className="truncate">{r.title}</span>
                 <div className="relative h-4">
@@ -121,8 +137,19 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
                       style={{ width: `${(r.studied / max) * 100}%`, background: strong }}
                     />
                   )}
+                  {r.est > 0 && (
+                    <div
+                      className="absolute -inset-y-0.5 w-0.5 -translate-x-1/2 rounded-sm bg-text"
+                      style={{ left: `${(r.est / max) * 100}%` }}
+                    />
+                  )}
                 </div>
-                <span className="w-16 text-right tabular-nums">{r.studied ? formatMinutes(r.studied) : "–"}</span>
+                <span className="w-16 text-right tabular-nums">
+                  {r.studied ? formatMinutes(r.studied) : "–"}
+                  {r.est > 0 && (
+                    <span className="block text-[11px] leading-3 text-muted">of {formatMinutes(r.est)}</span>
+                  )}
+                </span>
               </div>
             ))}
           </div>
@@ -134,12 +161,14 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
               <th className="w-1/2 py-1.5 font-medium capitalize">{word}</th>
               <th className="py-1.5 text-right font-medium">Studied</th>
               <th className="py-1.5 text-right font-medium">Planned</th>
-              <th className="hidden py-1.5 text-right font-medium sm:table-cell">Difference</th>
+              {withEst && <th className="py-1.5 text-right font-medium">Estimate</th>}
+              <th className="hidden py-1.5 text-right font-medium sm:table-cell">{withEst ? "Left" : "Difference"}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const diff = r.planned ? r.studied - r.planned : null;
+              const left = r.est ? r.est - r.studied : null;
               return (
                 <tr key={r.id} className="border-b border-line/60">
                   <td className="max-w-0 truncate py-1.5 pr-2">{r.title}</td>
@@ -147,8 +176,19 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
                   <td className="py-1.5 text-right tabular-nums text-muted">
                     {r.planned ? formatMinutes(r.planned) : "–"}
                   </td>
+                  {withEst && (
+                    <td className="py-1.5 text-right tabular-nums text-muted">{r.est ? formatMinutes(r.est) : "–"}</td>
+                  )}
                   <td className="hidden py-1.5 text-right tabular-nums text-muted sm:table-cell">
-                    {diff == null || !r.studied ? "–" : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatMinutes(Math.abs(diff))}`}
+                    {withEst
+                      ? left == null
+                        ? "–"
+                        : left > 0
+                          ? formatMinutes(left)
+                          : `${formatMinutes(-left)} over`
+                      : diff == null || !r.studied
+                        ? "–"
+                        : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatMinutes(Math.abs(diff))}`}
                   </td>
                 </tr>
               );

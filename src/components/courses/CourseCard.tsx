@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Link2, NotebookPen, Pin, Plus, Trash2 } from "lucide-react";
+import { ChevronRight, Clock, Link2, NotebookPen, Pin, Plus, Trash2 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
 import { confetti } from "@/lib/confetti";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS, chapterStyle } from "@/lib/constants";
@@ -11,6 +11,9 @@ import { InlineEdit, MenuItem, Popover } from "../ui";
 import { Icon } from "../Icon";
 import { BehindBadge, LessonList } from "./Lessons";
 import { tracksLessons, useCourseTab } from "@/lib/lessons";
+import { advTime, chapterEst, progressInTime, shortHours, studiedByChapter, timeSplit } from "@/lib/chapterTime";
+import { formatMinutes } from "@/lib/stats";
+import { EstPicker } from "../planner/SportDialog";
 
 export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
   const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
@@ -29,7 +32,7 @@ export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
 
 /** One chapter row, tinted in its status color. Click the label to move to the next status. */
 export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: React.ReactNode }) {
-  const { update, remove, lessons } = useData();
+  const { update, remove, lessons, profile } = useData();
   const inLessons = lessons.filter((l) => l.chapter_ids?.includes(chapter.id));
   // Changing status also stamps the time (used by the daily goal) and celebrates progress.
   const setStatus = (status: ChapterStatus, el?: HTMLElement | null) => {
@@ -91,6 +94,7 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
           {inLessons.length}
         </span>
       )}
+      {advTime(profile) && <ChapterEstButton chapter={chapter} />}
       <button
         className="icon-btn opacity-0 group-hover:opacity-100"
         title="Delete chapter"
@@ -99,6 +103,83 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
         <Trash2 size={13} />
       </button>
     </div>
+  );
+}
+
+/**
+ * Advanced time keeping: a small clock on a chapter with the time you studied on it and your estimate.
+ * Click it to set how long it takes to get the chapter ready, and the extra time to master it.
+ */
+const READY_CHOICES = [60, 120, 180, 300];
+const MASTER_CHOICES = [30, 60, 90, 120];
+
+function ChapterEstButton({ chapter }: { chapter: Chapter }) {
+  const { update, sessions } = useData();
+  const est = chapterEst(chapter);
+  const studied = sessions.reduce((n, s) => (s.chapter_id === chapter.id ? n + s.minutes : n), 0);
+  const label = est
+    ? studied
+      ? `${shortHours(studied)}/${shortHours(est)}`
+      : shortHours(est)
+    : studied
+      ? shortHours(studied)
+      : "";
+  return (
+    <Popover
+      width={250}
+      align="right"
+      trigger={({ toggle, open }) => (
+        <button
+          onClick={toggle}
+          title={
+            est
+              ? `${formatMinutes(studied)} studied of about ${formatMinutes(est)} (click to change)`
+              : "Set how long this chapter takes"
+          }
+          className={`flex shrink-0 items-center gap-0.5 rounded px-1 text-xs tabular-nums text-muted hover:bg-hover hover:text-text ${
+            label || open ? "" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
+          }`}
+        >
+          <Clock size={12} />
+          {label}
+        </button>
+      )}
+    >
+      {() => (
+        <div className="flex flex-col gap-3 p-2.5 text-xs">
+          <div>
+            <div className="mb-1 font-medium text-text">Time to get it ready</div>
+            <EstPicker
+              compact
+              choices={READY_CHOICES}
+              value={chapter.est_ready}
+              onChange={(v) => update("chapters", chapter.id, { est_ready: v })}
+            />
+          </div>
+          <div>
+            <div className="mb-1 font-medium text-text">
+              Extra time to master it <span className="font-normal text-muted">optional</span>
+            </div>
+            <EstPicker
+              compact
+              choices={MASTER_CHOICES}
+              value={chapter.est_master}
+              onChange={(v) => update("chapters", chapter.id, { est_master: v })}
+            />
+          </div>
+          <p className="border-t border-line pt-2 text-muted">
+            {studied ? (
+              <>
+                <span className="font-medium text-text">{formatMinutes(studied)}</span> studied so far
+                {est ? `, of about ${formatMinutes(est)}` : ""}.
+              </>
+            ) : (
+              "Time counts by itself when you start a timer on this chapter in My Day, or work on it in a study room."
+            )}
+          </p>
+        </div>
+      )}
+    </Popover>
   );
 }
 
@@ -141,7 +222,7 @@ export function ChapterList({ course }: { course: Course }) {
 }
 
 export function CourseCard({ course, handle }: { course: Course; handle?: React.ReactNode }) {
-  const { chapters, lessons, update, profile } = useData();
+  const { chapters, lessons, sessions, update, profile, setProfile } = useData();
   const [showNote, setShowNote] = useState(false);
   const withLessons = tracksLessons(course, profile);
   const [tab, setTab] = useCourseTab(profile, course);
@@ -172,11 +253,21 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
             {lessonsDone}/{lessonList.length}
           </span>
         )}
-        {showing === "chapters" && list.length > 0 && (
+        {showing === "chapters" && list.length > 0 && !advTime(profile) && (
           <span className="text-xs text-muted" title="Ready or mastered / total">
             {readyOrBetter}/{list.length}
             {mastered > 0 && ` · ${mastered}★`}
           </span>
+        )}
+        {showing === "chapters" && list.length > 0 && advTime(profile) && (
+          <CardCount
+            chapters={list}
+            readyOrBetter={readyOrBetter}
+            mastered={mastered}
+            inTime={progressInTime(profile)}
+            studied={studiedByChapter(sessions)}
+            onSwitch={() => setProfile({ progress_unit: progressInTime(profile) ? "chapters" : "time" })}
+          />
         )}
         {!course.collapsed && (
           <button
@@ -189,7 +280,12 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
         )}
       </div>
       {course.collapsed ? (
-        list.length > 0 && <MiniProgress chapters={list} />
+        list.length > 0 && (
+          <MiniProgress
+            chapters={list}
+            time={progressInTime(profile) ? timeSplit(list, studiedByChapter(sessions)) : null}
+          />
+        )
       ) : (
         <>
           {showNote && (
@@ -280,16 +376,70 @@ export function ChapterLessonTabs({
   );
 }
 
-/** A thin bar split by chapter status, shown on a folded course card. */
-function MiniProgress({ chapters }: { chapters: Chapter[] }) {
+/**
+ * The chapter count in a course card's header, with advanced time keeping on: click it to switch between
+ * chapters (3/8 · 1★) and estimated time (4h/12h), on every card and the progress widget at once.
+ */
+function CardCount({
+  chapters,
+  readyOrBetter,
+  mastered,
+  inTime,
+  studied,
+  onSwitch,
+}: {
+  chapters: Chapter[];
+  readyOrBetter: number;
+  mastered: number;
+  inTime: boolean;
+  studied: Map<string, number>;
+  onSwitch: () => void;
+}) {
+  const t = inTime ? timeSplit(chapters, studied) : null;
+  const done = t ? t.mastered + t.ready + t.active : 0;
+  return (
+    <button
+      onClick={onSwitch}
+      className="rounded px-1 text-xs tabular-nums text-muted hover:bg-hover hover:text-text"
+      title={
+        t
+          ? `About ${formatMinutes(done)} of ${formatMinutes(t.total)} done${
+              t.missing ? ` (${t.missing} ${t.missing === 1 ? "chapter has" : "chapters have"} no estimate)` : ""
+            }. Click to show chapters`
+          : "Ready or mastered / total. Click to show estimated time"
+      }
+    >
+      {t ? (
+        t.total ? (
+          <>
+            <Clock size={11} className="mr-0.5 inline align-[-1px]" />
+            {shortHours(done)}/{shortHours(t.total)}
+          </>
+        ) : (
+          <>
+            <Clock size={11} className="mr-0.5 inline align-[-1px]" />–
+          </>
+        )
+      ) : (
+        <>
+          {readyOrBetter}/{chapters.length}
+          {mastered > 0 && ` · ${mastered}★`}
+        </>
+      )}
+    </button>
+  );
+}
+
+/** A thin bar split by chapter status, shown on a folded course card. In time mode, by estimated time. */
+function MiniProgress({ chapters, time }: { chapters: Chapter[]; time?: ReturnType<typeof timeSplit> | null }) {
   return (
     <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Chapter progress">
       {CHAPTER_STATUSES.map((s) => {
-        const n = chapters.filter((c) => c.status === s.id).length;
+        const n = time ? time[s.id] : chapters.filter((c) => c.status === s.id).length;
         return n ? (
           <div
             key={s.id}
-            title={`${s.label}: ${n}`}
+            title={`${s.label}: ${time ? formatMinutes(n) : n}`}
             style={{ flexGrow: n, background: `var(--st-${s.id})` }}
             className="h-full first:rounded-l-full last:rounded-r-full"
           />
