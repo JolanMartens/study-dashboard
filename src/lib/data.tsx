@@ -1218,7 +1218,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             ? [...s.exams]
                 .filter((e) => e.date >= today)
                 .sort((a, b) => a.date.localeCompare(b.date))
-                .slice(0, 20)
+                .slice(0, 40)
                 .map((e) => {
                   const c = s.courses.find((x) => x.id === e.course_id);
                   return {
@@ -1261,10 +1261,32 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (!found) return null;
       const friends = Array.from(new Set([...(profile?.friends ?? []), uid]));
       setProfile({ friends });
+      // They get you as a friend too, without needing your code. (Needs the friend_requests rule.)
+      if (user)
+        getBackend()
+          .sendFriendRequest(user.uid, uid)
+          .catch(() => {});
       return found;
     },
     [user, profile, setProfile],
   );
+
+  // Someone added you with your code: add them back, once per app start.
+  const checkedRequests = useRef(false);
+  useEffect(() => {
+    if (!user || !profile || checkedRequests.current) return;
+    checkedRequests.current = true;
+    getBackend()
+      .takeFriendRequests(user.uid)
+      .then((from) => {
+        const mine = profileRef.current?.friends ?? [];
+        const fresh = from.filter((u) => u !== user.uid && !mine.includes(u));
+        if (fresh.length) setProfile({ friends: [...mine, ...fresh] });
+      })
+      .catch(() => {
+        // The rule isn't published yet, or offline: friends still work one way, like before.
+      });
+  }, [user, profile, setProfile]);
 
   const removeFriend = useCallback(
     (uid: string) =>

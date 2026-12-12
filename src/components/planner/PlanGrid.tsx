@@ -526,7 +526,11 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
       >
         <button
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
+          onClick={(e) => {
+            // Only tick it off: the click mustn't reach the block, which would open its window.
+            e.stopPropagation();
+            celebrate(toggleBlockDone(block), e.currentTarget);
+          }}
           className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
           title={block.done ? "Mark as not done" : "Mark as done"}
           aria-pressed={block.done}
@@ -550,7 +554,10 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
         </div>
         <button
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => remove("blocks", block.id)}
+          onClick={(e) => {
+            e.stopPropagation();
+            remove("blocks", block.id);
+          }}
           className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
           title="Remove"
         >
@@ -716,7 +723,12 @@ function AddPanel({
           }),
     });
     try {
-      const last: AddLast = { courseId, review, lessons: pickLessons, target: targetLabel ? target : { type: "whole" } };
+      const last: AddLast = {
+        courseId,
+        review,
+        lessons: pickLessons,
+        target: targetLabel ? target : { type: "whole" },
+      };
       localStorage.setItem(ADD_LAST, JSON.stringify(last));
     } catch {}
     close();
@@ -745,8 +757,14 @@ function AddPanel({
           aria-expanded={fly === "course"}
           onClick={() => setFly(fly === "course" ? null : "course")}
         >
-          {other ? <Pencil size={15} className="shrink-0 text-muted" /> : course && <Icon value={course.icon} size={16} />}
-          <span className="min-w-0 flex-1 truncate">{other ? "Something else" : (course?.name ?? "Pick a course")}</span>
+          {other ? (
+            <Pencil size={15} className="shrink-0 text-muted" />
+          ) : (
+            course && <Icon value={course.icon} size={16} />
+          )}
+          <span className="min-w-0 flex-1 truncate">
+            {other ? "Something else" : (course?.name ?? "Pick a course")}
+          </span>
           <ChevronRight size={15} className="shrink-0 text-muted" />
         </button>
       </div>
@@ -878,10 +896,14 @@ function AddPanel({
               <span className="min-w-0 flex-1 truncate">{review ? "Review the whole course" : "Whole course"}</span>
             </FlyItem>
             {showLessons && lessonList.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-muted">This course has no lessons yet. Add them on its course card.</p>
+              <p className="px-2 py-1.5 text-xs text-muted">
+                This course has no lessons yet. Add them on its course card.
+              </p>
             )}
             {!showLessons && chapterList.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-muted">This course has no chapters yet. Add them on its course card.</p>
+              <p className="px-2 py-1.5 text-xs text-muted">
+                This course has no chapters yet. Add them on its course card.
+              </p>
             )}
             {showLessons &&
               lessonList.map((l) => (

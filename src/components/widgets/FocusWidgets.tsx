@@ -2,7 +2,7 @@
 
 import { WidgetTitle } from "./WidgetTitle";
 import { useCallback, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Flame, Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flame, Maximize2, Pencil } from "lucide-react";
 import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer, useTimerSettings } from "../focus/TimerProvider";
 import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
 import { useData } from "@/lib/data";
@@ -20,7 +20,7 @@ import {
 } from "@/lib/stats";
 import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
-import { ColorPicker, Field } from "../ui";
+import { ColorPicker, Field, Modal } from "../ui";
 
 export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
   const { update } = useData();
@@ -41,10 +41,29 @@ export function PomodoroWidget() {
   const { mode, state, rounds, setFocusMode, stopwatch } = useTimer();
   const courses = coursesForTerm(activeTerm);
   const todayMin = useMemo(() => (today ? minutesOn(sessions, today) : 0), [sessions, today]);
+  const [editing, setEditing] = useState(false);
   return (
     <div className="card p-4">
+      {editing && (
+        <Modal title="Timer lengths" onClose={() => setEditing(false)} width={420}>
+          <PomodoroEditor compact />
+          <div className="mt-4 flex justify-end">
+            <button className="btn btn-primary" onClick={() => setEditing(false)}>
+              Done
+            </button>
+          </div>
+        </Modal>
+      )}
       <div className="mb-2 flex items-center justify-between gap-2">
         <ModeSwitch />
+        <button
+          className="icon-btn ml-auto h-6 w-6 shrink-0"
+          onClick={() => setEditing(true)}
+          title="Change the focus and break lengths"
+          aria-label="Change the focus and break lengths"
+        >
+          <Pencil size={13} />
+        </button>
         <span className="truncate text-xs text-muted">
           {mode === "stopwatch"
             ? stopwatch.running

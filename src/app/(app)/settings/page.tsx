@@ -143,7 +143,7 @@ export default function SettingsPage() {
               <Row
                 title="Theme"
                 help="The colors of the whole app."
-                keywords="dark light mode colors christmas snow"
+                keywords="dark light mode colors christmas snow countdown days till christmas"
                 more="Your exam day color and the bunny's grass can follow the theme too."
               >
                 {(["light", "dark"] as const).map((mode) => (
@@ -183,6 +183,12 @@ export default function SettingsPage() {
                       onChange={(v) => setProfile({ snow: v })}
                       label="Falling snow"
                       hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
+                    />
+                    <Toggle
+                      on={profile?.xmas_countdown !== false}
+                      onChange={(v) => setProfile({ xmas_countdown: v })}
+                      label="Days till Christmas in the top bar"
+                      hint="A small gift counting down the days, from 40 days before Christmas."
                     />
                   </div>
                 )}

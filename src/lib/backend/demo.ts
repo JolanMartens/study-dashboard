@@ -717,6 +717,12 @@ export function createDemoBackend(): Backend {
       delete all[code];
       writeRooms(all);
     },
+    async sendFriendRequest() {
+      // The demo has no other people to tell.
+    },
+    async takeFriendRequests() {
+      return [];
+    },
     watchPublicProfiles(uids, cb) {
       const emit = () => this.getPublicProfiles(uids).then(cb);
       emit();

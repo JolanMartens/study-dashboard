@@ -361,6 +361,21 @@ export function createFirebaseBackend(): Backend {
       return () => offs.forEach((off) => off());
     },
 
+    async sendFriendRequest(from, to) {
+      // One small note per pair (to_from), so adding someone twice doesn't pile up notes.
+      await setDoc(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() });
+    },
+    async takeFriendRequests(uid) {
+      const snap = await getDocs(query(collection(db, "friend_requests"), where("to", "==", uid)));
+      const from = snap.docs.map((d) => String(d.data().from)).filter(Boolean);
+      if (snap.docs.length) {
+        const batch = writeBatch(db);
+        snap.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit().catch(() => {});
+      }
+      return from;
+    },
+
     async createRoom(room: StudyRoom) {
       for (let i = 0; i < 5; i++) {
         const code = makeCode();

@@ -20,7 +20,6 @@ import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
-import { SaveStatus } from "./SaveStatus";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
@@ -90,7 +89,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </nav>
                 <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
                   <ChristmasCountdown />
-                  <SaveStatus />
                   <RoomPill />
                   <TimerPill />
                   <button

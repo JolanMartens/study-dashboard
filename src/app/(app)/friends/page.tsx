@@ -81,7 +81,7 @@ export default function FriendsPage() {
     setMsg(null);
     const found = await addFriend(code);
     if (found) {
-      setMsg(`Added ${found.name}.`);
+      setMsg(`Added ${found.name}. You show up on their Friends tab too, the next time they open the app.`);
       setCode("");
     } else setMsg("No one found with that code. Ask them to turn on sharing on their Friends page first.");
   };
@@ -174,7 +174,11 @@ export default function FriendsPage() {
                     Add
                   </button>
                 </div>
-                {msg && <p className="mt-1.5 text-xs text-muted">{msg}</p>}
+                {msg ? (
+                  <p className="mt-1.5 text-xs text-muted">{msg}</p>
+                ) : (
+                  <p className="mt-1.5 text-xs text-muted">One code is enough: they get you back automatically.</p>
+                )}
               </div>
               {hidden.length > 0 && (
                 <div>
@@ -281,7 +285,6 @@ export default function FriendsPage() {
                 </div>
                 {(f.exams ?? [])
                   .filter((e) => e.date >= todayISO())
-                  .slice(0, 5)
                   .map((e) => {
                     // Older profiles don't send the icon: borrow it from their course with the same name.
                     const icon = e.icon || f.courses.find((c) => c.name === e.course)?.icon;

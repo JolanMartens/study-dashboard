@@ -124,6 +124,8 @@ export interface Profile {
   onboarding_pending?: boolean;
   /** Christmas themes: gently falling snow (default on). */
   snow?: boolean;
+  /** Christmas themes: "12 days to Christmas" in the top bar (default on). */
+  xmas_countdown?: boolean;
   /** When a focus block or the stopwatch ends: a window to correct the time (default on). */
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
