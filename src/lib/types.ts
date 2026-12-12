@@ -109,7 +109,13 @@ export interface Profile {
   day_sidebar?: "dashboard" | "own" | "none";
   /** Week planner: week or month view. */
   week_view?: "week" | "month";
-  /** Compact calendar: one-line blocks and at most 3 per day (exam planner / week planner). */
+  /**
+   * Planner calendar density (exam planner / week planner). Compact: one-line blocks, at most 3 per day.
+   * Standard (default): names cut off with "…", every block. Full: names wrap.
+   */
+  plan_density?: CalDensity;
+  week_density?: CalDensity;
+  /** @deprecated replaced by plan_density / week_density ("compact") */
   plan_compact?: boolean;
   week_compact?: boolean;
   /** New and untouched courses show lessons too. */
@@ -498,6 +504,8 @@ export interface Exam {
 }
 
 /** One planned study block on the exam schedule. */
+export type CalDensity = "compact" | "standard" | "full";
+
 export interface PlanBlock {
   id: string;
   date: string; // YYYY-MM-DD

@@ -15,6 +15,9 @@ import {
   Pencil,
   Plus,
   RotateCcw,
+  Rows2,
+  Rows3,
+  Rows4,
   Trash2,
   X,
 } from "lucide-react";
@@ -23,7 +26,16 @@ import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, restWeekdays, slotsFor } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { isCustomColor, tagBg, tagFg } from "@/lib/constants";
-import type { Chapter, ChapterStatus, Course, Lesson, LessonStatus, PlanBlock, TagColor } from "@/lib/types";
+import type {
+  CalDensity,
+  Chapter,
+  ChapterStatus,
+  Course,
+  Lesson,
+  LessonStatus,
+  PlanBlock,
+  TagColor,
+} from "@/lib/types";
 import { CHAPTER_STATUSES, NEXT_CHAPTER_STATUS } from "@/lib/constants";
 import { LESSON_STATUSES, NEXT_LESSON_STATUS } from "@/lib/lessons";
 import { LessonStatusLabel } from "@/components/courses/Lessons";
@@ -65,6 +77,46 @@ export function usePlanBlocks() {
 /** Compact view: blocks shown per day before "+N other tasks". */
 export const MAX_COMPACT = 3;
 
+/** How dense the planner calendar is; each planner remembers its own. */
+export function useCalDensity(kind: PlanKind): [CalDensity, (d: CalDensity) => void] {
+  const { profile, setProfile } = useData();
+  const key = kind === "week" ? "week_density" : "plan_density";
+  const old = kind === "week" ? profile?.week_compact : profile?.plan_compact;
+  return [profile?.[key] ?? (old ? "compact" : "standard"), (d) => setProfile({ [key]: d })];
+}
+
+const DENSITIES: { id: CalDensity; label: string; icon: typeof Rows3; title: string }[] = [
+  { id: "compact", label: "Compact", icon: Rows4, title: "One line per block, at most 3 per day" },
+  { id: "standard", label: "Standard", icon: Rows3, title: "Every block, long names cut off" },
+  { id: "full", label: "Full", icon: Rows2, title: "Every block with its full name" },
+];
+
+/** Compact | Standard | Full for the planner calendar (icons only on phones). */
+export function CalDensitySwitch({ kind, className = "" }: { kind: PlanKind; className?: string }) {
+  const [density, setDensity] = useCalDensity(kind);
+  return (
+    <div
+      className={`flex rounded-lg bg-hover p-0.5 text-sm print:hidden ${className}`}
+      role="group"
+      aria-label="Calendar view"
+    >
+      {DENSITIES.map(({ id, label, icon: I, title }) => (
+        <button
+          key={id}
+          onClick={() => setDensity(id)}
+          aria-pressed={density === id}
+          aria-label={label}
+          title={`${label}: ${title}`}
+          className={`flex items-center gap-1 rounded-md px-2 py-1 ${density === id ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
+        >
+          <I size={14} className="sm:hidden" />
+          <span className="hidden sm:inline">{label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** The exam's course icon, drawn in one color so it reads on the exam label. */
@@ -100,14 +152,14 @@ export function CalendarGrid({
   from,
   slots,
   onOpen,
-  compact = false,
+  density = "standard",
 }: {
   days: string[];
   from: string;
   slots: string[];
   onOpen: (d: string) => void;
-  /** One-line blocks and at most MAX_COMPACT per day, with a "+N other tasks" link to the day. */
-  compact?: boolean;
+  /** Compact: one-line blocks and at most MAX_COMPACT per day, with a "+N other tasks" link to the day. */
+  density?: CalDensity;
 }) {
   const { exams } = useData();
   const blocks = usePlanBlocks();
@@ -135,16 +187,7 @@ export function CalendarGrid({
     return (
       <div className="card overflow-hidden print:border-0">
         {list.map((d) => (
-          <DayCell
-            key={d}
-            date={d}
-            slots={slots}
-            active
-            firstOfRow
-            phone
-            compact={compact}
-            onOpen={() => onOpen(d)}
-          />
+          <DayCell key={d} date={d} slots={slots} active firstOfRow phone density={density} onOpen={() => onOpen(d)} />
         ))}
       </div>
     );
@@ -169,7 +212,7 @@ export function CalendarGrid({
               slots={slots}
               active={shown.has(d)}
               firstOfRow={i % cols === 0}
-              compact={compact}
+              density={density}
               onOpen={() => onOpen(d)}
             />
           ))}
@@ -184,7 +227,7 @@ export function DayCell({
   active,
   firstOfRow,
   phone = false,
-  compact = false,
+  density = "standard",
   onOpen,
 }: {
   date: string;
@@ -193,11 +236,12 @@ export function DayCell({
   firstOfRow: boolean;
   /** One row in the phone list: shows the weekday and no fixed height */
   phone?: boolean;
-  compact?: boolean;
+  density?: CalDensity;
   onOpen: () => void;
 }) {
   const { exams, courses, profile } = useData();
   const blocks = usePlanBlocks();
+  const compact = density === "compact";
   // Compact view: the first few blocks of the day (in part-of-day order), the rest behind "+N other tasks".
   const dayBlocks = compact
     ? slots.flatMap((_, s) => blocks.filter((b) => b.date === date && Math.min(b.slot, slots.length - 1) === s))
@@ -280,6 +324,7 @@ export function DayCell({
             slots={slots.length}
             name={slots.length > 1 ? name : null}
             visible={visible}
+            density={density}
           />
         ))}
       </div>
@@ -302,6 +347,7 @@ export function SlotArea({
   slots,
   name,
   visible,
+  density = "standard",
 }: {
   date: string;
   slot: number;
@@ -309,6 +355,7 @@ export function SlotArea({
   name: string | null;
   /** Compact view: only these blocks show (the others are behind "+N other tasks"). */
   visible?: Set<string>;
+  density?: CalDensity;
 }) {
   const blocks = usePlanBlocks();
   const { setNodeRef, isOver } = useDroppable({ id: `cell|${date}|${slot}` });
@@ -327,7 +374,7 @@ export function SlotArea({
         </div>
       )}
       {here.map((b) => (
-        <BlockChip key={b.id} block={b} compact oneLine={!!visible} />
+        <BlockChip key={b.id} block={b} compact density={density} />
       ))}
       {!name && <AddBlock date={date} slot={slot} />}
     </div>
@@ -646,14 +693,15 @@ export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Ch
 export function BlockChip({
   block,
   compact = false,
-  oneLine = false,
+  density = "standard",
 }: {
   block: PlanBlock;
   /** In the calendar: no course line under the name. */
   compact?: boolean;
-  /** Compact view: the name on one line, cut off with "…", and the estimate beside it. */
-  oneLine?: boolean;
+  /** Compact: name and estimate on one line. Standard: name cut off with "…". Full: name wraps. */
+  density?: CalDensity;
 }) {
+  const oneLine = density === "compact";
   const { courses, chapters, lessons, remove, toggleBlockDone, profile } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const fade = block.done && profile?.plan_dim_done !== false;
@@ -711,7 +759,9 @@ export function BlockChip({
           className={`min-w-0 flex-1 leading-tight ${oneLine ? "flex items-center gap-1" : ""} ${block.done ? "line-through opacity-60" : ""}`}
           title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
         >
-          <div className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : "break-words"}`}>
+          <div
+            className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : density === "full" ? "break-words" : "truncate"}`}
+          >
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
             {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
             {block.kind === "review" ? "Review: " : ""}

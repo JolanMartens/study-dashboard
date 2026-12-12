@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   Printer,
-  Rows3,
   Settings2,
   Sparkles,
   Trash2,
@@ -29,7 +28,7 @@ import type { Exam, TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
-import { CalendarGrid, DayModal, isWeekBlock } from "@/components/planner/PlanGrid";
+import { CalDensitySwitch, CalendarGrid, DayModal, isWeekBlock, useCalDensity } from "@/components/planner/PlanGrid";
 
 /**
  * Prints only the study plan. "white" switches to the light theme for a clean PDF,
@@ -98,7 +97,8 @@ const longDate = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
-  const { exams, blocks: allBlocks, chapters, lessons, courses, profile, setProfile, insert, update, remove } = useData();
+  const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
+  const [density] = useCalDensity("exam");
   const blocks = allBlocks.filter((b) => !isWeekBlock(b));
   const slots = slotsFor(profile);
   const from = profile?.plan_from || todayISO();
@@ -228,27 +228,15 @@ export default function ExamsPage() {
 
       {/* Planner */}
       <section>
-        <div className="mb-2 flex items-center gap-2">
-          <h2 className="font-semibold">Study plan</h2>
+        <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h2 className="whitespace-nowrap font-semibold">Study plan</h2>
           <span className="text-sm text-muted">
             {longDate(days[0])} – {longDate(days[days.length - 1])}
           </span>
-          <button
-            className={`btn ml-auto px-2 py-1 text-sm print:hidden ${profile?.plan_compact ? "text-accent" : ""}`}
-            onClick={() => setProfile({ plan_compact: !profile?.plan_compact })}
-            aria-label="Compact view"
-            aria-pressed={!!profile?.plan_compact}
-            title={
-              profile?.plan_compact
-                ? "Show every block with its full name"
-                : "Compact view: one line per block, at most 3 per day"
-            }
-          >
-            <Rows3 size={14} /> <span className="hidden sm:inline">Compact</span>
-          </button>
+          <CalDensitySwitch kind="exam" className="ml-auto" />
           {blocks.length > 0 && (
             <button
-              className="text-sm text-muted hover:text-text print:hidden"
+              className="whitespace-nowrap text-sm text-muted hover:text-text print:hidden"
               onClick={async () => {
                 const old = blocks.filter((b) => b.date < from);
                 if (old.length) {
@@ -282,7 +270,7 @@ export default function ExamsPage() {
           </div>
         )}
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} compact={!!profile?.plan_compact} />
+          <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} density={density} />
         </DndContext>
       </section>
 
