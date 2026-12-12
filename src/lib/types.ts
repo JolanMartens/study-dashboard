@@ -109,6 +109,9 @@ export interface Profile {
   day_sidebar?: "dashboard" | "own" | "none";
   /** Week planner: week or month view. */
   week_view?: "week" | "month";
+  /** Compact calendar: one-line blocks and at most 3 per day (exam planner / week planner). */
+  plan_compact?: boolean;
+  week_compact?: boolean;
   /** New and untouched courses show lessons too. */
   lessons_default?: boolean;
   /** Add lessons from your timetable automatically. */

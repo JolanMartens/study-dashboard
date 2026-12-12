@@ -148,14 +148,22 @@ export function Modal({
   children: React.ReactNode;
   width?: number;
 }) {
+  const self = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // With a window opened over another one, Escape closes only the top one.
+      const open = document.querySelectorAll("[data-modal-open]");
+      if (self.current && open.length && open[open.length - 1] !== self.current) return;
+      onClose();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
   return (
     <div
+      ref={self}
       data-modal-open
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 text-base font-normal tracking-normal normal-case text-text sm:items-start sm:p-4 sm:pt-[10vh]"
       onMouseDown={onClose}

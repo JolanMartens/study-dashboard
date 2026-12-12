@@ -15,6 +15,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Rows3,
   Settings2,
   Sparkles,
   Trash2,
@@ -97,7 +98,7 @@ const longDate = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
-  const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
+  const { exams, blocks: allBlocks, chapters, lessons, courses, profile, setProfile, insert, update, remove } = useData();
   const blocks = allBlocks.filter((b) => !isWeekBlock(b));
   const slots = slotsFor(profile);
   const from = profile?.plan_from || todayISO();
@@ -232,9 +233,22 @@ export default function ExamsPage() {
           <span className="text-sm text-muted">
             {longDate(days[0])} – {longDate(days[days.length - 1])}
           </span>
+          <button
+            className={`btn ml-auto px-2 py-1 text-sm print:hidden ${profile?.plan_compact ? "text-accent" : ""}`}
+            onClick={() => setProfile({ plan_compact: !profile?.plan_compact })}
+            aria-label="Compact view"
+            aria-pressed={!!profile?.plan_compact}
+            title={
+              profile?.plan_compact
+                ? "Show every block with its full name"
+                : "Compact view: one line per block, at most 3 per day"
+            }
+          >
+            <Rows3 size={14} /> <span className="hidden sm:inline">Compact</span>
+          </button>
           {blocks.length > 0 && (
             <button
-              className="ml-auto text-sm text-muted hover:text-text print:hidden"
+              className="text-sm text-muted hover:text-text print:hidden"
               onClick={async () => {
                 const old = blocks.filter((b) => b.date < from);
                 if (old.length) {
@@ -268,7 +282,7 @@ export default function ExamsPage() {
           </div>
         )}
         <DndContext sensors={sensors} onDragEnd={onDragEnd}>
-          <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} />
+          <CalendarGrid days={days} from={from} slots={slots} onOpen={setOpenDay} compact={!!profile?.plan_compact} />
         </DndContext>
       </section>
 

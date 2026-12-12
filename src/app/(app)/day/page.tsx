@@ -19,6 +19,7 @@ import {
   PanelRightOpen,
   Trash2,
   Clock,
+  Rows3,
 } from "lucide-react";
 import { PlayButton } from "@/components/focus/PlayButton";
 import { useData } from "@/lib/data";
@@ -526,6 +527,19 @@ function WeekPlanner() {
           Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
         </Help>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            className={`btn px-2 ${profile?.week_compact ? "text-accent" : ""}`}
+            onClick={() => setProfile({ week_compact: !profile?.week_compact })}
+            aria-label="Compact view"
+            aria-pressed={!!profile?.week_compact}
+            title={
+              profile?.week_compact
+                ? "Show every block with its full name"
+                : "Compact view: one line per block, at most 3 per day"
+            }
+          >
+            <Rows3 size={14} /> <span className="hidden sm:inline">Compact</span>
+          </button>
           <div className="flex rounded-lg bg-hover p-0.5 text-sm">
             {(["week", "month"] as const).map((v) => (
               <button
@@ -571,7 +585,13 @@ function WeekPlanner() {
       >
         <div className="flex flex-col gap-4 lg:flex-row">
           <div className="min-w-0 flex-1">
-            <CalendarGrid days={days} from={from} slots={view === "month" ? ["Day"] : slots} onOpen={setOpenDay} />
+            <CalendarGrid
+              days={days}
+              from={from}
+              slots={view === "month" ? ["Day"] : slots}
+              onOpen={setOpenDay}
+              compact={!!profile?.week_compact}
+            />
           </div>
           {panel && (
             <div

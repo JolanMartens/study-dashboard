@@ -29,6 +29,7 @@ import { LESSON_STATUSES, NEXT_LESSON_STATUS } from "@/lib/lessons";
 import { LessonStatusLabel } from "@/components/courses/Lessons";
 import { formatLessonDate } from "@/lib/lessons";
 import { Modal, Popover } from "@/components/ui";
+import { SortableList } from "@/components/Sortable";
 import { Icon } from "@/components/Icon";
 import { ChapterStatusLabel } from "@/components/courses/CourseCard";
 import { useIsPhone } from "@/lib/useIsPhone";
@@ -60,6 +61,9 @@ export function usePlanBlocks() {
   const kind = usePlanKind();
   return blocks.filter((b) => (kind === "week" ? isWeekBlock(b) : !isWeekBlock(b)));
 }
+
+/** Compact view: blocks shown per day before "+N other tasks". */
+export const MAX_COMPACT = 3;
 
 export const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -96,11 +100,14 @@ export function CalendarGrid({
   from,
   slots,
   onOpen,
+  compact = false,
 }: {
   days: string[];
   from: string;
   slots: string[];
   onOpen: (d: string) => void;
+  /** One-line blocks and at most MAX_COMPACT per day, with a "+N other tasks" link to the day. */
+  compact?: boolean;
 }) {
   const { exams } = useData();
   const blocks = usePlanBlocks();
@@ -128,7 +135,16 @@ export function CalendarGrid({
     return (
       <div className="card overflow-hidden print:border-0">
         {list.map((d) => (
-          <DayCell key={d} date={d} slots={slots} active firstOfRow phone onOpen={() => onOpen(d)} />
+          <DayCell
+            key={d}
+            date={d}
+            slots={slots}
+            active
+            firstOfRow
+            phone
+            compact={compact}
+            onOpen={() => onOpen(d)}
+          />
         ))}
       </div>
     );
@@ -153,6 +169,7 @@ export function CalendarGrid({
               slots={slots}
               active={shown.has(d)}
               firstOfRow={i % cols === 0}
+              compact={compact}
               onOpen={() => onOpen(d)}
             />
           ))}
@@ -167,6 +184,7 @@ export function DayCell({
   active,
   firstOfRow,
   phone = false,
+  compact = false,
   onOpen,
 }: {
   date: string;
@@ -175,9 +193,17 @@ export function DayCell({
   firstOfRow: boolean;
   /** One row in the phone list: shows the weekday and no fixed height */
   phone?: boolean;
+  compact?: boolean;
   onOpen: () => void;
 }) {
   const { exams, courses, profile } = useData();
+  const blocks = usePlanBlocks();
+  // Compact view: the first few blocks of the day (in part-of-day order), the rest behind "+N other tasks".
+  const dayBlocks = compact
+    ? slots.flatMap((_, s) => blocks.filter((b) => b.date === date && Math.min(b.slot, slots.length - 1) === s))
+    : [];
+  const visible = compact ? new Set(dayBlocks.slice(0, MAX_COMPACT).map((b) => b.id)) : undefined;
+  const hidden = compact ? Math.max(0, dayBlocks.length - MAX_COMPACT) : 0;
   const today = date === todayISO();
   const dayExams = exams.filter((e) => e.date === date);
   const rest = isRestDay(date, profile) && !dayExams.length;
@@ -247,9 +273,25 @@ export function DayCell({
         }
       >
         {slots.map((name, s) => (
-          <SlotArea key={s} date={date} slot={s} slots={slots.length} name={slots.length > 1 ? name : null} />
+          <SlotArea
+            key={s}
+            date={date}
+            slot={s}
+            slots={slots.length}
+            name={slots.length > 1 ? name : null}
+            visible={visible}
+          />
         ))}
       </div>
+      {hidden > 0 && (
+        <button
+          onClick={onOpen}
+          className="mx-1.5 mb-1.5 -mt-0.5 self-start rounded px-1 text-left text-[11px] font-medium text-muted hover:bg-hover hover:text-text print:hidden"
+          title="Open this day"
+        >
+          +{hidden} other {hidden === 1 ? "task" : "tasks"}
+        </button>
+      )}
     </div>
   );
 }
@@ -259,15 +301,20 @@ export function SlotArea({
   slot,
   slots,
   name,
+  visible,
 }: {
   date: string;
   slot: number;
   slots: number;
   name: string | null;
+  /** Compact view: only these blocks show (the others are behind "+N other tasks"). */
+  visible?: Set<string>;
 }) {
   const blocks = usePlanBlocks();
   const { setNodeRef, isOver } = useDroppable({ id: `cell|${date}|${slot}` });
-  const here = blocks.filter((b) => b.date === date && Math.min(b.slot, slots - 1) === slot);
+  const here = blocks.filter(
+    (b) => b.date === date && Math.min(b.slot, slots - 1) === slot && (!visible || visible.has(b.id)),
+  );
   return (
     <div
       ref={setNodeRef}
@@ -280,7 +327,7 @@ export function SlotArea({
         </div>
       )}
       {here.map((b) => (
-        <BlockChip key={b.id} block={b} compact />
+        <BlockChip key={b.id} block={b} compact oneLine={!!visible} />
       ))}
       {!name && <AddBlock date={date} slot={slot} />}
     </div>
@@ -302,7 +349,7 @@ export function DayModal({
   onDate: (d: string) => void;
   onClose: () => void;
 }) {
-  const { exams, courses, profile, setProfile } = useData();
+  const { exams, courses, profile, setProfile, reorder } = useData();
   const blocks = usePlanBlocks();
   const showEst = useShowEst();
   const dayExams = exams.filter((e) => e.date === date);
@@ -376,17 +423,113 @@ export function DayModal({
               {here.length === 0 ? (
                 <p className="py-1 text-sm text-muted">Nothing planned.</p>
               ) : (
-                <div className="flex flex-col gap-1.5">
-                  {here.map((b) => (
-                    <BlockDetail key={b.id} block={b} slots={slots} />
-                  ))}
-                </div>
+                <SortableList
+                  items={here}
+                  className="flex flex-col gap-1"
+                  onReorder={(ids) => reorder("blocks", ids)}
+                  renderItem={(b, handle) => <BlockRow block={b} slots={slots} handle={handle} />}
+                />
               )}
             </section>
           );
         })}
       </div>
     </Modal>
+  );
+}
+
+/**
+ * One planned block in the day window, on one line so a whole day fits and is easy to reorder:
+ * grip, tick, name (opens the block), course, estimate (a click edits it), part of the day, remove.
+ */
+function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[]; handle: React.ReactNode }) {
+  const { courses, chapters, lessons, update, remove, toggleBlockDone } = useData();
+  const [open, setOpen] = useState(false);
+  const showEst = useShowEst();
+  const isPhone = useIsPhone();
+  const sport = block.kind === "sport";
+  const course = courses.find((c) => c.id === block.course_id);
+  const chapter = chapters.find((c) => c.id === block.chapter_id);
+  const lesson = lessons.find((l) => l.id === block.lesson_id);
+  const color = sport ? sportColor(block.icon) : (course?.color ?? "gray");
+  const label = blockLabel(block, course, chapter, lesson);
+  const showCourse = course && block.kind !== "custom" && !sport && label !== course.name;
+  return (
+    <div
+      className="flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-surface py-1 pl-1 pr-1 text-sm"
+      style={{ borderLeft: `3px solid ${tagFg(color)}` }}
+    >
+      {handle}
+      <button
+        onClick={(e) => celebrate(toggleBlockDone(block), e.currentTarget)}
+        className="flex h-4 w-4 shrink-0 items-center justify-center rounded border border-line"
+        style={
+          block.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined
+        }
+        title={block.done ? "Mark as not done" : "Mark as done"}
+        aria-pressed={block.done}
+      >
+        {block.done && <Check size={11} strokeWidth={3} />}
+      </button>
+      <button
+        onClick={() => setOpen(true)}
+        className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-0.5 text-left hover:bg-hover"
+        title={`${block.kind === "review" ? "Review: " : ""}${label}${course ? " · " + course.name : ""}\nOpen for notes and details`}
+      >
+        {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={14} />}
+        {block.kind === "review" && <RotateCcw size={12} className="shrink-0 text-muted" aria-label="Review" />}
+        <span className={`min-w-0 truncate font-medium ${block.done ? "text-muted line-through" : ""}`}>{label}</span>
+        {showCourse && !isPhone && (
+          <span className="flex min-w-0 shrink-[2] items-center gap-1 truncate text-xs text-muted">
+            <Icon value={course.icon} size={11} />
+            <span className="truncate">{course.name}</span>
+          </span>
+        )}
+      </button>
+      {showEst && (
+        <Popover
+          width={280}
+          align="right"
+          trigger={({ toggle, open: o }) => (
+            <button
+              onClick={toggle}
+              className={`flex h-6 shrink-0 items-center gap-0.5 rounded px-1 text-xs tabular-nums hover:bg-hover ${
+                o ? "bg-hover" : ""
+              } ${block.est != null ? "text-text" : "text-muted"}`}
+              title={block.est != null ? "Estimated time (click to change)" : "Add an estimated time"}
+            >
+              <Clock size={12} />
+              {block.est != null ? formatEst(block.est) : <Plus size={10} />}
+            </button>
+          )}
+        >
+          {() => (
+            <div className="p-1.5">
+              <div className="mb-1.5 text-xs font-medium text-muted">Estimated time</div>
+              <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
+            </div>
+          )}
+        </Popover>
+      )}
+      {slots.length > 1 && (
+        <select
+          className={`input w-auto shrink-0 py-0.5 pl-1.5 text-xs ${isPhone ? "max-w-20" : "max-w-28"}`}
+          value={Math.min(block.slot, slots.length - 1)}
+          onChange={(e) => update("blocks", block.id, { slot: Number(e.target.value) })}
+          title="Move to another part of the day"
+        >
+          {slots.map((n, i) => (
+            <option key={i} value={i}>
+              {n}
+            </option>
+          ))}
+        </select>
+      )}
+      <button className="icon-btn h-6 w-6 shrink-0" title="Remove" onClick={() => remove("blocks", block.id)}>
+        <Trash2 size={13} />
+      </button>
+      {open && createPortal(<BlockModal block={block} slots={slots} onClose={() => setOpen(false)} />, document.body)}
+    </div>
   );
 }
 
@@ -500,7 +643,17 @@ export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Ch
   return course ? "Whole course" : "Chapter";
 }
 
-export function BlockChip({ block, compact = false }: { block: PlanBlock; compact?: boolean }) {
+export function BlockChip({
+  block,
+  compact = false,
+  oneLine = false,
+}: {
+  block: PlanBlock;
+  /** In the calendar: no course line under the name. */
+  compact?: boolean;
+  /** Compact view: the name on one line, cut off with "…", and the estimate beside it. */
+  oneLine?: boolean;
+}) {
   const { courses, chapters, lessons, remove, toggleBlockDone, profile } = useData();
   const course = courses.find((c) => c.id === block.course_id);
   const fade = block.done && profile?.plan_dim_done !== false;
@@ -555,10 +708,10 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
           {block.done && <Check size={10} strokeWidth={3} />}
         </button>
         <div
-          className={`min-w-0 flex-1 leading-tight ${block.done ? "line-through opacity-60" : ""}`}
+          className={`min-w-0 flex-1 leading-tight ${oneLine ? "flex items-center gap-1" : ""} ${block.done ? "line-through opacity-60" : ""}`}
           title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
         >
-          <div className={`font-medium ${compact ? "truncate" : ""}`}>
+          <div className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : "break-words"}`}>
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
             {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
             {block.kind === "review" ? "Review: " : ""}
@@ -567,7 +720,9 @@ export function BlockChip({ block, compact = false }: { block: PlanBlock; compac
           {course && block.kind !== "custom" && !sport && !compact && (
             <div className="truncate opacity-75">{course.name}</div>
           )}
-          {showEst && block.est != null && <EstBadge minutes={block.est} className="mt-px text-[10px] opacity-75" />}
+          {showEst && block.est != null && (
+            <EstBadge minutes={block.est} className={`text-[10px] opacity-75 ${oneLine ? "" : "mt-px"}`} />
+          )}
         </div>
         <button
           onPointerDown={(e) => e.stopPropagation()}
