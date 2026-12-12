@@ -67,6 +67,8 @@ interface RoomApi {
   done: RoomDone[];
   /** Pressed Complete by accident: back to how it was, and back to working on it. */
   undoDone: (at: number) => void;
+  /** Work on a finished item some more: it stays done, and its time keeps adding up from where it was. */
+  continueDone: (at: number) => void;
 }
 
 /** One thing you completed in a study room, for the "Done in this room" timeline. */
@@ -83,7 +85,14 @@ export interface RoomDone {
 }
 
 /** A task, planned block, chapter or lesson you work on in a study room. */
-export type RoomTask = SessionLink & { kind: "task" | "block" | "chapter" | "lesson" };
+export type RoomTask = SessionLink & {
+  kind: "task" | "block" | "chapter" | "lesson";
+  /** Continued after it was completed: completing it again doesn't move its status again. */
+  again?: boolean;
+  /** With again: its status before the first Complete, so Undo still puts that back. */
+  againPrev?: string | null;
+  againChanged?: boolean;
+};
 const TASK_STORE = "room-task";
 
 function readDone(key: string | null): RoomDone[] {
@@ -386,7 +395,10 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       // What it was before, so Undo can put it back.
       let prev: string | null = null;
       let changed = true;
-      if (t.kind === "task") {
+      if (t.again) {
+        prev = t.againPrev ?? null;
+        changed = !!t.againChanged;
+      } else if (t.kind === "task") {
         const row = tasks.find((x) => x.id === t.itemId);
         prev = row?.status ?? null;
         if (row && row.status !== "done") setTaskStatus(row, "done");
@@ -439,7 +451,16 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       }
       setDone(done.filter((x) => x.at !== at));
       // Back to working on it, unless you already picked something else.
-      if (t && !taskRef.current) setTaskState(t);
+      if (t && !taskRef.current) setTaskState({ ...t, again: false, againPrev: undefined, againChanged: undefined });
+    },
+    continueDone(at) {
+      const d = done.find((x) => x.at === at);
+      if (!d?.task) return;
+      // Whatever you were on gets its time first, then this one picks up with its earlier minutes.
+      splitOff();
+      taskMs.current = d.minutes * 60000;
+      setDone(done.filter((x) => x.at !== at));
+      setTaskState({ ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed });
     },
     setLengths(focus, brk) {
       if (!room) return;

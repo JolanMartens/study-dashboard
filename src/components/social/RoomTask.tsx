@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, RotateCcw, Target, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Play, RotateCcw, Target, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { formatMinutes, studyTasks } from "@/lib/stats";
@@ -16,7 +16,7 @@ import { useRoom, type RoomTask } from "./Room";
  * it took and ticks it off, and you pick the next one. The room's timer never stops for this.
  */
 export function RoomTaskPicker() {
-  const { task, setTask, completeTask, done, undoDone } = useRoom();
+  const { task, setTask, completeTask, done, undoDone, continueDone } = useRoom();
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
     try {
@@ -214,6 +214,16 @@ export function RoomTaskPicker() {
                       {d.minutes ? formatMinutes(d.minutes) : "< 1 min"} ·{" "}
                       {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
                     </span>
+                    {d.task && (
+                      <button
+                        className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
+                        onClick={() => continueDone(d.at)}
+                        title="Work on it some more: it stays done, and the time adds to what it took so far"
+                      >
+                        <Play size={10} className="mr-0.5 inline align-[-1px]" />
+                        Continue
+                      </button>
+                    )}
                     <button
                       className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
                       onClick={() => undoDone(d.at)}
