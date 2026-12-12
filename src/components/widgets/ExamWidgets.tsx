@@ -2,11 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Check, Flame, RotateCcw } from "lucide-react";
+import {
+  CalendarClock,
+  Check,
+  CircleCheck,
+  Coffee,
+  Flame,
+  Hourglass,
+  PartyPopper,
+  RotateCcw,
+  Siren,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
+import { advTime, shortHours, studiedByChapter } from "@/lib/chapterTime";
 import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import type { Chapter, Exam, Lesson, Profile, SessionLink, Widget, WidgetConfigs } from "@/lib/types";
@@ -415,50 +428,102 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
 }
 
 // =====================================================================
-// Panic meter: chapters still to learn against study days left
+// Panic meter: chapters (or estimated time) still to learn against study days left
 // =====================================================================
 
-const PANIC_LEVELS = [
-  { max: 0, label: "All done", emoji: "😌", color: "var(--st-mastered)" },
-  { max: 0.35, label: "Chill", emoji: "🙂", color: "var(--st-ready)" },
-  { max: 0.75, label: "On track", emoji: "😐", color: "var(--st-ready)" },
-  { max: 1.25, label: "Get going", emoji: "😬", color: "var(--tag-yellow-fg)" },
-  { max: 2, label: "Worried", emoji: "😰", color: "var(--tag-orange-fg)" },
-  { max: Infinity, label: "PANIC", emoji: "😱", color: "var(--st-todo)" },
-];
+type PanicLevel = { label: string; icon: LucideIcon; color: string };
 
-/** Chapters left, study days left (rest days and the exam day don't count) and how bad it is. */
+const PANIC_LEVELS: (PanicLevel & { max: number })[] = [
+  { max: 0, label: "All done", icon: PartyPopper, color: "var(--st-mastered)" },
+  { max: 0.35, label: "Chill", icon: Coffee, color: "var(--st-ready)" },
+  { max: 0.75, label: "On track", icon: CircleCheck, color: "var(--st-ready)" },
+  { max: 1.25, label: "Get going", icon: Hourglass, color: "var(--tag-yellow-fg)" },
+  { max: 2, label: "Worried", icon: TriangleAlert, color: "var(--tag-orange-fg)" },
+  { max: Infinity, label: "PANIC", icon: Siren, color: "var(--st-todo)" },
+];
+/** The five steps of the mood scale (All done is off the scale). */
+const SCALE = PANIC_LEVELS.slice(1);
+/** In time, the same steps in minutes a day: 1h, 2h, 3.5h, 5h. Full panic at 6h. */
+const TIME_STEPS = [0, 60, 120, 210, 300, Infinity];
+const TIME_FULL = 360;
+
+type Panic = {
+  left: number;
+  total: number;
+  unit: "chapters" | "lessons" | "time";
+  days: number;
+  perDay: number;
+  score: number;
+  /** Time only: chapters to learn that have no estimate yet. */
+  missing: number;
+  level: PanicLevel;
+};
+
+/** Chapters (or minutes) left, study days left (rest days and the exam day don't count) and how bad it is. */
 export function panicFor(
   exam: Exam,
   chapters: Chapter[],
   profile: Profile | null,
   lessons: Lesson[] = [],
-): {
-  left: number;
-  total: number;
-  unit: "chapters" | "lessons";
-  days: number;
-  perDay: number;
-  score: number;
-  level: (typeof PANIC_LEVELS)[number];
-} {
+  studied: Map<string, number> | null = null,
+): Panic {
   const list = exam.course_id ? studyItems(exam.course_id, profile?.plan_what ?? "chapters", chapters, lessons) : [];
-  const unit = list.some((x) => x.lesson_id) ? "lessons" : "chapters";
-  const left = list.filter((x) => x.need === "study").length;
+  const isLessons = list.some((x) => x.lesson_id);
+  const todo = list.filter((x) => x.need === "study");
   let days = 0;
   for (let d = todayISO(); d < exam.date; d = addDays(d, 1)) if (!isRestDay(d, profile)) days++;
+
+  // Time: what's left of the "to ready" estimate of every chapter still to learn (lessons have no estimates).
+  if (studied && !isLessons) {
+    let left = 0;
+    let total = 0;
+    let missing = 0;
+    for (const it of list) {
+      const c = chapters.find((x) => x.id === it.chapter_id);
+      if (!c) continue;
+      const est = c.est_ready ?? 0;
+      total += est;
+      if (it.need !== "study") continue;
+      if (!est) missing++;
+      else left += Math.max(0, est - (studied.get(c.id) ?? 0));
+    }
+    const perDay = left === 0 ? 0 : days === 0 ? Infinity : left / days;
+    const i = TIME_STEPS.findIndex((m) => perDay <= m);
+    return {
+      left,
+      total,
+      unit: "time",
+      days,
+      perDay,
+      missing,
+      score: Math.min(1, perDay / TIME_FULL),
+      level: PANIC_LEVELS[i],
+    };
+  }
+
+  const left = todo.length;
   const perDay = left === 0 ? 0 : days === 0 ? Infinity : left / days;
   const level = PANIC_LEVELS.find((l) => perDay <= l.max)!;
-  // 0 to 1 for the needle: 2 chapters a day or more is the far end.
+  // 0 to 1: 2 chapters a day or more is the far end.
   const score = Math.min(1, perDay / 2);
-  return { left, total: list.length, unit, days, perDay, score, level };
+  return { left, total: list.length, unit: isLessons ? "lessons" : "chapters", days, perDay, score, missing: 0, level };
+}
+
+/** Panics for the picked exams, in chapters or time as the widget says. */
+function usePanics(widget: Widget) {
+  const { exams, chapters, lessons, profile, sessions } = useData();
+  const cfg = widget.config as WidgetConfigs["panic"];
+  const inTime = advTime(profile) && cfg.unit === "time";
+  const studied = inTime ? studiedByChapter(sessions) : null;
+  const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
+  const picked = cfg.examIds?.length ? upcoming.filter((e) => cfg.examIds!.includes(e.id)) : upcoming.slice(0, 1);
+  return picked.map((exam) => ({ exam, p: panicFor(exam, chapters, profile, lessons, studied) }));
 }
 
 export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
-  const { exams, courses, chapters, lessons, profile } = useData();
   const cfg = widget.config as WidgetConfigs["panic"];
-  const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
-  const picked = cfg.examIds?.length ? upcoming.filter((e) => cfg.examIds!.includes(e.id)) : upcoming.slice(0, 1);
+  const list = usePanics(widget);
+  const style = cfg.style ?? "scale";
 
   return (
     <div className="card p-4">
@@ -468,104 +533,256 @@ export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
           {cfg.examIds?.length ? "Change exams" : "Next exam"}
         </button>
       </div>
-      {picked.length === 0 && (
+      {list.length === 0 && (
         <Link href="/exams" className="block py-2 text-sm text-muted hover:text-text">
           <CalendarClock size={14} className="mr-1 inline" /> Add an exam to see how worried you should be
         </Link>
       )}
-      {picked.length === 1 && <PanicGauge exam={picked[0]} />}
-      {picked.length > 1 && (
-        <div className="flex flex-col gap-3">
-          {picked.map((e) => {
-            const p = panicFor(e, chapters, profile, lessons);
-            const course = courses.find((c) => c.id === e.course_id);
-            return (
-              <div key={e.id}>
-                <div className="mb-1 flex items-center gap-1 text-sm">
-                  {course && <Icon value={course.icon} size={13} />}
-                  <span className="min-w-0 flex-1 truncate font-medium">{e.title || course?.name || "Exam"}</span>
-                  <span className="shrink-0 text-xs font-semibold" style={{ color: p.level.color }}>
-                    {p.level.emoji} {p.level.label}
-                  </span>
-                </div>
-                <div className="relative h-2 rounded-full bg-hover">
-                  <div
-                    className="h-full rounded-full transition-[width]"
-                    style={{ width: `${Math.max(4, p.score * 100)}%`, background: p.level.color }}
-                  />
-                </div>
-                <div className="mt-0.5 text-xs text-muted">{panicLine(p)}</div>
+      {list.length === 1 &&
+        (style === "gauge" ? (
+          <PanicGauge exam={list[0].exam} p={list[0].p} />
+        ) : (
+          <PanicScaleOne exam={list[0].exam} p={list[0].p} />
+        ))}
+      {list.length > 1 && (
+        <div className="flex flex-col gap-3.5">
+          {list.map(({ exam, p }) => (
+            <div key={exam.id}>
+              <div className="mb-1.5 flex items-center gap-1.5 text-sm">
+                <ExamName exam={exam} />
+                <LevelTag p={p} />
               </div>
-            );
-          })}
+              {style === "gauge" ? <PanicBar p={p} /> : <PanicScale p={p} h={6} />}
+              <div className="mt-1 text-xs text-muted">{panicShort(p)}</div>
+            </div>
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-function panicLine(p: ReturnType<typeof panicFor>) {
-  if (p.total === 0) return `No ${p.unit} added to this course yet`;
-  if (p.left === 0) return `All ${p.total} ${p.unit} ${p.unit === "lessons" ? "done" : "ready"}`;
-  const days = `${p.days} study ${p.days === 1 ? "day" : "days"}`;
-  const rate = p.days === 0 ? "exam is next" : `${p.perDay.toFixed(1).replace(/\.0$/, "")} a day`;
-  return `${p.left} of ${p.total} ${p.unit} to go · ${days} · ${rate}`;
+/** The amount of work in the widget's unit: "3", "2.5h". */
+const panicAmount = (p: Panic, n: number) =>
+  p.unit === "time" ? formatMinutes(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
+
+function panicRate(p: Panic) {
+  if (p.days === 0) return "exam is next";
+  return p.unit === "time" ? `${shortHours(p.perDay)} a day` : `${panicAmount(p, p.perDay)} a day`;
 }
 
-/** A half-circle meter for one exam. */
-function PanicGauge({ exam }: { exam: Exam }) {
-  const { courses, chapters, lessons, profile } = useData();
-  const p = panicFor(exam, chapters, profile, lessons);
+/** The sentence under the big label: what to do about it. */
+function panicAdvice(p: Panic) {
+  if (p.total === 0) return p.unit === "time" ? "Add time estimates to your chapters" : `No ${p.unit} added yet`;
+  if (p.left === 0) return p.missing ? "The chapters left have no time estimate yet" : "Everything is ready";
+  if (p.days === 0) return "The exam is next, no study days left";
+  const what = p.unit === "time" ? "" : ` ${p.unit === "lessons" ? "lessons" : "chapters"}`;
+  return (
+    <>
+      Learn{" "}
+      <b>
+        {p.unit === "time" ? shortHours(p.perDay) : panicAmount(p, p.perDay)}
+        {what} a day
+      </b>{" "}
+      to be ready
+    </>
+  );
+}
+
+function panicLine(p: Panic) {
+  if (p.total === 0) return "";
+  const days = `${p.days} study ${p.days === 1 ? "day" : "days"}`;
+  const left =
+    p.unit === "time"
+      ? `${formatMinutes(Math.round(p.left))} of ${formatMinutes(p.total)} to go`
+      : `${p.left} of ${p.total} ${p.unit} to go`;
+  const missing = p.missing ? ` · ${p.missing} without estimate` : "";
+  return `${left} · ${days}${missing}`;
+}
+
+function panicShort(p: Panic) {
+  if (p.total === 0) return p.unit === "time" ? "No time estimates yet" : `No ${p.unit} added yet`;
+  if (p.left === 0) return p.missing ? `${p.missing} chapters without estimate` : "All ready";
+  return `${panicRate(p)} · ${p.days} study ${p.days === 1 ? "day" : "days"}`;
+}
+
+function ExamName({ exam }: { exam: Exam }) {
+  const { courses } = useData();
   const course = courses.find((c) => c.id === exam.course_id);
-  // Needle angle: -90deg (calm, left) to 90deg (panic, right).
-  const angle = -90 + p.score * 180;
-  const arc = (from: number, to: number) => {
-    const pt = (t: number) => {
-      const a = Math.PI * (1 - t);
-      return `${60 + 48 * Math.cos(a)} ${60 - 48 * Math.sin(a)}`;
-    };
-    return `M ${pt(from)} A 48 48 0 0 1 ${pt(to)}`;
+  return (
+    <>
+      {course && <Icon value={course.icon} size={13} />}
+      <span className="min-w-0 flex-1 truncate font-medium">{exam.title || course?.name || "Exam"}</span>
+    </>
+  );
+}
+
+function LevelTag({ p }: { p: Panic }) {
+  const L = p.level.icon;
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold" style={{ color: p.level.color }}>
+      <L size={12} strokeWidth={2.4} /> {p.level.label}
+    </span>
+  );
+}
+
+/** Five steps from Chill to PANIC, the current one lit and a bit taller. */
+function PanicScale({ p, h = 10, labels }: { p: Panic; h?: number; labels?: boolean }) {
+  const idx = SCALE.findIndex((l) => l.label === p.level.label);
+  return (
+    <div role="img" aria-label={`Panic level: ${p.level.label}`}>
+      <div className="flex items-end gap-1">
+        {SCALE.map((l, i) => {
+          const L = l.icon;
+          return (
+            <div key={l.label} className="flex flex-1 flex-col items-center">
+              {labels && (
+                <L
+                  size={16}
+                  strokeWidth={2.4}
+                  className="mb-1"
+                  style={{ color: l.color, visibility: i === idx ? "visible" : "hidden" }}
+                />
+              )}
+              <div
+                className="w-full rounded-full transition-all"
+                style={{
+                  height: i === idx ? h + 4 : h,
+                  background: i <= idx ? l.color : "var(--hover)",
+                  opacity: i < idx ? 0.35 : 1,
+                }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      {labels && (
+        <div className="mt-1 flex gap-1">
+          {SCALE.map((l, i) => (
+            <span
+              key={l.label}
+              className="flex-1 truncate text-center text-[10px]"
+              style={{ color: i === idx ? l.color : "var(--muted)", fontWeight: i === idx ? 600 : 400 }}
+            >
+              {l.label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Mood scale for one exam: the mood in big letters, the exam, what to do, and the scale. */
+function PanicScaleOne({ exam, p }: { exam: Exam; p: Panic }) {
+  const L = p.level.icon;
+  return (
+    <div>
+      <div className="flex items-center gap-2 text-2xl font-bold" style={{ color: p.level.color }}>
+        <L size={24} strokeWidth={2.4} /> {p.level.label}
+      </div>
+      <div className="mt-1 flex items-center gap-1.5 text-sm">
+        <ExamName exam={exam} />
+        <span className="shrink-0 text-xs text-muted">in {daysUntil(exam.date)}d</span>
+      </div>
+      <div className="mb-3 mt-0.5 text-sm text-muted">{panicAdvice(p)}</div>
+      <PanicScale p={p} labels />
+      {panicLine(p) && <div className="mt-2 text-xs text-muted">{panicLine(p)}</div>}
+    </div>
+  );
+}
+
+/** The colors along the gauge and the bar, calm to panic. */
+const PANIC_GRADIENT = ["var(--st-ready)", "var(--tag-yellow-fg)", "var(--tag-orange-fg)", "var(--st-todo)"];
+
+/** A half-circle gauge for one exam: one smooth bar that fills up, the rate in the middle. */
+function PanicGauge({ exam, p }: { exam: Exam; p: Panic }) {
+  const L = p.level.icon;
+  const gid = `panic-grad-${exam.id}`;
+  const R = 80;
+  const pt = (t: number) => {
+    const a = Math.PI * (1 - t);
+    return `${100 + R * Math.cos(a)} ${100 - R * Math.sin(a)}`;
   };
-  const zones = [
-    { from: 0, to: 0.375, color: "var(--st-ready)" },
-    { from: 0.385, to: 0.625, color: "var(--tag-yellow-fg)" },
-    { from: 0.635, to: 0.875, color: "var(--tag-orange-fg)" },
-    { from: 0.885, to: 1, color: "var(--st-todo)" },
-  ];
+  const arc = (to: number) => `M ${pt(0)} A ${R} ${R} 0 0 1 ${pt(to)}`;
+  const fill = p.left === 0 ? 0 : Math.max(0.02, p.score);
+  const big =
+    p.left === 0 ? "0" : p.days === 0 ? "!" : p.unit === "time" ? shortHours(p.perDay) : panicAmount(p, p.perDay);
   return (
     <div className="flex flex-col items-center">
-      <svg
-        viewBox="0 0 120 70"
-        className="w-full max-w-[220px]"
-        role="img"
-        aria-label={`Panic level: ${p.level.label}`}
-      >
-        {zones.map((z) => (
-          <path key={z.from} d={arc(z.from, z.to)} fill="none" stroke={z.color} strokeWidth={10} opacity={0.85} />
-        ))}
-        <g style={{ transform: `rotate(${angle}deg)`, transformOrigin: "60px 60px", transition: "transform 0.6s" }}>
-          <line x1={60} y1={60} x2={60} y2={20} stroke="var(--text)" strokeWidth={2.5} strokeLinecap="round" />
-        </g>
-        <circle cx={60} cy={60} r={4.5} fill="var(--text)" />
-      </svg>
-      <div className="-mt-1 text-lg font-bold" style={{ color: p.level.color }}>
-        {p.level.emoji} {p.level.label}
+      <div className="relative w-full max-w-[230px]">
+        <svg viewBox="0 0 200 112" className="w-full" role="img" aria-label={`Panic level: ${p.level.label}`}>
+          <defs>
+            <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={20} y1={0} x2={180} y2={0}>
+              {PANIC_GRADIENT.map((c, i) => (
+                <stop key={i} offset={i / (PANIC_GRADIENT.length - 1)} style={{ stopColor: c }} />
+              ))}
+            </linearGradient>
+          </defs>
+          <path d={arc(1)} fill="none" stroke="var(--hover)" strokeWidth={14} strokeLinecap="round" />
+          {fill > 0 && (
+            <path
+              d={arc(fill)}
+              fill="none"
+              stroke={`url(#${gid})`}
+              strokeWidth={14}
+              strokeLinecap="round"
+              style={{ transition: "d 0.6s" }}
+            />
+          )}
+        </svg>
+        <div className="absolute inset-x-0 bottom-0 flex flex-col items-center">
+          <L size={22} strokeWidth={2.4} style={{ color: p.level.color }} />
+          <span className="mt-1 text-3xl font-bold leading-none">{big}</span>
+          <span className="text-[11px] text-muted">
+            {p.unit === "time" ? "a day" : `${p.unit === "lessons" ? "lessons" : "chapters"} a day`}
+          </span>
+        </div>
       </div>
-      <div className="mt-1 flex items-center gap-1 text-sm font-medium">
-        {course && <Icon value={course.icon} size={13} />}
-        <span className="truncate">{exam.title || course?.name || "Exam"}</span>
-        <span className="text-muted">· {daysUntil(exam.date)}d</span>
+      <div className="mt-2 text-base font-bold" style={{ color: p.level.color }}>
+        {p.level.label}
       </div>
-      <div className="mt-0.5 text-center text-xs text-muted">{panicLine(p)}</div>
+      <div className="flex max-w-full items-center gap-1.5 text-sm">
+        <ExamName exam={exam} />
+        <span className="shrink-0 text-muted">· {daysUntil(exam.date)}d</span>
+      </div>
+      <div className="mt-0.5 text-center text-xs text-muted">
+        {p.total === 0 || p.left === 0 ? panicShort(p) : panicLine(p)}
+      </div>
+    </div>
+  );
+}
+
+/** The gauge as a straight bar, for several exams. The colors stay where they are on the full bar. */
+function PanicBar({ p }: { p: Panic }) {
+  const fill = p.left === 0 ? 0 : Math.max(0.03, p.score);
+  return (
+    <div
+      className="h-2.5 overflow-hidden rounded-full bg-hover"
+      role="img"
+      aria-label={`Panic level: ${p.level.label}`}
+    >
+      <div
+        className="h-full rounded-full transition-[width] duration-500"
+        style={{
+          width: `${fill * 100}%`,
+          backgroundImage: `linear-gradient(to right, ${PANIC_GRADIENT.join(", ")})`,
+          backgroundSize: `${fill ? 100 / fill : 100}% 100%`,
+        }}
+      />
     </div>
   );
 }
 
 export function PanicEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"panic">(widget);
-  const { exams, courses } = useData();
+  const { exams, courses, profile } = useData();
   const upcoming = exams.filter((e) => e.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
   const ids = cfg.examIds ?? [];
+  const style = cfg.style ?? "scale";
+  const unit = cfg.unit ?? "chapters";
+  const pill = (on: boolean) =>
+    `h-8 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`;
   return (
     <div>
       <Field label="Title">
@@ -576,6 +793,48 @@ export function PanicEditor({ widget }: { widget: Widget }) {
           onChange={(e) => set({ title: e.target.value })}
         />
       </Field>
+      <Field label="Design">
+        <div className="grid grid-cols-2 gap-1">
+          {(
+            [
+              ["scale", "Mood scale"],
+              ["gauge", "Gauge"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => set({ style: id })}
+              aria-pressed={style === id}
+              className={pill(style === id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </Field>
+      {advTime(profile) && (
+        <Field label="Count in">
+          <div className="grid grid-cols-2 gap-1">
+            {(
+              [
+                ["chapters", "Chapters"],
+                ["time", "Time"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => set({ unit: id })}
+                aria-pressed={unit === id}
+                className={pill(unit === id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
+      )}
       <span className="mb-1 block text-xs font-medium text-muted">Which exams</span>
       <label className="flex items-center gap-2 py-1 text-sm">
         <input type="radio" checked={ids.length === 0} onChange={() => set({ examIds: [] })} />
@@ -602,6 +861,8 @@ export function PanicEditor({ widget }: { widget: Widget }) {
       <p className="mt-2 text-xs text-muted">
         It compares the chapters that are still to-do or active (or the lessons still to do, if you plan lessons) with
         the study days left before the exam. Rest days don&apos;t count. Two or more a day is full panic.
+        {advTime(profile) &&
+          " In time, it adds up what's left of each chapter's time-to-ready estimate (minus the time you already studied on it). Six hours or more a day is full panic."}
       </p>
     </div>
   );

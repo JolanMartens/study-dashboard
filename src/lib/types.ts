@@ -458,7 +458,14 @@ export interface WidgetConfigs {
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number; /** Room and time under each exam (default on). */ showDetails?: boolean };
   /** Empty or missing examIds means just the next exam. */
-  panic: { title?: string; examIds?: string[] };
+  panic: {
+    title?: string;
+    examIds?: string[];
+    /** Mood scale (default) or the half-circle gauge. */
+    style?: "scale" | "gauge";
+    /** Advanced time keeping: count in chapters (default) or estimated time. */
+    unit?: "chapters" | "time";
+  };
   friends: { title?: string; count?: number };
   classes: { title?: string; showTomorrow?: boolean };
 }
