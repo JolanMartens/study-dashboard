@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
-import type { ChapterStatus, SessionLink } from "@/lib/types";
+import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
 import { useSaveSession } from "@/components/focus/SessionReview";
 
 /**
@@ -65,6 +65,8 @@ interface RoomApi {
   completeTask: () => void;
   /** What you finished in this room, newest first (kept in this browser, per room). */
   done: RoomDone[];
+  /** Pressed Complete by accident: back to how it was, and back to working on it. */
+  undoDone: (at: number) => void;
 }
 
 /** One thing you completed in a study room, for the "Done in this room" timeline. */
@@ -74,6 +76,10 @@ export interface RoomDone {
   minutes: number;
   /** When you pressed Complete (ms). */
   at: number;
+  /** What it was, and its status before (for Undo). */
+  task?: RoomTask;
+  prev?: string | null;
+  changed?: boolean;
 }
 
 /** A task, planned block, chapter or lesson you work on in a study room. */
@@ -111,6 +117,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     tasks,
     blocks,
     chapters,
+    lessons,
     setTaskStatus,
     toggleBlockDone,
     update: updateRow,
@@ -376,24 +383,63 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const since = acc.current.since;
       flushFocus();
       acc.current.since = since;
-      setDone([
-        { label: t.label, courseId: t.courseId, minutes: Math.round(taskMs.current / 60000), at: Date.now() },
-        ...done,
-      ]);
-      taskMs.current = 0;
+      // What it was before, so Undo can put it back.
+      let prev: string | null = null;
+      let changed = true;
       if (t.kind === "task") {
         const row = tasks.find((x) => x.id === t.itemId);
+        prev = row?.status ?? null;
         if (row && row.status !== "done") setTaskStatus(row, "done");
+        else changed = false;
       } else if (t.kind === "block") {
         const b = blocks.find((x) => x.id === t.itemId);
         if (b && !b.done) toggleBlockDone(b);
+        else changed = false;
       } else if (t.kind === "chapter") {
         const c = chapters.find((x) => x.id === t.itemId);
+        prev = c?.status ?? null;
         if (c) updateRow("chapters", c.id, { status: NEXT_CHAPTER[c.status], status_at: new Date().toISOString() });
+        else changed = false;
       } else if (t.kind === "lesson") {
+        prev = lessons.find((x) => x.id === t.itemId)?.status ?? null;
         updateRow("lessons", t.itemId, { status: "done", status_at: new Date().toISOString() });
       }
+      setDone([
+        {
+          label: t.label,
+          courseId: t.courseId,
+          minutes: Math.round(taskMs.current / 60000),
+          at: Date.now(),
+          task: t,
+          prev: changed ? prev : null,
+          changed,
+        },
+        ...done,
+      ]);
+      taskMs.current = 0;
       setTaskState(null);
+    },
+    undoDone(at) {
+      const d = done.find((x) => x.at === at);
+      if (!d) return;
+      const t = d.task;
+      // Put its status back (the time you studied stays saved: you really did study it).
+      if (t && d.changed) {
+        if (t.kind === "task") {
+          const row = tasks.find((x) => x.id === t.itemId);
+          if (row && row.status === "done") setTaskStatus(row, (d.prev as "todo" | "active") || "todo");
+        } else if (t.kind === "block") {
+          const b = blocks.find((x) => x.id === t.itemId);
+          if (b?.done) toggleBlockDone(b);
+        } else if (t.kind === "chapter" && d.prev) {
+          updateRow("chapters", t.itemId, { status: d.prev as ChapterStatus });
+        } else if (t.kind === "lesson" && d.prev) {
+          updateRow("lessons", t.itemId, { status: d.prev as LessonStatus });
+        }
+      }
+      setDone(done.filter((x) => x.at !== at));
+      // Back to working on it, unless you already picked something else.
+      if (t && !taskRef.current) setTaskState(t);
     },
     setLengths(focus, brk) {
       if (!room) return;

@@ -71,7 +71,7 @@ import {
   TodayPlanWidget,
 } from "./ExamWidgets";
 import { SortableList } from "../Sortable";
-import { Field, MenuItem, Modal, Popover } from "../ui";
+import { Field, InlineEdit, MenuItem, Modal, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
 import { CountdownEditor, CountdownView, countdownTarget } from "./Countdown";
@@ -930,7 +930,14 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
             onChange={() => setItems(items.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)))}
             className="h-4 w-4 accent-[var(--accent)]"
           />
-          <span className={`flex-1 ${it.done ? "text-muted line-through" : ""}`}>{it.text}</span>
+          {/* Click the text to change it (Enter saves, Esc cancels). */}
+          <span className="min-w-0 flex-1" title="Click to edit">
+            <InlineEdit
+              value={it.text}
+              onSave={(text) => setItems(items.map((x) => (x.id === it.id ? { ...x, text } : x)))}
+              className={`block ${it.done ? "text-muted line-through" : ""}`}
+            />
+          </span>
           <button
             className="icon-btn opacity-0 group-hover/item:opacity-100"
             onClick={() => setItems(items.filter((x) => x.id !== it.id))}
