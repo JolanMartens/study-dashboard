@@ -801,14 +801,17 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
       </button>
     );
   }
+  const src = toEmbedUrl(cfg.url);
+  // A YouTube video without a height of its own fits the widget's width at 16:9, like the player itself.
+  const fit = !cfg.height && isYoutubeEmbed(src);
   return (
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
       <iframe
-        src={toEmbedUrl(cfg.url)}
+        src={src}
         title={cfg.title || "Embedded page"}
         className="block w-full border-0"
-        style={{ height: cfg.height ?? 300 }}
+        style={fit ? { aspectRatio: "16 / 9", height: "auto" } : { height: cfg.height ?? 300 }}
         sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
         allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
         loading="lazy"
@@ -850,6 +853,10 @@ function youtubeEmbed(url: URL): string | null {
   return null;
 }
 
+function isYoutubeEmbed(url: string) {
+  return /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(url);
+}
+
 /** Turns normal share links into their embeddable version where we know how. */
 function toEmbedUrl(raw: string) {
   const s = raw.trim();
@@ -877,28 +884,82 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
           placeholder="https://open.spotify.com/playlist/…"
           defaultValue={cfg.url ?? ""}
           // Saved as you type (not on leaving the field), so closing the window never loses the link.
-          onChange={(e) => set({ url: toEmbedUrl(e.target.value) || undefined })}
+          onChange={(e) => {
+            const url = toEmbedUrl(e.target.value) || undefined;
+            // A new YouTube link starts out fitted to the video; type a height to override it.
+            set(url && url !== cfg.url && isYoutubeEmbed(url) ? { url, height: undefined } : { url });
+          }}
         />
       </Field>
       <WidgetTitle widget={widget} label="Title (optional)" />
-      <Field label="Height (pixels)">
+      <EmbedHeight
+        value={cfg.height}
+        auto={isYoutubeEmbed(toEmbedUrl(cfg.url ?? ""))}
+        onChange={(height) => set({ height })}
+      />
+      <p className="text-xs text-muted">
+        Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted automatically. Some sites
+        (like Google or Toledo) don&apos;t allow being shown inside other pages; for those, use a link button instead.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * Height in pixels, typed freely. It's only saved once it's a sensible number (80 to 1200), so typing
+ * "1" on the way to "190" never snaps the widget to 80. Leaving the field tidies up what's there.
+ * For YouTube videos an empty field means "fit the video".
+ */
+function EmbedHeight({
+  value,
+  auto,
+  onChange,
+}: {
+  value?: number;
+  auto: boolean;
+  onChange: (h: number | undefined) => void;
+}) {
+  const [text, setText] = useState(value ? String(value) : "");
+  const [prev, setPrev] = useState(value);
+  if (prev !== value) {
+    setPrev(value);
+    setText(value ? String(value) : "");
+  }
+  const parse = (t: string) => {
+    const n = Math.round(Number(t));
+    return t.trim() && Number.isFinite(n) ? n : null;
+  };
+  return (
+    <Field label={auto ? "Height (pixels, empty = fit the video)" : "Height (pixels)"}>
+      <div className="flex gap-2">
         <input
           type="number"
+          inputMode="numeric"
           min={80}
           max={1200}
           className="input"
-          value={cfg.height ?? 300}
-          onChange={(e) =>
-            set({
-              height: Math.max(80, Math.min(1200, Number(e.target.value) || 300)),
-            })
-          }
+          placeholder={auto ? "Fit video (16:9)" : "300"}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            const n = parse(e.target.value);
+            if (n === null) {
+              if (!e.target.value.trim()) onChange(undefined);
+            } else if (n >= 80 && n <= 1200) onChange(n);
+          }}
+          onBlur={() => {
+            const n = parse(text);
+            const h = n === null ? undefined : Math.max(80, Math.min(1200, n));
+            setText(h ? String(h) : "");
+            onChange(h);
+          }}
         />
-      </Field>
-      <p className="text-xs text-muted">
-        Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted automatically. Some sites (like Google or Toledo) don&apos;t allow being
-        shown inside other pages; for those, use a link button instead.
-      </p>
-    </div>
+        {auto && value !== undefined && (
+          <button className="btn shrink-0" onClick={() => onChange(undefined)}>
+            Fit video
+          </button>
+        )}
+      </div>
+    </Field>
   );
 }

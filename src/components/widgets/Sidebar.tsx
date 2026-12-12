@@ -43,6 +43,7 @@ import {
   Link2,
   NotebookPen,
   Plus,
+  Music,
   Quote,
   Radio,
   Settings2,
@@ -109,6 +110,9 @@ const WIDGET_TYPES: {
   label: string;
   icon: React.ElementType;
   hint: string;
+  /** Presets: a ready-made version of a widget, with its own menu entry and starting settings. */
+  id?: string;
+  config?: Record<string, unknown>;
 }[] = [
   {
     type: "image",
@@ -200,6 +204,14 @@ const WIDGET_TYPES: {
     label: "Embed",
     icon: Code2,
     hint: "Spotify, YouTube, a calendar…",
+  },
+  {
+    id: "lofi-video",
+    type: "embed",
+    label: "Lofi stream",
+    icon: Music,
+    hint: "The lofi hip hop live stream, ready to play",
+    config: { url: "https://www.youtube-nocookie.com/embed/rFZHOHl-L8A", height: 190 },
   },
   {
     type: "habits",
@@ -374,10 +386,10 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
           )}
           <AddWidgetButton
             bar={bar}
-            onAdd={(type) =>
+            onAdd={(type, preset) =>
               addWidget(
                 type,
-                (type === "countdown" ? { useTerm: true } : {}) as never,
+                (preset ?? (type === "countdown" ? { useTerm: true } : {})) as never,
                 zone === "right" ? {} : { zone },
               )
             }
@@ -388,15 +400,24 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
   );
 }
 
-/** The Add widget menu, grouped so 24 widgets are easy to scan, with a search box. */
-const WIDGET_GROUPS: { label: string; types: WidgetType[] }[] = [
+/** The Add widget menu, grouped so all widgets are easy to scan, with a search box. Entries are a type or a preset id. */
+const WIDGET_GROUPS: { label: string; types: string[] }[] = [
   { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
-  { label: "Focus & friends", types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "friends"] },
+  {
+    label: "Focus & friends",
+    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "friends"],
+  },
   { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
   { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
 ];
 
-function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) => void }) {
+function AddWidgetButton({
+  bar,
+  onAdd,
+}: {
+  bar: boolean;
+  onAdd: (t: WidgetType, preset?: Record<string, unknown>) => void;
+}) {
   const { widgets } = useData();
   const [q, setQ] = useState("");
   const used = new Set(widgets.map((w) => w.type));
@@ -423,13 +444,13 @@ function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) 
       )}
     >
       {(close) => {
-        const add = (type: WidgetType) => {
-          onAdd(type);
+        const add = (entry: (typeof WIDGET_TYPES)[number]) => {
+          onAdd(entry.type, entry.config);
           close();
         };
         const groups = WIDGET_GROUPS.map((g) => ({
           ...g,
-          items: g.types.map((t) => WIDGET_TYPES.find((x) => x.type === t)!).filter(match),
+          items: g.types.map((t) => WIDGET_TYPES.find((x) => (x.id ?? x.type) === t)!).filter(match),
         })).filter((g) => g.items.length);
         // Enter adds the best match: a widget whose name matches beats one whose description does.
         const all = groups.flatMap((g) => g.items);
@@ -446,7 +467,7 @@ function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) 
                 placeholder="Search widgets…"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && first && add(first.type)}
+                onKeyDown={(e) => e.key === "Enter" && first && add(first)}
               />
             </div>
             {groups.length === 0 && <p className="px-2 py-3 text-sm text-muted">No widget matches “{q}”.</p>}
@@ -456,25 +477,28 @@ function AddWidgetButton({ bar, onAdd }: { bar: boolean; onAdd: (t: WidgetType) 
                   {g.label}
                 </div>
                 <div className="grid grid-cols-2 gap-0.5">
-                  {g.items.map(({ type, label, icon: Icon, hint }) => (
-                    <MenuItem key={type} onClick={() => add(type)}>
-                      <Icon size={16} className="shrink-0 text-muted" />
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1.5">
-                          <span className="truncate">{label}</span>
-                          {used.has(type) && (
-                            <span
-                              className="shrink-0 rounded bg-hover px-1 text-[10px] text-muted"
-                              title="You already have this widget"
-                            >
-                              added
-                            </span>
-                          )}
+                  {g.items.map((entry) => {
+                    const { type, label, icon: Icon, hint } = entry;
+                    return (
+                      <MenuItem key={entry.id ?? type} onClick={() => add(entry)}>
+                        <Icon size={16} className="shrink-0 text-muted" />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate">{label}</span>
+                            {used.has(type) && !entry.id && (
+                              <span
+                                className="shrink-0 rounded bg-hover px-1 text-[10px] text-muted"
+                                title="You already have this widget"
+                              >
+                                added
+                              </span>
+                            )}
+                          </span>
+                          <span className="block truncate text-xs text-muted">{hint}</span>
                         </span>
-                        <span className="block truncate text-xs text-muted">{hint}</span>
-                      </span>
-                    </MenuItem>
-                  ))}
+                      </MenuItem>
+                    );
+                  })}
                 </div>
               </div>
             ))}
