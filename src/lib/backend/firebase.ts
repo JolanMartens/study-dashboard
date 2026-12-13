@@ -216,41 +216,56 @@ export function createFirebaseBackend(): Backend {
     },
 
     async loadAll(uid) {
-      const profileSnap = await getDoc(userDoc(uid));
-      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
       const now = Date.now();
-      const cached = profile ? await readSnapshot(uid) : null;
+      // The profile, this browser's copy and the rows changed since that copy are asked for side by side,
+      // so opening the app waits for the network once instead of twice. What's used is the same as
+      // before: the quick sync only counts when the profile exists, otherwise it's the full download.
+      const cachedP = readSnapshot(uid);
+      const profileP = getDoc(userDoc(uid));
+      const quickP = cachedP.then(async (cached) => {
+        if (!cached || now - cached.fullAt >= FULL_LOAD_EVERY_MS || now < cached.fullAt) return null;
+        // Changes saved just before the last reload may still be on their way: let them land first.
+        await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 5000))]);
+        const snaps = await Promise.all(
+          TABLES.map((t) => {
+            const m = cached.marks[t];
+            return getDocsFromServer(
+              query(
+                collection(db, "users", uid, t),
+                where("_u", ">=", m ? new Timestamp(m.s, m.n) : new Timestamp(0, 0)),
+              ),
+            );
+          }),
+        );
+        return { cached, snaps };
+      });
+      // Handled below; this only keeps an early failure from being reported as unhandled.
+      quickP.catch(() => {});
+
+      const profileSnap = await profileP;
+      const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
 
       // Quick sync: start from this browser's copy and only download rows changed since then.
-      if (cached && now - cached.fullAt < FULL_LOAD_EVERY_MS && now >= cached.fullAt) {
+      if (profile) {
         try {
-          // Changes saved just before the last reload may still be on their way: let them land first.
-          await Promise.race([waitForPendingWrites(db), new Promise((r) => setTimeout(r, 5000))]);
-          const snaps = await Promise.all(
-            TABLES.map((t) => {
-              const m = cached.marks[t];
-              return getDocsFromServer(
-                query(
-                  collection(db, "users", uid, t),
-                  where("_u", ">=", m ? new Timestamp(m.s, m.n) : new Timestamp(0, 0)),
-                ),
-              );
-            }),
-          );
-          const tables = {} as Record<TableName, Row[]>;
-          const marks = { ...cached.marks };
-          TABLES.forEach((t, i) => {
-            const byId = new Map((cached.tables[t] ?? []).map((r) => [r.id, r]));
-            for (const d of snaps[i].docs) {
-              const { _u, _del, ...data } = d.data();
-              marks[t] = laterMark(marks[t], markOf(_u));
-              if (_del) byId.delete(d.id);
-              else byId.set(d.id, { ...data, id: d.id } as Row);
-            }
-            tables[t] = [...byId.values()];
-          });
-          void writeSnapshot(uid, { ...cached, marks, tables });
-          return { profile, tables };
+          const quick = await quickP;
+          if (quick) {
+            const { cached, snaps } = quick;
+            const tables = {} as Record<TableName, Row[]>;
+            const marks = { ...cached.marks };
+            TABLES.forEach((t, i) => {
+              const byId = new Map((cached.tables[t] ?? []).map((r) => [r.id, r]));
+              for (const d of snaps[i].docs) {
+                const { _u, _del, ...data } = d.data();
+                marks[t] = laterMark(marks[t], markOf(_u));
+                if (_del) byId.delete(d.id);
+                else byId.set(d.id, { ...data, id: d.id } as Row);
+              }
+              tables[t] = [...byId.values()];
+            });
+            void writeSnapshot(uid, { ...cached, marks, tables });
+            return { profile, tables };
+          }
         } catch (e) {
           // Offline (or a table refused): fall back to the full load below, which also works offline.
           console.warn("Quick sync failed:", e);

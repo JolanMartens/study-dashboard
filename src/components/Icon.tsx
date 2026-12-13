@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import { iconColor, parseIcon, toPascal } from "@/lib/icons";
 import { TABLER_CHUNKS, type TablerNode } from "@/lib/tabler/loaders";
+import { LUCIDE_CHUNKS } from "@/lib/lucide/loaders";
 
 type Library = Record<string, LucideIcon>;
 let library: Library | null = null;
@@ -26,6 +27,43 @@ export function useIconLibrary(enabled = true) {
     };
   }, [enabled, lib]);
   return lib;
+}
+
+// To show one Lucide icon only its chunk (icons with the same first letter) loads, not the whole library.
+// Once the icon picker has loaded the whole library, that's used directly.
+type LucideChunk = Library;
+const lucideChunks: Record<string, LucideChunk> = {};
+const lucideChunkLoads: Record<string, Promise<LucideChunk>> = {};
+const lucideKey = (pascal: string) => (/^[A-Za-z]/.test(pascal) ? pascal[0].toLowerCase() : "0");
+function loadLucideChunk(pascal: string) {
+  const k = lucideKey(pascal);
+  lucideChunkLoads[k] ??= (LUCIDE_CHUNKS[k]?.() ?? Promise.resolve({} as LucideChunk))
+    .then((m) => (lucideChunks[k] = m))
+    .catch((e) => {
+      // A failed download (say, offline) can be tried again next time the icon shows.
+      delete lucideChunkLoads[k];
+      throw e;
+    });
+  return lucideChunkLoads[k];
+}
+/** The loaded icons that include this one: the whole library if it's there, otherwise the icon's chunk. */
+function useLucideIcons(name: string | null): Library | null {
+  const pascal = name ? toPascal(name) : "";
+  const k = pascal ? lucideKey(pascal) : "";
+  const [, setLoaded] = useState(0);
+  const ready = !pascal || !!library || !!lucideChunks[k];
+  useEffect(() => {
+    if (ready) return;
+    let alive = true;
+    loadLucideChunk(pascal).then(
+      () => alive && setLoaded((x) => x + 1),
+      () => {},
+    );
+    return () => {
+      alive = false;
+    };
+  }, [pascal, ready]);
+  return pascal ? (library ?? lucideChunks[k] ?? null) : null;
 }
 
 // Tabler icons are split in chunks by first letter; each chunk loads once, when an icon needs it.
@@ -104,7 +142,7 @@ export function Icon({
   color?: string;
 }) {
   const icon = parseIcon(value);
-  const lib = useIconLibrary(icon.kind === "lucide");
+  const lib = useLucideIcons(icon.kind === "lucide" ? icon.name : null);
   const box = { width: size, height: size };
 
   if (icon.kind === "image") {

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
 import { themeBootScript } from "@/lib/themes";
 import { DataProvider } from "@/lib/data";
-import { isConfigured } from "@/lib/backend/env";
+import { isConfigured, isDemo, useEmulator } from "@/lib/backend/env";
 import { SetupNotice } from "@/components/SetupNotice";
 import "./globals.css";
 
@@ -31,9 +33,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* Open the connections to Firebase while the page's code is still downloading, so loading your
+            data doesn't have to wait for that handshake. */}
+        {isConfigured && !isDemo && !useEmulator && (
+          <>
+            <link rel="preconnect" href="https://firestore.googleapis.com" crossOrigin="anonymous" />
+            <link rel="preconnect" href="https://securetoken.googleapis.com" crossOrigin="anonymous" />
+          </>
+        )}
       </head>
       <body className="min-h-full font-sans">
         {isConfigured ? <DataProvider>{children}</DataProvider> : <SetupNotice />}
+        {/* Vercel Web Analytics: page views and visitors, no cookies (turn it on under Analytics in Vercel). */}
+        <Suspense fallback={null}>
+          <Analytics />
+        </Suspense>
       </body>
     </html>
   );
