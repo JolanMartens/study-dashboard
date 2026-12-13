@@ -67,7 +67,7 @@ interface StopwatchApi {
   discard: () => void;
 }
 
-interface TimerApi {
+export interface TimerApi {
   /** Pomodoro or free-study stopwatch (both keep their own state). */
   mode: TimerMode;
   setMode: (m: TimerMode) => void;
@@ -90,9 +90,20 @@ interface TimerApi {
   stop: () => void;
   focusMode: boolean;
   setFocusMode: (on: boolean) => void;
+  /**
+   * Set while you're in a study room: then every timer (widgets, focus mode, the floating window, the top bar,
+   * shortcuts) shows and runs the room's shared timer, so your own timer can't count the same time twice.
+   */
+  room: { name: string } | null;
+  /** Stops and saves both your own timers (Pomodoro and stopwatch). */
+  stopAll: () => void;
 }
 
 const Ctx = createContext<TimerApi | null>(null);
+/** The study room puts its own timer in here for everything inside it (see Room.tsx). */
+export const TimerContext = Ctx;
+/** While in a study room, the keyboard shortcut toggles the room's timer instead. */
+export const timerOverride: { current: { toggle: () => void } | null } = { current: null };
 
 export function useTimer() {
   const v = useContext(Ctx);
@@ -356,6 +367,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     reset();
   }, [mode, swFinish, finishPhase, reset]);
 
+  const stopAll = useCallback(() => {
+    const s = swRef.current;
+    if (s.startedAt || s.acc) swFinish();
+    const st = stateRef.current;
+    if (st.phase === "focus" && st.startedAt) finishPhase(st, false);
+    reset();
+  }, [swFinish, finishPhase, reset]);
+
   const startLinked = useCallback(
     (link: SessionLink, as?: TimerMode) => {
       if (typeof Notification !== "undefined" && Notification.permission === "default")
@@ -405,7 +424,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   // Keyboard shortcuts and the command palette send these events.
   useEffect(() => {
-    const onToggle = () => toggle();
+    const onToggle = () => (timerOverride.current ?? { toggle }).toggle();
     const onFocus = () => setFocusMode((f) => !f);
     window.addEventListener(TOGGLE_TIMER_EVENT, onToggle);
     window.addEventListener(FOCUS_MODE_EVENT, onFocus);
@@ -442,6 +461,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     stop,
     focusMode,
     setFocusMode,
+    room: null,
+    stopAll,
   };
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }

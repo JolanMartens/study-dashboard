@@ -259,7 +259,11 @@ export function ColorPicker({
         className={`${shape} relative flex cursor-pointer items-center justify-center border-2 ${
           custom ? "border-accent" : "border-dashed border-line text-muted hover:bg-hover"
         }`}
-        style={custom ? { background: round ? tagFg(custom) : tagBg(custom), color: round ? "#fff" : tagFg(custom) } : undefined}
+        style={
+          custom
+            ? { background: round ? tagFg(custom) : tagBg(custom), color: round ? "#fff" : tagFg(custom) }
+            : undefined
+        }
       >
         <Plus size={14} strokeWidth={custom ? 2.5 : 2} />
         <input

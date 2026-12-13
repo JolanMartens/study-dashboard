@@ -38,7 +38,7 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 
 export function PomodoroWidget() {
   const { activeTerm, coursesForTerm, sessions, today } = useData();
-  const { mode, state, rounds, setFocusMode, stopwatch } = useTimer();
+  const { mode, state, rounds, setFocusMode, stopwatch, room, running } = useTimer();
   const courses = coursesForTerm(activeTerm);
   const todayMin = useMemo(() => (today ? minutesOn(sessions, today) : 0), [sessions, today]);
   const [editing, setEditing] = useState(false);
@@ -65,13 +65,15 @@ export function PomodoroWidget() {
           <Pencil size={13} />
         </button>
         <span className="truncate text-xs text-muted">
-          {mode === "stopwatch"
-            ? stopwatch.running
-              ? "Studying freely"
-              : stopwatch.elapsed
-                ? "Paused"
-                : "Counts up"
-            : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
+          {room
+            ? `Study room · ${mode === "stopwatch" ? "free timer" : state.phase === "focus" ? "focus" : "break"}${(mode === "stopwatch" ? stopwatch.running : running) ? "" : " · paused"}`
+            : mode === "stopwatch"
+              ? stopwatch.running
+                ? "Studying freely"
+                : stopwatch.elapsed
+                  ? "Paused"
+                  : "Counts up"
+              : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
         </span>
       </div>
       <div className="flex items-center gap-4">

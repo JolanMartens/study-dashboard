@@ -10,7 +10,7 @@ import { useTimer } from "./TimerProvider";
  * While it runs, the button turns into a live stop button (stop saves the time).
  */
 export function PlayButton({ link }: { link: SessionLink }) {
-  const { state, running, stopwatch, mode, startLinked, stop, settings } = useTimer();
+  const { state, running, stopwatch, mode, startLinked, stop, settings, room } = useTimer();
   const live = state.link?.itemId === link.itemId;
   if (live) {
     const ticking = mode === "stopwatch" ? stopwatch.running : running;
@@ -26,6 +26,18 @@ export function PlayButton({ link }: { link: SessionLink }) {
       </button>
     );
   }
+  // In a study room there's one timer (the room's): just work on this there.
+  if (room)
+    return (
+      <button
+        onClick={() => startLinked(link)}
+        className="icon-btn text-muted hover:text-accent"
+        title="Work on this in your study room; the room's time counts for it"
+        aria-label="Work on this in the study room"
+      >
+        <Play size={14} />
+      </button>
+    );
   // Asks which timer: a Pomodoro focus block or a stopwatch that counts up.
   return (
     <Popover

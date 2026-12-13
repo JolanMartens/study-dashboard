@@ -245,7 +245,9 @@ const iconLink = (active: boolean) =>
  * Click to open focus mode; the square stops and saves.
  */
 function TimerPill() {
-  const { mode, running, left, state, stopwatch, setFocusMode, stop } = useTimer();
+  const { mode, running, left, state, stopwatch, setFocusMode, stop, room } = useTimer();
+  // In a study room the room's pill shows the (shared) timer.
+  if (room) return null;
   const sw = mode === "stopwatch";
   const ticking = sw ? stopwatch.running : running;
   if (!ticking && !state.link) return null;
