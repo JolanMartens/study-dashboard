@@ -26,6 +26,7 @@ export type WidgetType =
   | "reading"
   | "ambient"
   | "lofi"
+  | "spotify"
   | "todayplan"
   | "exams"
   | "friends"
@@ -455,6 +456,16 @@ export interface WidgetConfigs {
   reading: { title?: string; books?: Book[]; showFinished?: boolean };
   ambient: { title?: string };
   lofi: { title?: string };
+  spotify: {
+    title?: string;
+    /** Mini (one line, default), Cover (big album art) or Next up (player and queue). */
+    style?: "mini" | "cover" | "queue";
+    queueCount?: number;
+    /** Dark player coloured by the cover (default on). */
+    tint?: boolean;
+    /** Own Spotify app instead of the site's (NEXT_PUBLIC_SPOTIFY_CLIENT_ID). */
+    clientId?: string;
+  };
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number; /** Room and time under each exam (default on). */ showDetails?: boolean };
   /** Empty or missing examIds means just the next exam. */

@@ -793,8 +793,10 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
 // Embed: show another website inside a widget
 // =====================================================================
 
-export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+export function EmbedWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
   const cfg = widget.config as WidgetConfigs["embed"];
+  // Height: while dragging the corner, then what you dragged or typed (older widgets kept it in config).
+  const height = liveH ?? widget.h ?? cfg.height;
   if (!cfg.url) {
     return (
       <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
@@ -805,7 +807,7 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
   const src = toEmbedUrl(cfg.url);
   const youtube = isYoutubeEmbed(src);
   // A YouTube video without a height of its own fits the widget's width at 16:9, like the player itself.
-  const size: React.CSSProperties = youtube && !cfg.height ? { aspectRatio: "16 / 9" } : { height: cfg.height ?? 300 };
+  const size: React.CSSProperties = youtube && !height ? { aspectRatio: "16 / 9" } : { height: height ?? 300 };
   return (
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
@@ -813,6 +815,7 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
         <VideoSlot id={widget.id} src={src} title={cfg.title || "YouTube video"} style={size} />
       ) : (
         <iframe
+          data-embed-frame
           src={src}
           title={cfg.title || "Embedded page"}
           className="block w-full border-0"
@@ -831,7 +834,7 @@ export function EmbedWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
 /** YouTube videos play from the app-wide player (so they keep going on other pages); this is where it shows. */
 function VideoSlot({ id, src, title, style }: { id: string; src: string; title: string; style: React.CSSProperties }) {
   const ref = useVideoSlot(id, src, title);
-  return <div ref={ref} className="block w-full bg-black" style={style} />;
+  return <div ref={ref} data-embed-frame className="block w-full bg-black" style={style} />;
 }
 
 /** A YouTube link (watch, youtu.be, shorts, live, embed, playlist) as its embeddable address. */
@@ -888,6 +891,12 @@ function toEmbedUrl(raw: string) {
 
 export function EmbedEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"embed">(widget);
+  const { update } = useData();
+  const height = widget.h ?? cfg.height;
+  // Size lives on the widget (like every widget you drag), not in its settings.
+  const setSize = (patch: { w?: number | null; h?: number | null }) =>
+    update("widgets", widget.id, { ...patch, config: { ...cfg, height: undefined } } as unknown as Partial<Widget>);
+  const youtube = isYoutubeEmbed(toEmbedUrl(cfg.url ?? ""));
   return (
     <div>
       <Field label="Link">
@@ -899,37 +908,60 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
           onChange={(e) => {
             const url = toEmbedUrl(e.target.value) || undefined;
             // A new YouTube link starts out fitted to the video; type a height to override it.
-            set(url && url !== cfg.url && isYoutubeEmbed(url) ? { url, height: undefined } : { url });
+            if (url && url !== cfg.url && isYoutubeEmbed(url))
+              update("widgets", widget.id, { h: null, config: { ...cfg, url, height: undefined } } as unknown as Partial<Widget>);
+            else set({ url });
           }}
         />
       </Field>
       <WidgetTitle widget={widget} label="Title (optional)" />
-      <EmbedHeight
-        value={cfg.height}
-        auto={isYoutubeEmbed(toEmbedUrl(cfg.url ?? ""))}
-        onChange={(height) => set({ height })}
-      />
+      <div className="grid grid-cols-2 gap-2">
+        <PixelField
+          label="Width (pixels)"
+          placeholder="Full width"
+          min={160}
+          max={1000}
+          value={widget.w}
+          onChange={(w) => setSize({ w: w ?? null })}
+        />
+        <PixelField
+          label={youtube ? "Height (empty = 16:9)" : "Height (pixels)"}
+          placeholder={youtube ? "Fit video" : "300"}
+          min={60}
+          max={1200}
+          value={height}
+          onChange={(h) => setSize({ h: h ?? null })}
+        />
+      </div>
       <p className="text-xs text-muted">
-        Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted automatically. Some sites
-        (like Google or Toledo) don&apos;t allow being shown inside other pages; for those, use a link button instead.
+        Or drag the bottom-right corner of the widget to any size (hold Shift to keep 16:9); double-click the
+        corner to reset. Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted
+        automatically. Some sites (like Google or Toledo) don&apos;t allow being shown inside other pages; for those,
+        use a link button instead. For Spotify with real controls, try the Spotify widget.
       </p>
     </div>
   );
 }
 
 /**
- * Height in pixels, typed freely. It's only saved once it's a sensible number (80 to 1200), so typing
- * "1" on the way to "190" never snaps the widget to 80. Leaving the field tidies up what's there.
- * For YouTube videos an empty field means "fit the video".
+ * A size in pixels, typed freely. It's only saved once it's a sensible number (min to max), so typing
+ * "1" on the way to "190" never snaps the widget to the minimum. Leaving the field tidies up what's there.
+ * Empty means the natural size.
  */
-function EmbedHeight({
+function PixelField({
+  label,
+  placeholder,
+  min,
+  max,
   value,
-  auto,
   onChange,
 }: {
+  label: string;
+  placeholder: string;
+  min: number;
+  max: number;
   value?: number;
-  auto: boolean;
-  onChange: (h: number | undefined) => void;
+  onChange: (px: number | undefined) => void;
 }) {
   const [text, setText] = useState(value ? String(value) : "");
   const [prev, setPrev] = useState(value);
@@ -942,36 +974,29 @@ function EmbedHeight({
     return t.trim() && Number.isFinite(n) ? n : null;
   };
   return (
-    <Field label={auto ? "Height (pixels, empty = fit the video)" : "Height (pixels)"}>
-      <div className="flex gap-2">
-        <input
-          type="number"
-          inputMode="numeric"
-          min={80}
-          max={1200}
-          className="input"
-          placeholder={auto ? "Fit video (16:9)" : "300"}
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value);
-            const n = parse(e.target.value);
-            if (n === null) {
-              if (!e.target.value.trim()) onChange(undefined);
-            } else if (n >= 80 && n <= 1200) onChange(n);
-          }}
-          onBlur={() => {
-            const n = parse(text);
-            const h = n === null ? undefined : Math.max(80, Math.min(1200, n));
-            setText(h ? String(h) : "");
-            onChange(h);
-          }}
-        />
-        {auto && value !== undefined && (
-          <button className="btn shrink-0" onClick={() => onChange(undefined)}>
-            Fit video
-          </button>
-        )}
-      </div>
+    <Field label={label}>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={min}
+        max={max}
+        className="input"
+        placeholder={placeholder}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = parse(e.target.value);
+          if (n === null) {
+            if (!e.target.value.trim()) onChange(undefined);
+          } else if (n >= min && n <= max) onChange(n);
+        }}
+        onBlur={() => {
+          const n = parse(text);
+          const px = n === null ? undefined : Math.max(min, Math.min(max, n));
+          setText(px ? String(px) : "");
+          if (px !== value) onChange(px);
+        }}
+      />
     </Field>
   );
 }

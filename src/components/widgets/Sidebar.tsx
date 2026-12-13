@@ -63,6 +63,7 @@ import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetT
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
+import { SpotifyEditor, SpotifyWidget } from "./SpotifyWidget";
 import { ClassesWidget } from "./ClassesWidget";
 import {
   CountEditor,
@@ -238,6 +239,12 @@ const WIDGET_TYPES: {
     hint: "Live lofi beats, a new station any time",
   },
   {
+    type: "spotify",
+    label: "Spotify",
+    icon: Music,
+    hint: "What's playing, with controls and Next up",
+  },
+  {
     type: "todayplan",
     label: "Today's plan",
     icon: ListTodo,
@@ -405,7 +412,7 @@ const WIDGET_GROUPS: { label: string; types: string[] }[] = [
   { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
   {
     label: "Focus & friends",
-    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "friends"],
+    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends"],
   },
   { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
   { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
@@ -553,8 +560,16 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const [imgPct, setImgPct] = useState<number | null>(null);
   const pct = imgPct ?? img?.width ?? 100;
   const imgAlign = img?.align ?? "center";
-  const h = fitted ? undefined : (size?.h ?? widget.h);
-  const w = bar ? (size?.w ?? widget.w ?? (fitted ? 260 : 320)) : fitted ? `${pct}%` : undefined;
+  const freeSize = widget.type === "embed" || widget.type === "spotify";
+  // An embed draws its own height (exactly what you set); other widgets get it as a minimum.
+  const h = fitted || widget.type === "embed" ? undefined : (size?.h ?? widget.h);
+  const w = bar
+    ? (size?.w ?? widget.w ?? (fitted ? 260 : 320))
+    : fitted
+      ? `${pct}%`
+      : freeSize
+        ? (size?.w ?? widget.w ?? undefined)
+        : undefined;
   const zones: WidgetZone[] = [
     "right",
     ...(profile?.left_bar ? (["left"] as const) : []),
@@ -606,33 +621,54 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     window.addEventListener("pointerup", up);
   };
 
+  // Embeds and Spotify size freely: drag the corner for any width and height, in every zone. An embed is
+  // exactly the size you drag it to (smaller too); the frame never grows wider than its column.
+  const free = freeSize;
+  const exact = widget.type === "embed";
+
   // Drag the corner to resize. Double-click it to go back to the natural size.
   const startResize = (e: React.PointerEvent) => {
     if (fitted) return startImageResize(e);
     e.preventDefault();
-    const box = (e.currentTarget.parentElement as HTMLElement).querySelector("[data-widget-body]") as HTMLElement;
+    // Keep getting the pointer while it passes over an embedded page or video (iframes swallow it otherwise).
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const frame = e.currentTarget.parentElement as HTMLElement;
+    const box = frame.querySelector("[data-widget-body]") as HTMLElement;
+    const inner = exact ? (box.querySelector("[data-embed-frame]") as HTMLElement | null) : null;
+    const column = (frame.parentElement ?? frame).getBoundingClientRect().width;
     const startX = e.clientX;
     const startY = e.clientY;
-    const startH = box.offsetHeight;
+    const startH = (inner ?? box).offsetHeight;
     const startW = box.offsetWidth;
+    const maxW = bar ? 1000 : Math.max(160, column);
     let last: { w?: number; h?: number } = {};
     const move = (ev: PointerEvent) => {
-      last = {
-        h: Math.round(Math.max(80, Math.min(1000, startH + ev.clientY - startY))),
-        w: bar ? Math.round(Math.max(200, Math.min(1000, startW + ev.clientX - startX))) : undefined,
-      };
+      const wantW = Math.round(Math.max(free ? 160 : 200, Math.min(maxW, startW + ev.clientX - startX)));
+      let h = Math.round(Math.max(free ? 60 : 80, Math.min(1200, startH + ev.clientY - startY)));
+      // Hold Shift on an embed to keep a video's 16:9 shape.
+      if (exact && ev.shiftKey) h = Math.round(Math.max(60, Math.min(1200, (wantW * 9) / 16)));
+      last = { h, w: bar || free ? wantW : undefined };
       setSize(last);
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      if (!last.h) return setSize(null);
       // Save what it actually became: a widget that can't shrink further keeps its content height.
-      if (last.h) last.h = Math.max(last.h, box.offsetHeight);
-      if (last.h) update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
+      if (!exact) last.h = Math.max(last.h, box.offsetHeight);
+      // In a sidebar, dragged out to the full column means "full width" (so it follows the column).
+      const w = !bar && last.w !== undefined && last.w >= column - 2 ? null : (last.w ?? null);
+      if (exact) {
+        const cfg = widget.config as WidgetConfigs["embed"];
+        update("widgets", widget.id, { h: last.h, w, config: { ...cfg, height: undefined } } as unknown as Partial<Widget>);
+      } else if (free) update("widgets", widget.id, { h: last.h, w } as unknown as Partial<Widget>);
+      else update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
       setSize(null);
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
   const resetSize = () =>
@@ -640,6 +676,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       h: null,
       w: null,
       ...(fitted ? { config: { ...img, width: 100 } } : {}),
+      ...(exact ? { config: { ...widget.config, height: undefined } } : {}),
     } as unknown as Partial<Widget>);
 
   return (
@@ -647,6 +684,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       className="relative"
       style={{
         width: w,
+        ...(freeSize ? { maxWidth: "100%" } : {}),
         ...(fitted && !bar && imgAlign !== "left" ? { marginLeft: "auto" } : {}),
         ...(fitted && !bar && imgAlign === "center" ? { marginRight: "auto" } : {}),
       }}
@@ -698,22 +736,34 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         style={h ? { minHeight: h } : undefined}
         className={h ? "flex flex-col rounded-xl [&>*]:flex-1" : ""}
       >
-        <WidgetBody widget={widget} onEdit={() => setEditing(true)} />
+        <WidgetBody widget={widget} onEdit={() => setEditing(true)} liveH={size?.h} />
       </div>
       <div
         onPointerDown={startResize}
         onDoubleClick={resetSize}
-        title={fitted ? "Drag to resize the image · double-click to reset" : "Drag to resize · double-click to reset"}
+        title={
+          fitted
+            ? "Drag to resize the image · double-click to reset"
+            : widget.type === "embed"
+              ? "Drag to any size (hold Shift for 16:9) · double-click to reset"
+              : "Drag to resize · double-click to reset"
+        }
         className={`widget-resize absolute -bottom-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
           handleLeft
             ? "-left-1 cursor-nesw-resize"
-            : `-right-1 ${bar || fitted ? "cursor-nwse-resize" : "cursor-ns-resize"}`
+            : `-right-1 ${bar || fitted || freeSize ? "cursor-nwse-resize" : "cursor-ns-resize"}`
         } ${size || imgPct !== null ? "opacity-100" : ""}`}
       >
         <svg viewBox="0 0 10 10" className={`h-full w-full text-muted ${handleLeft ? "-scale-x-100" : ""}`}>
           <path d="M9 3 L3 9 M9 6 L6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
         </svg>
       </div>
+      {size && freeSize && (
+        <div className="pointer-events-none absolute right-4 bottom-3 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
+          {size.w ? `${size.w} × ` : ""}
+          {size.h} px
+        </div>
+      )}
       {editing && (
         <Modal title={`Edit ${def.label.toLowerCase()}`} onClose={() => setEditing(false)}>
           <WidgetEditor widget={widget} onDone={() => setEditing(false)} />
@@ -737,7 +787,7 @@ function useConfig<T extends WidgetType>(widget: Widget) {
 // Widget bodies
 // ------------------------------------------------------------------
 
-function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) {
+function WidgetBody({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
   switch (widget.type) {
     case "image":
       return <ImageWidget widget={widget} onEdit={onEdit} />;
@@ -770,7 +820,9 @@ function WidgetBody({ widget, onEdit }: { widget: Widget; onEdit: () => void }) 
     case "weather":
       return <WeatherWidget widget={widget} onEdit={onEdit} />;
     case "embed":
-      return <EmbedWidget widget={widget} onEdit={onEdit} />;
+      return <EmbedWidget widget={widget} onEdit={onEdit} liveH={liveH} />;
+    case "spotify":
+      return <SpotifyWidget widget={widget} onEdit={onEdit} />;
     case "habits":
       return <HabitsWidget widget={widget} onEdit={onEdit} />;
     case "reading":
@@ -1042,6 +1094,8 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <WeatherEditor widget={widget} />;
     case "embed":
       return <EmbedEditor widget={widget} />;
+    case "spotify":
+      return <SpotifyEditor widget={widget} />;
     case "habits":
       return <HabitsEditor widget={widget} />;
     case "reading":
