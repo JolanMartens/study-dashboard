@@ -11,7 +11,7 @@ import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
-import { useVideoSlot } from "./VideoHost";
+import { useVideoSlot, type PlayerKind } from "./VideoHost";
 
 // =====================================================================
 // Quick notes: a scratchpad that saves itself
@@ -806,13 +806,17 @@ export function EmbedWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit:
   }
   const src = toEmbedUrl(cfg.url);
   const youtube = isYoutubeEmbed(src);
+  const spotify = isSpotifyEmbed(src);
   // A YouTube video without a height of its own fits the widget's width at 16:9, like the player itself.
-  const size: React.CSSProperties = youtube && !height ? { aspectRatio: "16 / 9" } : { height: height ?? 300 };
+  const size: React.CSSProperties =
+    youtube && !height ? { aspectRatio: "16 / 9" } : { height: height ?? (spotify ? 152 : 300) };
   return (
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
       {youtube ? (
         <VideoSlot id={widget.id} src={src} title={cfg.title || "YouTube video"} style={size} />
+      ) : spotify ? (
+        <VideoSlot id={widget.id} src={src} title={cfg.title || "Spotify"} style={size} kind="spotify" />
       ) : (
         <iframe
           data-embed-frame
@@ -831,10 +835,29 @@ export function EmbedWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit:
   );
 }
 
-/** YouTube videos play from the app-wide player (so they keep going on other pages); this is where it shows. */
-function VideoSlot({ id, src, title, style }: { id: string; src: string; title: string; style: React.CSSProperties }) {
-  const ref = useVideoSlot(id, src, title);
-  return <div ref={ref} data-embed-frame className="block w-full bg-black" style={style} />;
+/** YouTube and Spotify play from the app-wide player (so they keep going on other pages); this is where it shows. */
+function VideoSlot({
+  id,
+  src,
+  title,
+  style,
+  kind = "youtube",
+}: {
+  id: string;
+  src: string;
+  title: string;
+  style: React.CSSProperties;
+  kind?: PlayerKind;
+}) {
+  const ref = useVideoSlot(id, src, title, kind);
+  return (
+    <div
+      ref={ref}
+      data-embed-frame
+      className={`block w-full ${kind === "youtube" ? "bg-black" : "rounded-xl bg-hover"}`}
+      style={style}
+    />
+  );
 }
 
 /** A YouTube link (watch, youtu.be, shorts, live, embed, playlist) as its embeddable address. */
@@ -868,6 +891,30 @@ function youtubeEmbed(url: URL): string | null {
   return null;
 }
 
+/** A Spotify link (open.spotify.com/…, spotify:track:…) as its embed address, or null. */
+function spotifyEmbed(raw: string): string | null {
+  const s = raw.trim();
+  const uri = /^spotify:(track|album|playlist|artist|episode|show):([A-Za-z0-9]+)$/.exec(s);
+  if (uri) return `https://open.spotify.com/embed/${uri[1]}/${uri[2]}`;
+  try {
+    const url = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+    if (url.hostname !== "open.spotify.com") return null;
+    const parts = url.pathname
+      .replace(/^\/intl-[a-z]{2}(-[a-z]{2})?/i, "")
+      .split("/")
+      .filter((x) => x && x !== "embed");
+    const [type, id] = parts;
+    if (!["track", "album", "playlist", "artist", "episode", "show"].includes(type) || !id) return null;
+    return `https://open.spotify.com/embed/${type}/${id}`;
+  } catch {
+    return null;
+  }
+}
+
+function isSpotifyEmbed(url: string) {
+  return /^https:\/\/open\.spotify\.com\/embed\//.test(url);
+}
+
 function isYoutubeEmbed(url: string) {
   return /^https:\/\/www\.youtube(-nocookie)?\.com\/embed\//.test(url);
 }
@@ -884,8 +931,7 @@ function toEmbedUrl(raw: string) {
   }
   const yt = youtubeEmbed(url);
   if (yt) return yt;
-  if (url.hostname === "open.spotify.com" && !url.pathname.startsWith("/embed"))
-    return `https://open.spotify.com/embed${url.pathname.replace(/^\/intl-[a-z]{2}(-[a-z]{2})?/i, "")}`;
+  if (url.hostname === "open.spotify.com") return spotifyEmbed(s) ?? url.toString();
   return url.toString();
 }
 
@@ -938,6 +984,97 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
         corner to reset. Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted
         automatically. Some sites (like Google or Toledo) don&apos;t allow being shown inside other pages; for those,
         use a link button instead.
+      </p>
+    </div>
+  );
+}
+
+// =====================================================================
+// Spotify: Spotify's own player for a song, album, playlist or podcast
+// =====================================================================
+
+/** Spotify's embed comes in three heights; each one shows more. */
+const SPOTIFY_STYLES: { id: "mini" | "compact" | "full"; label: string; hint: string; height: number }[] = [
+  { id: "mini", label: "Mini", hint: "One slim bar", height: 80 },
+  { id: "compact", label: "Compact", hint: "Cover and progress", height: 152 },
+  { id: "full", label: "Next up", hint: "Big cover and the song list", height: 352 },
+];
+
+export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
+  const cfg = widget.config as WidgetConfigs["spotify"];
+  const src = cfg.url ? spotifyEmbed(cfg.url) : null;
+  if (!src) {
+    return (
+      <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
+        {cfg.url ? "That isn't a Spotify link. Click to fix it." : "🎵 Paste a Spotify link (playlist, album, song or podcast)"}
+      </button>
+    );
+  }
+  const style = SPOTIFY_STYLES.find((s) => s.id === (cfg.style ?? "compact"))!;
+  const height = liveH ?? widget.h ?? style.height;
+  return (
+    <div>
+      {cfg.title && <div className="px-1 pb-1.5 text-sm font-semibold">{cfg.title}</div>}
+      <VideoSlot id={widget.id} src={src} title={cfg.title || "Spotify"} style={{ height }} kind="spotify" />
+    </div>
+  );
+}
+
+export function SpotifyEditor({ widget }: { widget: Widget }) {
+  const [cfg, set] = useWidgetConfig<"spotify">(widget);
+  const { update } = useData();
+  const current = cfg.style ?? "compact";
+  const bad = !!cfg.url && !spotifyEmbed(cfg.url);
+  return (
+    <div>
+      <Field label="Spotify link">
+        <input
+          className="input"
+          placeholder="https://open.spotify.com/playlist/…"
+          defaultValue={cfg.url ?? ""}
+          onChange={(e) => set({ url: e.target.value.trim() || undefined })}
+        />
+      </Field>
+      {bad && <p className="-mt-2 mb-3 text-xs text-danger">Use a link from Spotify: Share › Copy link.</p>}
+      <span className="mb-1 block text-xs font-medium text-muted">Style</span>
+      <div className="mb-3 grid grid-cols-3 gap-2">
+        {SPOTIFY_STYLES.map((s) => (
+          <button
+            key={s.id}
+            // A new style starts at its own height (forgets a dragged height).
+            onClick={() =>
+              update("widgets", widget.id, { h: null, config: { ...cfg, style: s.id } } as unknown as Partial<Widget>)
+            }
+            className={`rounded-lg border px-2 py-2 text-left ${current === s.id ? "border-accent bg-hover" : "border-line"}`}
+          >
+            <span className="block text-sm font-medium">{s.label}</span>
+            <span className="block text-xs text-muted">{s.hint}</span>
+          </button>
+        ))}
+      </div>
+      <WidgetTitle widget={widget} label="Title (optional)" />
+      <div className="grid grid-cols-2 gap-2">
+        <PixelField
+          label="Width (pixels)"
+          placeholder="Full width"
+          min={160}
+          max={1000}
+          value={widget.w}
+          onChange={(w) => update("widgets", widget.id, { w: w ?? null } as unknown as Partial<Widget>)}
+        />
+        <PixelField
+          label="Height (pixels)"
+          placeholder={String(SPOTIFY_STYLES.find((s) => s.id === current)!.height)}
+          min={60}
+          max={1200}
+          value={widget.h}
+          onChange={(h) => update("widgets", widget.id, { h: h ?? null } as unknown as Partial<Widget>)}
+        />
+      </div>
+      <p className="text-xs text-muted">
+        Copy a link in Spotify with Share › Copy link. It plays whole songs when you&apos;re logged in to Spotify in
+        this browser (open.spotify.com), otherwise 30-second previews. It keeps playing when you switch pages. Next up
+        shows the songs of a playlist or album. Drag the widget&apos;s corner to resize it freely.
       </p>
     </div>
   );

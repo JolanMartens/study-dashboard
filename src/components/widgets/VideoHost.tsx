@@ -10,6 +10,7 @@
  * bar in the corner shows what's playing, with pause and stop.
  *
  * We talk to the player through YouTube's iframe API messages (enablejsapi=1) to know if it's playing.
+ * Spotify embeds work the same way, through Spotify's own iFrame API (a controller per player).
  */
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
@@ -17,9 +18,12 @@ import { Music, Pause, Play, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import type { WidgetConfigs } from "@/lib/types";
 
+export type PlayerKind = "youtube" | "spotify";
+
 interface Player {
   /** Widget id. */
   id: string;
+  kind: PlayerKind;
   src: string;
   title: string;
   /** YouTube player state: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued. null = unknown. */
@@ -54,18 +58,19 @@ function withApi(src: string) {
   }
 }
 
-/** Called by the embed widget: reserve a slot for this widget's YouTube player. */
-export function useVideoSlot(id: string, src: string, title: string) {
+/** Called by the embed and Spotify widgets: reserve a slot for this widget's player. */
+export function useVideoSlot(id: string, src: string, title: string, kind: PlayerKind = "youtube") {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const existing = players.find((p) => p.id === id);
-    if (!existing) players.push({ id, src, title, state: null });
-    else if (existing.src !== src || existing.title !== title) {
+    if (!existing) players.push({ id, kind, src, title, state: null });
+    else if (existing.src !== src || existing.title !== title || existing.kind !== kind) {
       if (existing.src !== src) existing.state = null;
       existing.src = src;
       existing.title = title;
+      existing.kind = kind;
     }
     const p = players.find((x) => x.id === id);
     if (p) p.barPaused = false;
@@ -77,7 +82,7 @@ export function useVideoSlot(id: string, src: string, title: string) {
       else slots.delete(id);
       emit();
     };
-  }, [id, src, title]);
+  }, [id, src, title, kind]);
   return ref;
 }
 
@@ -113,17 +118,121 @@ function post(frame: HTMLIFrameElement | null, msg: object) {
 }
 const command = (frame: HTMLIFrameElement | null, func: string) => post(frame, { event: "command", func, args: [] });
 
+// --- Spotify's iFrame API -------------------------------------------------------------------
+
+interface SpotifyController {
+  togglePlay(): void;
+  pause(): void;
+  resume(): void;
+  destroy(): void;
+  addListener(event: string, cb: (e: { data: { isPaused?: boolean; isBuffering?: boolean } }) => void): void;
+}
+interface SpotifyIframeApi {
+  createController(
+    el: HTMLElement,
+    opts: { url: string; width?: string | number; height?: string | number },
+    cb: (c: SpotifyController) => void,
+  ): void;
+}
+declare global {
+  interface Window {
+    onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
+  }
+}
+let spotifyApi: Promise<SpotifyIframeApi> | null = null;
+function loadSpotifyApi() {
+  spotifyApi ??= new Promise<SpotifyIframeApi>((resolve, reject) => {
+    window.onSpotifyIframeApiReady = (api) => resolve(api);
+    const s = document.createElement("script");
+    s.src = "https://open.spotify.com/embed/iframe-api/v1";
+    s.async = true;
+    s.onerror = () => {
+      spotifyApi = null;
+      reject(new Error("Spotify embed script failed to load"));
+    };
+    document.body.appendChild(s);
+  });
+  return spotifyApi;
+}
+const spotifyControllers = new Map<string, SpotifyController>();
+
+/** The normal open.spotify.com address of a Spotify embed link (what the iFrame API wants). */
+function spotifyPageUrl(src: string) {
+  return src.replace("open.spotify.com/embed/", "open.spotify.com/").split("?")[0];
+}
+
+/** One Spotify player: a box the host moves over its slot, with Spotify's embed inside. */
+function SpotifyFrame({
+  p,
+  register,
+  onState,
+}: {
+  p: Player;
+  register: (el: HTMLDivElement | null) => void;
+  onState: (state: number) => void;
+}) {
+  const inner = useRef<HTMLDivElement>(null);
+  const stateRef = useRef(onState);
+  useEffect(() => {
+    stateRef.current = onState;
+  });
+  useEffect(() => {
+    let ctrl: SpotifyController | null = null;
+    let gone = false;
+    const box = inner.current;
+    const holder = document.createElement("div");
+    box?.appendChild(holder);
+    loadSpotifyApi()
+      .then((api) =>
+        api.createController(holder, { url: spotifyPageUrl(p.src), width: "100%", height: "100%" }, (c) => {
+          if (gone) return c.destroy();
+          ctrl = c;
+          spotifyControllers.set(p.id, c);
+          c.addListener("playback_update", (e) => stateRef.current(e.data.isPaused ? 2 : e.data.isBuffering ? 3 : 1));
+        }),
+      )
+      .catch(() => {
+        // No API (blocked script): fall back to a plain embed, which still plays.
+        if (gone || !box) return;
+        const f = document.createElement("iframe");
+        f.src = p.src;
+        f.allow = "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture";
+        f.className = "block h-full w-full border-0";
+        holder.replaceWith(f);
+      });
+    return () => {
+      gone = true;
+      if (ctrl) ctrl.destroy();
+      spotifyControllers.delete(p.id);
+      if (box) box.innerHTML = "";
+    };
+  }, [p.id, p.src]);
+  return (
+    <div
+      ref={register}
+      className="fixed top-0 left-0 z-[1] block overflow-hidden rounded-xl print:hidden"
+      style={{ transform: "translate(-10000px, 0)", width: 320, height: 152, opacity: 0 }}
+    >
+      <div ref={inner} className="h-full w-full [&_iframe]:block [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0" />
+    </div>
+  );
+}
+
 /** Lives in the app shell: renders every YouTube player and keeps it lined up with its slot. */
 export function VideoHost() {
   const list = useSyncExternalStore(subscribe, getPlayers, () => NONE);
   const { widgets } = useData();
-  const frames = useRef(new Map<string, HTMLIFrameElement>());
+  const frames = useRef(new Map<string, HTMLElement>());
 
-  // Forget players whose widget was deleted or is no longer a YouTube embed.
+  // Forget players whose widget was deleted or no longer has a link.
   useEffect(() => {
     const keep = players.filter((p) => {
       const w = widgets.find((x) => x.id === p.id);
-      return w && w.type === "embed" && !!(w.config as WidgetConfigs["embed"]).url;
+      return (
+        w &&
+        (w.type === "embed" || w.type === "spotify") &&
+        !!(w.config as WidgetConfigs["embed"] | WidgetConfigs["spotify"]).url
+      );
     });
     if (keep.length !== players.length) {
       players = keep;
@@ -149,7 +258,7 @@ export function VideoHost() {
             : undefined;
       if (state === undefined) return;
       for (const [id, f] of frames.current) {
-        if (f.contentWindow === e.source) {
+        if ((f as HTMLIFrameElement).contentWindow === e.source) {
           const p = players.find((x) => x.id === id);
           if (p && p.state !== state) {
             p.state = state;
@@ -182,7 +291,7 @@ export function VideoHost() {
           // Out of sight but still playing. Not display:none, so the browser keeps it running.
           s.transform = "translate(-10000px, 0)";
           s.width = "320px";
-          s.height = "180px";
+          s.height = f.tagName === "IFRAME" ? "180px" : "152px";
           s.clipPath = "none";
           s.opacity = "0";
           s.pointerEvents = "none";
@@ -200,7 +309,24 @@ export function VideoHost() {
 
   return (
     <>
-      {list.map((p) => (
+      {list.map((p) =>
+        p.kind === "spotify" ? (
+          <SpotifyFrame
+            key={`${p.id}:${p.src}`}
+            p={p}
+            register={(el) => {
+              if (el) frames.current.set(p.id, el);
+              else frames.current.delete(p.id);
+            }}
+            onState={(state) => {
+              const x = players.find((y) => y.id === p.id);
+              if (x && x.state !== state) {
+                x.state = state;
+                emit();
+              }
+            }}
+          />
+        ) : (
         <iframe
           key={`${p.id}:${p.src}`}
           ref={(el) => {
@@ -218,7 +344,8 @@ export function VideoHost() {
           // Ask YouTube to send us its state changes.
           onLoad={(e) => post(e.currentTarget, { event: "listening", id: p.id })}
         />
-      ))}
+        ),
+      )}
       {background.length > 0 && (
         <div className="fixed bottom-4 left-4 z-40 flex flex-col gap-2 print:hidden">
           {background.map((p) => {
@@ -234,7 +361,15 @@ export function VideoHost() {
                   className="rounded-full p-1.5 hover:bg-hover"
                   onClick={() => {
                     p.barPaused = playing;
-                    command(frames.current.get(p.id) ?? null, playing ? "pauseVideo" : "playVideo");
+                    if (p.kind === "spotify") {
+                      const c = spotifyControllers.get(p.id);
+                      if (playing) c?.pause();
+                      else c?.resume();
+                    } else
+                      command(
+                        (frames.current.get(p.id) as HTMLIFrameElement | undefined) ?? null,
+                        playing ? "pauseVideo" : "playVideo",
+                      );
                   }}
                   aria-label={playing ? "Pause" : "Play"}
                   title={playing ? "Pause" : "Play"}
