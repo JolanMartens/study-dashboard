@@ -103,11 +103,13 @@ export function RoomTaskPicker() {
         <span className="font-normal">· only you see this; your time counts for it</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {/* min-w-0 + flex-1 on the wrapper too, or a long name pushes the button out of the room box */}
         <Popover
           width={360}
+          className="min-w-0 flex-1 basis-40"
           trigger={({ toggle }) => (
             <button
-              className="btn min-w-0 flex-1 justify-between py-1 text-sm"
+              className="btn w-full min-w-0 justify-between py-1 text-sm"
               onClick={() => {
                 setQ("");
                 toggle();

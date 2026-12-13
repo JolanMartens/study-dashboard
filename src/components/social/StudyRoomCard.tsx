@@ -1,7 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, DoorOpen, Pause, Play, Send, Settings2, SkipForward, Square, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  Check,
+  Copy,
+  DoorOpen,
+  Expand,
+  Maximize2,
+  Pause,
+  Play,
+  Send,
+  Settings2,
+  SkipForward,
+  Square,
+  Users,
+  X,
+} from "lucide-react";
 import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
 import { RoomTaskPicker } from "./RoomTask";
 import { Popover } from "../ui";
@@ -35,6 +50,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [big, setBig] = useState(false);
 
   const doJoin = async () => {
     if (!code.trim()) return;
@@ -249,72 +265,19 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
         </div>
       </div>
 
+      {big && <RoomBigScreen onClose={() => setBig(false)} />}
       <div className="flex flex-wrap items-center gap-6">
         {free ? <RoomStopwatchRing /> : <RoomRing />}
         <div className="min-w-0 flex-1">
-          <div
-            className="mb-1 text-sm font-semibold uppercase tracking-wide"
-            style={{
-              color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
-            }}
-          >
-            {free ? "Free timer" : room.phase === "focus" ? "Focus" : "Break"}
-            {!r.running && (free ? (r.elapsed ? " · paused" : "") : " · paused")}
-          </div>
-          <p className="mb-3 text-sm text-muted">
-            {free
-              ? r.running
-                ? "Counting up. Press Stop when you're done: everyone's time is saved."
-                : r.elapsed
-                  ? "Paused. Start again, or Stop to save the time."
-                  : "Press start when everyone is ready. It counts up until someone stops it."
-              : room.phase === "focus"
-                ? r.running
-                  ? "Heads down. The break starts by itself."
-                  : "Press start when everyone is ready."
-                : "Stretch, drink some water. Focus waits for someone to press start."}
-          </p>
-          <div className="mb-4 flex gap-2">
-            {r.running ? (
-              <button className="btn" onClick={r.pause}>
-                <Pause size={14} /> Pause
-              </button>
-            ) : (
-              <button className="btn btn-primary" onClick={r.start}>
-                <Play size={14} /> Start
-              </button>
-            )}
-            {free ? (
-              <button
-                className="btn"
-                onClick={r.stop}
-                disabled={!r.elapsed}
-                title="Save everyone's time and start again from 0:00"
-              >
-                <Square size={13} /> Stop &amp; save
-              </button>
-            ) : (
-              <button
-                className="btn"
-                onClick={r.skip}
-                title={room.phase === "focus" ? "Go to the break" : "Back to focus"}
-              >
-                <SkipForward size={14} /> Skip
-              </button>
-            )}
+          <RoomStatus />
+          <div className="mb-4 flex flex-wrap gap-2">
+            <RoomButtons />
+            <button className="btn" onClick={() => setBig(true)} title="Show the room timer big, on the whole screen">
+              <Maximize2 size={14} /> Focus mode
+            </button>
           </div>
           <RoomTaskPicker />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs text-muted">Here now ({r.here.length})</span>
-            {r.here.map((m) => (
-              <span
-                key={m.uid}
-                className="flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs"
-              >
-                <Face p={m} /> {m.name}
-              </span>
-            ))}
-          </div>
+          <HereNow />
         </div>
       </div>
       {friends.length > 0 && (
@@ -403,5 +366,165 @@ function ModeSwitch({
         </button>
       ))}
     </div>
+  );
+}
+
+/** "Focus" / "Break" / "Free timer" (and paused), with a line on what happens next. */
+function RoomStatus({ center = false }: { center?: boolean }) {
+  const r = useRoom();
+  const room = r.room!;
+  const free = r.mode === "free";
+  return (
+    <div className={center ? "text-center" : ""}>
+      <div
+        className="mb-1 text-sm font-semibold uppercase tracking-wide"
+        style={{
+          color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
+        }}
+      >
+        {free ? "Free timer" : room.phase === "focus" ? "Focus" : "Break"}
+        {!free && center && ` · round ${room.round + (room.phase === "focus" ? 1 : 0)}`}
+        {!r.running && (free ? (r.elapsed ? " · paused" : "") : " · paused")}
+      </div>
+      <p className="mb-3 text-sm text-muted">
+        {free
+          ? r.running
+            ? "Counting up. Press Stop when you're done: everyone's time is saved."
+            : r.elapsed
+              ? "Paused. Start again, or Stop to save the time."
+              : "Press start when everyone is ready. It counts up until someone stops it."
+          : room.phase === "focus"
+            ? r.running
+              ? "Heads down. The break starts by itself."
+              : "Press start when everyone is ready."
+            : "Stretch, drink some water. Focus waits for someone to press start."}
+      </p>
+    </div>
+  );
+}
+
+/** Start / Pause, and Skip (Pomodoro) or Stop & save (free timer). */
+function RoomButtons({ big = false }: { big?: boolean }) {
+  const r = useRoom();
+  const room = r.room!;
+  const free = r.mode === "free";
+  const cls = big ? "flex-1 justify-center py-2.5 text-base" : "";
+  const icon = big ? 17 : 14;
+  return (
+    <>
+      {r.running ? (
+        <button className={`btn ${cls}`} onClick={r.pause}>
+          <Pause size={icon} /> Pause
+        </button>
+      ) : (
+        <button className={`btn btn-primary ${cls}`} onClick={r.start}>
+          <Play size={icon} /> Start
+        </button>
+      )}
+      {free ? (
+        <button
+          className={`btn ${cls}`}
+          onClick={r.stop}
+          disabled={!r.elapsed}
+          title="Save everyone's time and start again from 0:00"
+        >
+          <Square size={icon - 1} /> Stop &amp; save
+        </button>
+      ) : (
+        <button
+          className={`btn ${cls}`}
+          onClick={r.skip}
+          title={room.phase === "focus" ? "Go to the break" : "Back to focus"}
+        >
+          <SkipForward size={icon} /> Skip
+        </button>
+      )}
+    </>
+  );
+}
+
+function HereNow({ center = false }: { center?: boolean }) {
+  const r = useRoom();
+  return (
+    <div className={`flex flex-wrap items-center gap-2 ${center ? "justify-center" : ""}`}>
+      <span className="text-xs text-muted">Here now ({r.here.length})</span>
+      {r.here.map((m) => (
+        <span key={m.uid} className="flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs">
+          <Face p={m} /> {m.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The room timer on the whole screen, like focus mode for the normal timer. */
+function RoomBigScreen({ onClose }: { onClose: () => void }) {
+  const r = useRoom();
+  const free = r.mode === "free";
+  const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
+  const [size, setSize] = useState(300);
+
+  // Esc leaves (a menu that's open closes first), and leaving takes the browser out of full screen too.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[data-modal-open],[data-popover-panel]")) onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, [onClose]);
+
+  // Bigger ring on bigger screens.
+  useEffect(() => {
+    const fit = () =>
+      setSize(Math.round(Math.max(220, Math.min(440, window.innerWidth - 48, window.innerHeight * 0.45))));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  if (!r.room) return null;
+  return createPortal(
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-bg text-text"
+      role="dialog"
+      aria-label="Study room focus mode"
+    >
+      <div className="absolute right-4 top-4 flex gap-1">
+        {/* iPhones have no full screen for web pages */}
+        {fullscreenSupported && (
+          <button
+            className="btn"
+            title="Full screen"
+            onClick={() =>
+              document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
+            }
+          >
+            <Expand size={15} />
+          </button>
+        )}
+        <button className="btn" onClick={onClose} title="Leave focus mode (Esc)">
+          <X size={15} /> Exit
+        </button>
+      </div>
+
+      <div className="mx-auto flex min-h-full max-w-xl flex-col items-center justify-center gap-6 px-6 py-20">
+        <div className="flex items-center gap-2 text-lg font-semibold">
+          <Users size={18} /> {r.room.name}
+        </div>
+        {free ? <RoomStopwatchRing size={size} stroke={14} /> : <RoomRing size={size} stroke={14} />}
+        <RoomStatus center />
+        <div className="flex w-full max-w-sm gap-2">
+          <RoomButtons big />
+        </div>
+        <div className="w-full">
+          <RoomTaskPicker />
+        </div>
+        <HereNow center />
+      </div>
+    </div>,
+    document.body,
   );
 }
