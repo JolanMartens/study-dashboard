@@ -108,6 +108,8 @@ export interface Profile {
   day_tab_pin?: "day" | "planner" | null;
   /** My Day sidebar: the dashboard's right sidebar, its own widgets, or none. */
   day_sidebar?: "dashboard" | "own" | "none";
+  /** Week planner: also show the exam plan's blocks (dashed, read-only placement). Default off. */
+  week_exam_plan?: boolean;
   /** Week planner: week or month view. */
   week_view?: "week" | "month";
   /**

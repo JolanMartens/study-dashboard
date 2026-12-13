@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  CalendarCheck,
   CalendarClock,
   Clock,
   Dumbbell,
@@ -67,12 +68,24 @@ export const usePlanKind = () => useContext(KindCtx);
 
 export const isWeekBlock = (b: PlanBlock) => b.plan === "week";
 
-/** The blocks of the planner you're in. */
+/** Week planner: also show the exam plan's blocks (the "Exam plan" toggle on My Day). */
+const ExamOverlayCtx = createContext(false);
+export const ExamOverlayProvider = ExamOverlayCtx.Provider;
+
+/** The blocks of the planner you're in (plus the exam plan's in the week planner when you turned that on). */
 export function usePlanBlocks() {
   const { blocks } = useData();
   const kind = usePlanKind();
-  return blocks.filter((b) => (kind === "week" ? isWeekBlock(b) : !isWeekBlock(b)));
+  const overlay = useContext(ExamOverlayCtx);
+  return blocks.filter((b) => (kind === "week" ? overlay || isWeekBlock(b) : !isWeekBlock(b)));
 }
+
+/** True for an exam plan block shown in the week planner: it belongs to the Exams page, so it looks different. */
+export function useFromExamPlan(b: PlanBlock) {
+  return usePlanKind() === "week" && !isWeekBlock(b);
+}
+
+export const FROM_EXAM_HINT = "From your exam plan (Exams page)";
 
 /** Compact view: blocks shown per day before "+N other tasks". */
 export const MAX_COMPACT = 3;
@@ -400,6 +413,7 @@ export function DayModal({
 }) {
   const { exams, courses, profile, setProfile, reorder } = useData();
   const blocks = usePlanBlocks();
+  const kind = usePlanKind();
   const showEst = useShowEst();
   const dayExams = exams.filter((e) => e.date === date);
   const ex = examColors(profile?.plan_exam_color);
@@ -462,22 +476,42 @@ export function DayModal({
       })}
       <div className="flex flex-col gap-4">
         {slots.map((name, s) => {
-          const here = blocks.filter((b) => b.date === date && Math.min(b.slot, slots.length - 1) === s);
+          const all = blocks.filter((b) => b.date === date && Math.min(b.slot, slots.length - 1) === s);
+          const here = all.filter((b) => kind !== "week" || isWeekBlock(b));
+          const fromExam = all.filter((b) => kind === "week" && !isWeekBlock(b));
           return (
             <section key={s}>
               <div className="mb-1.5 flex items-center justify-between border-b border-line pb-1">
                 <h3 className="text-sm font-semibold">{name}</h3>
                 <AddBlock date={date} slot={s} labeled />
               </div>
-              {here.length === 0 ? (
+              {all.length === 0 ? (
                 <p className="py-1 text-sm text-muted">Nothing planned.</p>
               ) : (
-                <SortableList
-                  items={here}
-                  className="flex flex-col gap-1"
-                  onReorder={(ids) => reorder("blocks", ids)}
-                  renderItem={(b, handle) => <BlockRow block={b} slots={slots} handle={handle} />}
-                />
+                <>
+                  <SortableList
+                    items={here}
+                    className="flex flex-col gap-1"
+                    onReorder={(ids) => reorder("blocks", ids)}
+                    renderItem={(b, handle) => <BlockRow block={b} slots={slots} handle={handle} />}
+                  />
+                  {fromExam.length > 0 && (
+                    <div className={`flex flex-col gap-1 ${here.length ? "mt-1" : ""}`}>
+                      {fromExam.map((b) => (
+                        <BlockRow
+                          key={b.id}
+                          block={b}
+                          slots={slots}
+                          handle={
+                            <span className="flex w-5 shrink-0 justify-center text-muted" title={FROM_EXAM_HINT}>
+                              <CalendarCheck size={13} />
+                            </span>
+                          }
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
               )}
             </section>
           );
@@ -497,6 +531,10 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
   const showEst = useShowEst();
   const isPhone = useIsPhone();
   const sport = block.kind === "sport";
+  const fromExam = useFromExamPlan(block);
+  const { profile } = useData();
+  // An exam plan block keeps its own parts of the day (the exam planner's).
+  const ownSlots = fromExam ? slotsFor(profile, "exam") : slots;
   const course = courses.find((c) => c.id === block.course_id);
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
@@ -505,8 +543,11 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
   const showCourse = course && block.kind !== "custom" && !sport && label !== course.name;
   return (
     <div
-      className="flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-surface py-1 pl-1 pr-1 text-sm"
-      style={{ borderLeft: `3px solid ${tagFg(color)}` }}
+      className={`flex min-h-9 items-center gap-1.5 rounded-md border py-1 pl-1 pr-1 text-sm ${
+        fromExam ? "border-dashed border-line bg-transparent" : "border-line bg-surface"
+      }`}
+      style={{ borderLeft: `3px ${fromExam ? "dashed" : "solid"} ${tagFg(color)}` }}
+      title={fromExam ? FROM_EXAM_HINT : undefined}
     >
       {handle}
       <button
@@ -560,7 +601,10 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
           )}
         </Popover>
       )}
-      {slots.length > 1 && (
+      {fromExam && (
+        <span className="shrink-0 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Exam plan</span>
+      )}
+      {slots.length > 1 && !fromExam && (
         <select
           className={`input w-auto shrink-0 py-0.5 pl-1.5 text-xs ${isPhone ? "max-w-20" : "max-w-28"}`}
           value={Math.min(block.slot, slots.length - 1)}
@@ -574,10 +618,13 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
           ))}
         </select>
       )}
-      <button className="icon-btn h-6 w-6 shrink-0" title="Remove" onClick={() => remove("blocks", block.id)}>
-        <Trash2 size={13} />
-      </button>
-      {open && createPortal(<BlockModal block={block} slots={slots} onClose={() => setOpen(false)} />, document.body)}
+      {!fromExam && (
+        <button className="icon-btn h-6 w-6 shrink-0" title="Remove" onClick={() => remove("blocks", block.id)}>
+          <Trash2 size={13} />
+        </button>
+      )}
+      {open &&
+        createPortal(<BlockModal block={block} slots={ownSlots} onClose={() => setOpen(false)} />, document.body)}
     </div>
   );
 }
@@ -710,10 +757,16 @@ export function BlockChip({
   const showEst = profile?.plan_est !== false;
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: block.id });
+  const fromExam = useFromExamPlan(block);
+  // Exam plan blocks stay put in the week planner: move them on the Exams page.
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
+    id: block.id,
+    disabled: fromExam,
+  });
   const sport = block.kind === "sport";
   const color = sport ? sportColor(block.icon) : (course?.color ?? "gray");
-  const kind = usePlanKind();
+  const planKind = usePlanKind();
+  const kind = fromExam ? "exam" : planKind;
   const [open, setOpen] = useState(false);
   // A drop ends with a click on the chip; don't open it then.
   const lastDrag = useRef(0);
@@ -734,15 +787,16 @@ export function BlockChip({
         }}
         style={{
           transform: CSS.Translate.toString(transform),
-          background: tagBg(color),
+          // Exam plan blocks: see-through with a dashed edge, so they read as "not from this planner".
+          background: fromExam ? `color-mix(in srgb, ${tagBg(color)} 40%, transparent)` : tagBg(color),
           color: tagFg(color),
           // A thin edge in the block's own color keeps neighbours apart, instead of a dark shadow.
-          borderColor: `color-mix(in srgb, ${tagFg(color)} 22%, transparent)`,
+          borderColor: `color-mix(in srgb, ${tagFg(color)} ${fromExam ? 60 : 22}%, transparent)`,
           zIndex: isDragging ? 20 : undefined,
         }}
-        className={`group/chip relative flex cursor-grab touch-manipulation select-none items-start gap-1.5 rounded-md border px-1.5 py-1 text-xs active:cursor-grabbing ${
-          isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""
-        }`}
+        className={`group/chip relative flex touch-manipulation select-none items-start gap-1.5 rounded-md border px-1.5 py-1 text-xs ${
+          fromExam ? "cursor-pointer border-dashed" : "cursor-grab active:cursor-grabbing"
+        } ${isDragging ? "opacity-80 shadow-lg" : fade ? "opacity-50" : ""}`}
       >
         <button
           onPointerDown={(e) => e.stopPropagation()}
@@ -759,11 +813,14 @@ export function BlockChip({
         </button>
         <div
           className={`min-w-0 flex-1 leading-tight ${oneLine ? "flex items-center gap-1" : ""} ${block.done ? "line-through opacity-60" : ""}`}
-          title={`${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
+          title={`${fromExam ? FROM_EXAM_HINT + "\n" : ""}${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
         >
           <div
             className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : density === "full" ? "break-words" : "truncate"}`}
           >
+            {fromExam && (
+              <CalendarCheck size={10} className="mr-0.5 inline align-[-1px]" aria-label="From your exam plan" />
+            )}
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
             {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
             {block.kind === "review" ? "Review: " : ""}
@@ -776,17 +833,19 @@ export function BlockChip({
             <EstBadge minutes={block.est} className={`text-[10px] opacity-75 ${oneLine ? "" : "mt-px"}`} />
           )}
         </div>
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            remove("blocks", block.id);
-          }}
-          className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
-          title="Remove"
-        >
-          <X size={12} />
-        </button>
+        {!fromExam && (
+          <button
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              remove("blocks", block.id);
+            }}
+            className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
+            title="Remove"
+          >
+            <X size={12} />
+          </button>
+        )}
       </div>
       {open && <BlockModal block={block} slots={slotsFor(profile, kind)} onClose={() => setOpen(false)} />}
     </>
