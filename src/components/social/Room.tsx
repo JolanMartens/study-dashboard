@@ -95,6 +95,29 @@ export type RoomTask = SessionLink & {
   againChanged?: boolean;
 };
 const TASK_STORE = "room-task";
+/**
+ * The room time you've collected but that isn't saved yet, kept in this browser (written every second), so closing
+ * the browser or the tab doesn't lose it. `at` is when it was last written; the rest says which run of the timer
+ * it belongs to.
+ */
+const ACC_STORE = "room-acc";
+interface StoredAcc {
+  code: string;
+  ms: number;
+  since: number | null;
+  taskMs: number;
+  phase: StudyRoom["phase"];
+  ends_at: number | null;
+  round: number;
+  at: number;
+}
+function readAcc(): StoredAcc | null {
+  try {
+    return JSON.parse(localStorage.getItem(ACC_STORE) ?? "null");
+  } catch {
+    return null;
+  }
+}
 
 function readDone(key: string | null): RoomDone[] {
   if (!key || typeof localStorage === "undefined") return [];
@@ -169,6 +192,26 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Focus time you were in the room for, saved as a session when the focus block ends.
   const acc = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
 
+  /** Writes the unsaved room time to this browser. */
+  const persistAcc = useCallback(() => {
+    const r = roomRef.current;
+    if (!code || !r) return;
+    const a = acc.current;
+    const v: StoredAcc = {
+      code,
+      ms: a.ms,
+      since: a.since,
+      taskMs: taskMs.current,
+      phase: r.phase,
+      ends_at: r.ends_at,
+      round: r.round,
+      at: Date.now(),
+    };
+    try {
+      localStorage.setItem(ACC_STORE, JSON.stringify(v));
+    } catch {}
+  }, [code]);
+
   /** Saves the room time collected so far, for what you're working on (if anything). */
   const flushFocus = useCallback(() => {
     const a = acc.current;
@@ -177,7 +220,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     taskMs.current += a.ms;
     const t = taskRef.current;
     if (mins >= 1) saveSession(Math.round(mins), t?.courseId ?? null, "room", t ?? undefined);
-  }, [saveSession]);
+    persistAcc();
+  }, [saveSession, persistAcc]);
 
   /** Counts the running time up to now, without stopping anything (to split it between two tasks). */
   const cut = () => {
@@ -202,12 +246,33 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Follow the room.
   useEffect(() => {
     if (!code || !user) return;
+    // Back after closing the browser (or a refresh): pick up the time you had collected in this room.
+    let restore = readAcc();
+    if (restore && restore.code !== code) restore = null;
     const off = getBackend().watchRoom(
       code,
       (r) => {
         const prev = roomRef.current;
         const t = Date.now();
         const a = acc.current;
+        if (!prev && restore && r) {
+          const s = restore;
+          restore = null;
+          const counting = (s.phase === "focus" || s.phase === "free") && s.ends_at !== null && s.since !== null;
+          // The same run of the timer is still going: the time while the browser was closed counts too.
+          const sameRun = r.phase === s.phase && r.ends_at === s.ends_at && r.round === s.round;
+          let ms = s.ms;
+          if (counting) {
+            // A focus block ends by itself; a free timer that someone stopped counts until you last had the page open.
+            const until = sameRun ? t : s.phase === "focus" ? Math.min(t, s.ends_at!) : s.at;
+            ms += Math.max(0, (s.phase === "focus" ? Math.min(until, s.ends_at!) : until) - s.since!);
+          }
+          a.ms = ms;
+          a.since = null;
+          taskMs.current = s.taskMs;
+          // That run is over: save it now (with the review popup), like when you see it end.
+          if (!sameRun) flushFocus();
+        }
         if (prev && (prev.phase === "focus" || prev.phase === "free") && prev.ends_at && a.since !== null) {
           a.ms += Math.max(0, (prev.phase === "focus" ? Math.min(t, prev.ends_at) : t) - a.since);
           a.since = null;
@@ -221,6 +286,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         }
         if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) a.since = t;
         roomRef.current = r;
+        persistAcc();
         setRoom(r);
         setError(r ? null : "This room was closed.");
       },
@@ -230,7 +296,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       off();
       roomRef.current = null;
     };
-  }, [code, user, flushFocus]);
+  }, [code, user, flushFocus, persistAcc]);
 
   // Say "I'm here" now and then, so others see who is in the room.
   useEffect(() => {
@@ -250,6 +316,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const t = setInterval(() => {
       const n = Date.now();
       setNow(n);
+      persistAcc();
       const r = roomRef.current;
       if (r?.ends_at && r.phase !== "free" && n >= r.ends_at) {
         const toBreak = r.phase === "focus";
@@ -265,7 +332,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [code]);
+  }, [code, persistAcc]);
 
   const running = !!room?.ends_at;
   const free = room?.phase === "free";
@@ -336,6 +403,9 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const a = acc.current;
       if ((r?.phase === "focus" || r?.phase === "free") && a.since !== null) a.ms += Date.now() - a.since;
       flushFocus();
+      try {
+        localStorage.removeItem(ACC_STORE);
+      } catch {}
       setTaskState(null);
       setProfile({ room_code: null, room_invite: null });
       setRoom(null);
