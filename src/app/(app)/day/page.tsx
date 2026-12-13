@@ -7,6 +7,7 @@ import Link from "next/link";
 import { DndContext, DragOverlay, type DragEndEvent } from "@dnd-kit/core";
 import {
   ArrowRight,
+  CalendarCheck,
   CalendarRange,
   Check,
   ChevronLeft,
@@ -48,6 +49,7 @@ import {
   CalDensitySwitch,
   CalendarGrid,
   DayModal,
+  ExamOverlayProvider,
   PlanKindProvider,
   blockLabel,
   celebrate,
@@ -435,6 +437,8 @@ function WeekPlanner() {
   // Off until you open it; remembered with your settings.
   const panel = !!profile?.day_toplan;
   const setPanel = (on: boolean) => setProfile({ day_toplan: on });
+  // Off until you turn it on; remembered with your settings.
+  const examPlan = !!profile?.week_exam_plan;
   const slots = slotsFor(profile, "week");
   const [anchor, setAnchor] = useState(todayISO);
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -525,10 +529,23 @@ function WeekPlanner() {
           <ChevronRight size={15} />
         </button>
         <span className="font-semibold">{label}</span>
-        <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too.">
+        <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too. Turn on Exam plan to see the blocks from your study plan on the Exams page here as well: they have a dashed edge and stay where the exam planner put them.">
           Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
         </Help>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            className={`btn whitespace-nowrap ${examPlan ? "text-accent" : ""}`}
+            style={examPlan ? { borderStyle: "dashed", borderColor: "var(--accent)" } : undefined}
+            onClick={() => setProfile({ week_exam_plan: !examPlan })}
+            aria-pressed={examPlan}
+            title={
+              examPlan
+                ? "Hide the blocks from your exam plan"
+                : "Also show the blocks from your exam plan (Exams page), with a dashed edge"
+            }
+          >
+            <CalendarCheck size={14} /> Exam plan
+          </button>
           <CalDensitySwitch kind="week" />
           <div className="flex rounded-lg bg-hover p-0.5 text-sm">
             {(["week", "month"] as const).map((v) => (
@@ -567,34 +584,36 @@ function WeekPlanner() {
           </button>
         </div>
       </div>
-      <DndContext
-        sensors={sensors}
-        onDragStart={(e) => setDragging(String(e.active.id))}
-        onDragCancel={() => setDragging(null)}
-        onDragEnd={onDragEnd}
-      >
-        <div className="flex flex-col gap-4 lg:flex-row">
-          <div className="min-w-0 flex-1">
-            <CalendarGrid
-              days={days}
-              from={from}
-              slots={view === "month" ? ["Day"] : slots}
-              onOpen={setOpenDay}
-              density={density}
-            />
-          </div>
-          {panel && (
-            <div
-              className="w-full shrink-0 rounded-xl p-2.5 lg:w-60 lg:rounded-tr-none"
-              style={{ background: "var(--toplan-tint)" }}
-            >
-              <ToPlan />
+      <ExamOverlayProvider value={examPlan}>
+        <DndContext
+          sensors={sensors}
+          onDragStart={(e) => setDragging(String(e.active.id))}
+          onDragCancel={() => setDragging(null)}
+          onDragEnd={onDragEnd}
+        >
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <div className="min-w-0 flex-1">
+              <CalendarGrid
+                days={days}
+                from={from}
+                slots={view === "month" ? ["Day"] : slots}
+                onOpen={setOpenDay}
+                density={density}
+              />
             </div>
-          )}
-        </div>
-        <DragOverlay dropAnimation={null}>{lifted && <ToPlanCard entry={lifted} lifted />}</DragOverlay>
-      </DndContext>
-      {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
+            {panel && (
+              <div
+                className="w-full shrink-0 rounded-xl p-2.5 lg:w-60 lg:rounded-tr-none"
+                style={{ background: "var(--toplan-tint)" }}
+              >
+                <ToPlan />
+              </div>
+            )}
+          </div>
+          <DragOverlay dropAnimation={null}>{lifted && <ToPlanCard entry={lifted} lifted />}</DragOverlay>
+        </DndContext>
+        {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
+      </ExamOverlayProvider>
       {sportAt && <SportDialog date={sportAt.date} slot={sportAt.slot} onClose={() => setSportAt(null)} />}
     </section>
   );
