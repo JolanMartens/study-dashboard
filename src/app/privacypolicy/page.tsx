@@ -139,12 +139,6 @@ export default function PrivacyPolicyPage() {
             that station&apos;s server, which sees your IP address like any website does. Nothing about you is sent to
             them by studydough.
           </li>
-          <li>
-            <strong>Spotify</strong>: only if you add the Spotify widget and connect your account. You sign in on
-            Spotify&apos;s own page; your browser then talks to Spotify directly to show and control what you play. The
-            Spotify sign-in is kept in this browser only (not in our database), and Disconnect removes it. Spotify&apos;s
-            privacy policy applies.
-          </li>
         </ul>
         <p>
           Some of these companies may process data outside the European Economic Area, for example in the United States.

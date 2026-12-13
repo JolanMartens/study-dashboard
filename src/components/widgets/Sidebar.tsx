@@ -63,7 +63,6 @@ import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetT
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
-import { SpotifyEditor, SpotifyWidget } from "./SpotifyWidget";
 import { ClassesWidget } from "./ClassesWidget";
 import {
   CountEditor,
@@ -239,12 +238,6 @@ const WIDGET_TYPES: {
     hint: "Live lofi beats, a new station any time",
   },
   {
-    type: "spotify",
-    label: "Spotify",
-    icon: Music,
-    hint: "What's playing, with controls and Next up",
-  },
-  {
     type: "todayplan",
     label: "Today's plan",
     icon: ListTodo,
@@ -412,7 +405,7 @@ const WIDGET_GROUPS: { label: string; types: string[] }[] = [
   { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
   {
     label: "Focus & friends",
-    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends"],
+    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "friends"],
   },
   { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
   { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
@@ -560,7 +553,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const [imgPct, setImgPct] = useState<number | null>(null);
   const pct = imgPct ?? img?.width ?? 100;
   const imgAlign = img?.align ?? "center";
-  const freeSize = widget.type === "embed" || widget.type === "spotify";
+  const freeSize = widget.type === "embed";
   // An embed draws its own height (exactly what you set); other widgets get it as a minimum.
   const h = fitted || widget.type === "embed" ? undefined : (size?.h ?? widget.h);
   const w = bar
@@ -621,7 +614,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
     window.addEventListener("pointerup", up);
   };
 
-  // Embeds and Spotify size freely: drag the corner for any width and height, in every zone. An embed is
+  // Embeds size freely: drag the corner for any width and height, in every zone. An embed is
   // exactly the size you drag it to (smaller too); the frame never grows wider than its column.
   const free = freeSize;
   const exact = widget.type === "embed";
@@ -679,6 +672,8 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       ...(exact ? { config: { ...widget.config, height: undefined } } : {}),
     } as unknown as Partial<Widget>);
 
+  // A widget type that no longer exists (like the removed Spotify widget) shows nothing.
+  if (!def) return null;
   return (
     <div
       className="relative"
@@ -821,8 +816,6 @@ function WidgetBody({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => v
       return <WeatherWidget widget={widget} onEdit={onEdit} />;
     case "embed":
       return <EmbedWidget widget={widget} onEdit={onEdit} liveH={liveH} />;
-    case "spotify":
-      return <SpotifyWidget widget={widget} onEdit={onEdit} />;
     case "habits":
       return <HabitsWidget widget={widget} onEdit={onEdit} />;
     case "reading":
@@ -1094,8 +1087,6 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <WeatherEditor widget={widget} />;
     case "embed":
       return <EmbedEditor widget={widget} />;
-    case "spotify":
-      return <SpotifyEditor widget={widget} />;
     case "habits":
       return <HabitsEditor widget={widget} />;
     case "reading":

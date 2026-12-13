@@ -94,17 +94,6 @@ Open http://localhost:3000 and sign in with Google, or create an account with em
 
 Every push to `main` deploys automatically. Send the link to your friends and they can make an account.
 
-## Spotify widget (optional)
-
-The Spotify widget shows what you're playing (cover, song, progress, Next up) and controls it. It needs a Spotify app:
-
-1. Open [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) with a **Premium** account and create an app. Tick **Web API** and **Web Playback SDK**.
-2. Add the Redirect URI `https://<your-site>/spotify-callback` (for local testing use `http://127.0.0.1:3000/spotify-callback`; Spotify doesn't accept `localhost`).
-3. Under **User Management**, add the name and Spotify email of each person who will use it. Development mode allows 5 people per app.
-4. Put the Client ID in Vercel as `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` and redeploy. (Or paste it into the widget's settings.) There is no client secret: sign-in uses PKCE in the browser.
-
-Seeing what plays works for everyone who's added. Play, pause, skip and "Play in this browser" need Spotify Premium (Spotify's rule). Anyone can also paste the Client ID of their own Spotify app in the widget's settings to get around the 5-person limit.
-
 ## Privacy and GDPR
 
 - A privacy policy lives at `/privacypolicy` and is linked from the sign-in page, the account menu and Settings. Set `NEXT_PUBLIC_PRIVACY_OWNER` (your name) and `NEXT_PUBLIC_PRIVACY_CONTACT` (an email address for privacy requests) in Vercel so the page shows who runs the app. The text is a template that matches how the app works; it isn't legal advice.

@@ -937,7 +937,7 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
         Or drag the bottom-right corner of the widget to any size (hold Shift to keep 16:9); double-click the
         corner to reset. Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted
         automatically. Some sites (like Google or Toledo) don&apos;t allow being shown inside other pages; for those,
-        use a link button instead. For Spotify with real controls, try the Spotify widget.
+        use a link button instead.
       </p>
     </div>
   );
