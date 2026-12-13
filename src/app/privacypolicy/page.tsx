@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
-const UPDATED = "8 December 2026";
+const UPDATED = "13 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 mt-8 text-lg font-semibold">{children}</h2>;
@@ -60,10 +60,10 @@ export default function PrivacyPolicyPage() {
             <strong>Settings:</strong> theme, font, layout and similar choices.
           </li>
           <li>
-            <strong>Friends tab (only if you turn it on):</strong> a summary that friends with your friend code can see:
-            your name, photo, study time this week and today, streak, chapter counts per course, and whether your focus
-            timer is running. If you quick-invite friends to a study room, the room code and name are added too. Your
-            tasks, notes and plan are never shared.
+            <strong>Friends tab (on unless you turn it off):</strong> a summary that friends with your friend code can
+            see: your name, photo, study time this week and today, streak, chapter counts per course, and whether your
+            focus timer is running. If you quick-invite friends to a study room, the room code and name are added too.
+            Your tasks, notes and plan are never shared.
           </li>
           <li>
             <strong>Shared courses and exam dates (only if you click Share):</strong> the course name, icon, color,
@@ -93,8 +93,14 @@ export default function PrivacyPolicyPage() {
             6(1)(b), performance of a contract).
           </li>
           <li>
-            The Friends tab, study rooms and sharing, which only happen when you switch them on (article 6(1)(a),
-            consent). You can withdraw this at any time by turning sharing off.
+            Your Friends summary, which is on by default so friends who have your friend code can follow your progress
+            (article 6(1)(f), legitimate interest: studying together with friends is what the app is for). Only people
+            you give your code to can see it, and you can turn it off any time on the Friends tab (&quot;Share my
+            progress with friends&quot;); it disappears straight away.
+          </li>
+          <li>
+            Study rooms and sharing courses or exam dates, which only happen when you choose to (article 6(1)(a),
+            consent). You can withdraw this at any time.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
         </ul>
@@ -162,7 +168,9 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>have it corrected (you can edit everything in the app);</li>
           <li>have it deleted (Settings → Delete my account);</li>
-          <li>restrict or object to processing, and withdraw consent (for example by turning off sharing);</li>
+          <li>
+            restrict or object to processing, and withdraw consent or object (for example by turning off sharing);
+          </li>
           <li>take your data to another service (data portability, the download above is a standard JSON file);</li>
           <li>
             complain to a data protection authority. In Belgium this is the{" "}

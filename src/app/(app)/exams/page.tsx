@@ -24,7 +24,7 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/plan";
 import { formatMinutes } from "@/lib/stats";
-import type { Exam, TagColor } from "@/lib/types";
+import { isSharing, type Exam, type TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
@@ -670,7 +670,7 @@ function ShareExams() {
             <span>
               Show my exam dates to friends
               <span className="block text-xs text-muted">
-                On their Friends tab{profile?.share_profile ? "" : " (turn on sharing in Friends first)"}.
+                On their Friends tab{isSharing(profile) ? "" : " (turn on sharing in Friends first)"}.
               </span>
             </span>
           </label>

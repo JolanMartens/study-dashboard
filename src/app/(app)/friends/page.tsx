@@ -19,6 +19,7 @@ import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
+import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
 
@@ -50,7 +51,7 @@ export default function FriendsPage() {
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const friendKey = (profile?.friends ?? []).join(",");
-  const sharing = !!profile?.share_profile;
+  const sharing = isSharing(profile);
 
   const refresh = useCallback(async () => {
     setNow(Date.now());

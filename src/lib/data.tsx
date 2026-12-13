@@ -28,6 +28,7 @@ import type {
   LessonStatus,
   SessionLink,
 } from "./types";
+import { isSharing } from "./types";
 import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
@@ -1200,7 +1201,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!user || !profile) return;
     const backend = getBackend();
-    if (!profile.share_profile) return;
+    if (!isSharing(profile)) return;
     // A room invite goes out right away; other changes are bundled for a few seconds.
     const inviteKey = JSON.stringify(profile.room_invite ?? null) + (profile.room_code ?? "");
     const urgent = inviteKey !== lastInvite.current;

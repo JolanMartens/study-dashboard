@@ -42,9 +42,13 @@ export type NamedColor = "gray" | "brown" | "orange" | "yellow" | "green" | "blu
 /** One of the theme's named colors, or your own color as "#rrggbb". */
 export type TagColor = NamedColor | `#${string}`;
 
+/** Is "Share my progress with friends" on? It is unless you switched it off yourself. */
+export const isSharing = (p: { share_profile?: boolean } | null | undefined) => !!p && p.share_profile !== false;
+
 export interface Profile {
   theme: string;
   /** Friends tab */
+  /** Share my progress with friends. On unless you switched it off (undefined counts as on). */
   share_profile?: boolean;
   friends?: string[];
   font?: string;
