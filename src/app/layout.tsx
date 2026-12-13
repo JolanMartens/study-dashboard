@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { themeBootScript } from "@/lib/themes";
 import { DataProvider } from "@/lib/data";
 import { isConfigured, isDemo, useEmulator } from "@/lib/backend/env";
@@ -44,9 +45,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full font-sans">
         {isConfigured ? <DataProvider>{children}</DataProvider> : <SetupNotice />}
-        {/* Vercel Web Analytics: page views and visitors, no cookies (turn it on under Analytics in Vercel). */}
+        {/* Vercel Web Analytics (page views and visitors, no cookies) and Speed Insights (how fast pages load
+            for real visitors). Turn them on under Analytics and Speed Insights in the Vercel project. */}
         <Suspense fallback={null}>
           <Analytics />
+          <SpeedInsights />
         </Suspense>
       </body>
     </html>
