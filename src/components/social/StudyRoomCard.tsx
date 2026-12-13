@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
@@ -464,17 +464,23 @@ function RoomBigScreen({ onClose }: { onClose: () => void }) {
   const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
   const [size, setSize] = useState(300);
 
-  // Esc leaves (a menu that's open closes first), and leaving takes the browser out of full screen too.
+  // Esc leaves (a menu that's open closes first). The room ticks every second, which makes a new onClose each
+  // time: read it from a ref, or the cleanup below would run every second and drop you out of full screen.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("[data-modal-open],[data-popover-panel]")) onClose();
+      if (e.key === "Escape" && !document.querySelector("[data-modal-open],[data-popover-panel]")) closeRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      // Leaving focus mode takes the browser out of full screen too.
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
-  }, [onClose]);
+  }, []);
 
   // Bigger ring on bigger screens.
   useEffect(() => {

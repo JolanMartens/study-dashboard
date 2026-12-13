@@ -219,22 +219,24 @@ function ReviewDialog({
               {pending.link.label}
             </span>
           </div>
-        ) : courses.length > 0 && (
-          <label className="mb-4 flex items-center gap-2 text-sm">
-            <span className="w-16 shrink-0 text-muted">Course</span>
-            <select
-              className="input py-1 text-sm"
-              value={courseId ?? ""}
-              onChange={(e) => setCourseId(e.target.value || null)}
-            >
-              <option value="">No course</option>
-              {courses.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        ) : (
+          courses.length > 0 && (
+            <label className="mb-4 flex items-center gap-2 text-sm">
+              <span className="w-16 shrink-0 text-muted">Course</span>
+              <select
+                className="input py-1 text-sm"
+                value={courseId ?? ""}
+                onChange={(e) => setCourseId(e.target.value || null)}
+              >
+                <option value="">No course</option>
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
         )}
 
         {rate && (

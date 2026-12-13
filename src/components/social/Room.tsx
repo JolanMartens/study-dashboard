@@ -5,6 +5,7 @@ import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
 import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
 import { useSaveSession } from "@/components/focus/SessionReview";
+import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
 
 /**
  * Study rooms: friends share one focus timer (Pomodoro) or one free timer that counts up. The room lives in the database
@@ -474,7 +475,94 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
   };
 
-  return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={api}>
+      <RoomTimerBridge>{children}</RoomTimerBridge>
+    </Ctx.Provider>
+  );
+}
+
+/**
+ * While you're in a room, every timer in the app (dashboard and My Day widgets, focus mode, the floating window,
+ * the top bar, play buttons, shortcuts) shows and runs the room's timer. Your own timer is stopped and saved when
+ * you join, so the same minutes never count twice.
+ */
+function RoomTimerBridge({ children }: { children: React.ReactNode }) {
+  const own = useTimer();
+  const r = useRoom();
+  const { tasks } = useData();
+  const inRoom = !!(r.code && r.room);
+
+  // Joining a room: save and stop whatever your own timer was doing.
+  const { stopAll } = own;
+  useEffect(() => {
+    if (inRoom) stopAll();
+    // Only when you enter a room.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inRoom]);
+
+  const toggle = r.running ? r.pause : r.start;
+  useEffect(() => {
+    timerOverride.current = inRoom ? { toggle } : null;
+    return () => {
+      timerOverride.current = null;
+    };
+  }, [inRoom, toggle]);
+
+  if (!inRoom) return <>{children}</>;
+  const room = r.room!;
+  const free = r.mode === "free";
+  const link = r.task
+    ? {
+        itemId: r.task.itemId,
+        courseId: r.task.courseId,
+        chapterId: r.task.chapterId,
+        lessonId: r.task.lessonId,
+        label: r.task.label,
+      }
+    : null;
+  const api: TimerApi = {
+    ...own,
+    mode: free ? "stopwatch" : "pomodoro",
+    setMode: (m) => r.setMode(m === "stopwatch" ? "free" : "pomodoro"),
+    stopwatch: {
+      elapsed: r.elapsed,
+      running: free && r.running,
+      start: r.start,
+      pause: r.pause,
+      finish: r.stop,
+      discard: r.stop,
+    },
+    state: {
+      phase: room.phase === "break" ? "short" : "focus",
+      endsAt: free ? null : room.ends_at,
+      remaining: r.left,
+      round: room.round,
+      courseId: r.task?.courseId ?? null,
+      startedAt: null,
+      link,
+    },
+    running: !free && r.running,
+    left: r.left,
+    total: r.total,
+    settings: { ...own.settings, focus: room.focus, short: room.brk, long: room.brk },
+    start: r.start,
+    pause: r.pause,
+    toggle,
+    reset: r.pause,
+    skip: r.skip,
+    setCourse: () => {},
+    startLinked: (l) => {
+      // Play on a planned block or task: work on it in the room, and start the room timer if it's stopped.
+      r.setTask({ ...l, kind: tasks.some((t) => t.id === l.itemId) ? "task" : "block" });
+      if (!r.running) r.start();
+    },
+    // Stop on something you're working on: its time so far is saved, the room's timer keeps going.
+    stop: () => (r.task ? r.setTask(null) : free ? r.stop() : r.pause()),
+    room: { name: room.name },
+    stopAll: () => {},
+  };
+  return <TimerContext.Provider value={api}>{children}</TimerContext.Provider>;
 }
 
 /** A ring showing how much of the room's phase is done. */

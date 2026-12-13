@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { askConfirm } from "../Dialogs";
 import { Check, Link2, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import type { Course } from "@/lib/types";
@@ -37,7 +38,7 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
 
 /** Start/pause plus skip and reset (Pomodoro) or save and discard (Stopwatch). */
 export function TimerButtons({ big = false, compact = false }: { big?: boolean; compact?: boolean }) {
-  const { mode, running, toggle, skip, reset, stop, stopwatch, state } = useTimer();
+  const { mode, running, toggle, skip, reset, stop, stopwatch, state, room } = useTimer();
   const icon = big ? 18 : 14;
   const isRunning = mode === "stopwatch" ? stopwatch.running : running;
   const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? "Resume" : "Start";
@@ -58,7 +59,8 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
               {big && " Stop"}
             </button>
           ) : (
-            !compact && (
+            !compact &&
+            !room && (
               <button className={`btn ${big ? "px-3" : "px-2"}`} title="Reset" onClick={reset}>
                 <RotateCcw size={icon} />
               </button>
@@ -70,9 +72,11 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
           <button
             className={`btn ${big ? "px-3" : "px-2"}`}
             title={
-              stopwatch.elapsed >= 60
-                ? `Stop and save ${formatHM(stopwatch.elapsed)} as study time`
-                : "Stop (less than a minute isn't saved)"
+              room
+                ? "Stop the room's free timer and save everyone's time"
+                : stopwatch.elapsed >= 60
+                  ? `Stop and save ${formatHM(stopwatch.elapsed)} as study time`
+                  : "Stop (less than a minute isn't saved)"
             }
             disabled={stopwatch.elapsed === 0}
             onClick={stopwatch.finish}
@@ -80,7 +84,8 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
             <Check size={icon} />
             {big && " Save"}
           </button>
-          {!compact && (
+          {/* In a study room the time is everyone's: it can only be saved, not thrown away. */}
+          {!compact && !room && (
             <button
               className={`btn ${big ? "px-3" : "px-2"}`}
               title="Throw this time away"
@@ -111,12 +116,24 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
  * the chapter or lesson instead, locked until you stop.
  */
 export function TimerCourse({ courses, className = "" }: { courses: Course[]; className?: string }) {
-  const { state, setCourse } = useTimer();
+  const { state, setCourse, room } = useTimer();
+  if (room && !state.link)
+    return (
+      <Link
+        href="/friends"
+        className={`flex min-w-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted hover:bg-hover ${className}`}
+        title="You're in a study room: pick what you work on there"
+      >
+        <span className="min-w-0 truncate">Study room: pick a task…</span>
+      </Link>
+    );
   if (state.link)
     return (
       <div
         className={`flex min-w-0 items-center gap-1.5 rounded-md border border-accent bg-hover px-2 py-1 text-sm ${className}`}
-        title="Started from your plan. Stop the timer to pick something else."
+        title={
+          room ? "What you work on in the study room" : "Started from your plan. Stop the timer to pick something else."
+        }
       >
         <Link2 size={13} className="shrink-0 text-accent" />
         <span className="min-w-0 truncate">{state.link.label}</span>

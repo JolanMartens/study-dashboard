@@ -95,7 +95,7 @@ export function FocusLayer() {
 
 function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen: boolean; onClose: () => void }) {
   const { tasks, activeTerm, coursesForTerm, courses } = useData();
-  const { state, rounds, mode } = useTimer();
+  const { state, rounds, mode, room } = useTimer();
   const termCourses = coursesForTerm(activeTerm);
   const pipSupported = typeof window !== "undefined" && !!window.documentPictureInPicture;
   const fullscreenSupported = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
@@ -142,9 +142,11 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
         <div className="flex flex-col items-center gap-3 text-center">
           <ModeSwitch size="lg" />
           <div className="text-sm font-medium uppercase tracking-wider text-muted">
-            {mode === "stopwatch"
-              ? "Free study"
-              : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
+            {room
+              ? `Study room · ${room.name} · ${mode === "stopwatch" ? "Free timer" : state.phase === "focus" ? "Focus" : "Break"}`
+              : mode === "stopwatch"
+                ? "Free study"
+                : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
           </div>
         </div>
         {mode === "stopwatch" ? <StopwatchRing size={300} stroke={14} /> : <TimerRing size={300} stroke={14} />}
@@ -191,13 +193,14 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
 
 /** What the small floating window shows. */
 function PipTimer() {
-  const { state, running, toggle, skip, left, mode } = useTimer();
+  const { state, running, toggle, skip, left, mode, room } = useTimer();
   const { courses } = useData();
   const course = courses.find((c) => c.id === state.courseId);
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-bg p-3 text-text">
       <div className="text-xs font-medium uppercase tracking-wider text-muted">
-        {mode === "stopwatch" ? "Free study" : PHASE_LABEL[state.phase]}
+        {room ? "Study room · " : ""}
+        {mode === "stopwatch" ? "Free study" : room && state.phase !== "focus" ? "Break" : PHASE_LABEL[state.phase]}
         {course ? ` · ${course.name}` : ""}
       </div>
       {mode === "stopwatch" ? <StopwatchRing size={170} stroke={11} /> : <TimerRing size={170} stroke={11} />}
