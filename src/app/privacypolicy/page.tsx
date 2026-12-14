@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
-const UPDATED = "13 December 2026";
+const UPDATED = "15 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 mt-8 text-lg font-semibold">{children}</h2>;
@@ -81,6 +81,14 @@ export default function PrivacyPolicyPage() {
             you leave; the room is deleted when its creator leaves last or deletes their account.
           </li>
           <li>
+            <strong>Smart auto-fill (on unless you untick it):</strong> when you use a plan from Auto-fill, an
+            anonymous copy is saved to help the planner improve for everyone: your answers to its questions, and the
+            plan with courses replaced by numbers and days counted from the start (&quot;course 1, day 3,
+            morning&quot;). It has no name, user ID, course or chapter titles, or real dates, so it can&apos;t be linked
+            back to you (and so it can&apos;t be found again to delete it). Your answers and what the planner learned
+            about your own preferences are kept in your account like your other settings.
+          </li>
+          <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
             details to deliver the site and keep it secure.
           </li>
@@ -101,6 +109,10 @@ export default function PrivacyPolicyPage() {
           <li>
             Study rooms and sharing courses or exam dates, which only happen when you choose to (article 6(1)(a),
             consent). You can withdraw this at any time.
+          </li>
+          <li>
+            Improving Auto-fill from anonymous plans (article 6(1)(f), legitimate interest: better study plans for
+            everyone). You can untick &quot;Help the planner learn&quot; under any plan it shows you.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
         </ul>

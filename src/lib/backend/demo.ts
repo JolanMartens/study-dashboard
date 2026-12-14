@@ -4,10 +4,12 @@
  * Data is kept in localStorage in this browser only. Never used in production.
  */
 import type { Profile } from "../types";
+import { nextModel, type PlanSample } from "../smartPlan";
 import {
   TABLES,
   type AppUser,
   type Backend,
+  type PlannerModel,
   type PublicProfile,
   type SharedCourse,
   type StudyRoom,
@@ -509,6 +511,7 @@ function seed(): DB {
 const FRIENDS_KEY = KEY + "-public";
 const SHARED_KEY = KEY + "-shared";
 const ROOMS_KEY = KEY + "-rooms";
+const PLANNER_KEY = KEY + "-planner";
 /** Demo rooms live in this browser; other tabs see changes through the storage event. */
 const roomWatchers = new Set<() => void>();
 function readRooms() {
@@ -671,6 +674,16 @@ export function createDemoBackend(): Backend {
       if (profile) all[uid] = profile;
       else delete all[uid];
       localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
+    },
+    async getPlannerModel() {
+      return readJSON<PlannerModel | null>(PLANNER_KEY, null);
+    },
+    async contributePlanner(sample, delta) {
+      if (sample) {
+        const all = readJSON<PlanSample[]>(PLANNER_KEY + "-samples", []);
+        localStorage.setItem(PLANNER_KEY + "-samples", JSON.stringify([...all, sample].slice(-50)));
+      }
+      if (delta) localStorage.setItem(PLANNER_KEY, JSON.stringify(nextModel(readJSON<PlannerModel | null>(PLANNER_KEY, null), delta)));
     },
     async createRoom(room: StudyRoom) {
       const all = readRooms();

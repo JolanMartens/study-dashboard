@@ -16,6 +16,7 @@ import {
   updateProfile,
 } from "firebase/auth";
 import {
+  addDoc,
   collection,
   connectFirestoreEmulator,
   doc,
@@ -42,9 +43,11 @@ import {
 } from "firebase/firestore";
 import type { Profile } from "../types";
 import { firebaseConfig, useEmulator } from "./env";
+import { nextModel } from "../smartPlan";
 import {
   TABLES,
   type Backend,
+  type PlannerModel,
   type PublicProfile,
   type Row,
   type SharedCourse,
@@ -424,6 +427,21 @@ export function createFirebaseBackend(): Backend {
     },
     async deleteRoom(code) {
       await deleteDoc(doc(db, "rooms", code));
+    },
+
+    async getPlannerModel() {
+      const snap = await getDoc(doc(db, "planner_model", "global")).catch(() => null);
+      return snap?.exists() ? (snap.data() as PlannerModel) : null;
+    },
+    async contributePlanner(sample, delta) {
+      if (sample) await addDoc(collection(db, "planner_samples"), sample).catch(() => {});
+      if (!delta) return;
+      const ref = doc(db, "planner_model", "global");
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        const prev = snap.exists() ? (snap.data() as PlannerModel) : null;
+        tx.set(ref, nextModel(prev, delta));
+      }).catch(() => {});
     },
 
     reauthKind() {

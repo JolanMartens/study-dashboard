@@ -22,7 +22,8 @@ import {
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
-import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/plan";
+import { addDays, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/plan";
+import { SmartPlanner } from "@/components/planner/SmartPlanner";
 import { formatMinutes } from "@/lib/stats";
 import { isSharing, type Exam, type TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
@@ -97,7 +98,7 @@ const longDate = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
-  const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
+  const { exams, blocks: allBlocks, profile, update, remove } = useData();
   const [density] = useCalDensity("exam");
   const blocks = allBlocks.filter((b) => !isWeekBlock(b));
   const slots = slotsFor(profile);
@@ -107,6 +108,7 @@ export default function ExamsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
   const [showPast, setShowPast] = useState(false);
+  const [smart, setSmart] = useState(false);
   useHashOpen("add-exam", () => setEditing("new"));
   const [hint, dismissHint] = useHint("exams-plan");
   const sensors = useDragSensors(5);
@@ -119,29 +121,6 @@ export default function ExamsPage() {
       update("blocks", b.id, { date, slot: Number(slot) });
   };
 
-  const runAutoFill = () => {
-    const { add, notPlaced } = autoFill({
-      exams,
-      chapters,
-      lessons,
-      what: profile?.plan_what ?? "chapters",
-      blocks,
-      days: days.filter((d) => !isRestDay(d, profile)),
-      slots: slots.length,
-      reviewDay: profile?.plan_review_day !== false,
-    });
-    add.forEach((b) => insert("blocks", b));
-    const parts = [
-      add.length
-        ? `Planned ${add.length} blocks.`
-        : "Nothing new to plan: every free spot is used or every chapter is planned.",
-    ];
-    for (const n of notPlaced)
-      parts.push(`${n.count} ${n.count === 1 ? "chapter" : "chapters"} didn't fit before ${examName(n.exam)}.`);
-    setMsg(parts.join(" "));
-  };
-
-  const examName = (e: Exam) => e.title || courses.find((c) => c.id === e.course_id)?.name || "the exam";
 
   const upcoming = exams.filter((e) => e.date >= todayISO());
   const past = exams.filter((e) => e.date < todayISO());
@@ -157,9 +136,9 @@ export default function ExamsPage() {
           </button>
           <button
             className="btn"
-            onClick={runAutoFill}
+            onClick={() => setSmart(true)}
             disabled={!exams.length}
-            title="Fill empty spots with the chapters you still need to study"
+            title="Answer a few quick questions and get a study plan (reroll for another one)"
           >
             <Sparkles size={14} /> Auto-fill
           </button>
@@ -275,6 +254,15 @@ export default function ExamsPage() {
       </section>
 
       {openDay && <DayModal date={openDay} slots={slots} onDate={setOpenDay} onClose={() => setOpenDay(null)} />}
+      {smart && (
+        <SmartPlanner
+          onClose={() => setSmart(false)}
+          onDone={(m) => {
+            setSmart(false);
+            setMsg(m);
+          }}
+        />
+      )}
       {editing && <ExamModal exam={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
     </div>
   );
@@ -595,7 +583,7 @@ function PlanSettings() {
           <PlanToggle
             label="Auto-fill: keep a review day"
             k="plan_review_day"
-            hint="Auto-fill leaves the day before each exam free, so you can go over everything once more."
+            hint="The starting answer for review days in Auto-fill: the day before each exam is for going over everything once more."
           />
         </div>
       )}

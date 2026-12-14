@@ -77,5 +77,31 @@ service cloud.firestore {
             || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members']));
       allow delete: if signedIn() && resource.data.owner == request.auth.uid;
     }
+
+    // Smart auto-fill. planner_samples: plans people used, without names, ids or dates (course 1, day 3...).
+    // Anyone signed in can add one; nobody can read, change or list them from the app.
+    match /planner_samples/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['v', 'kind', 'answers', 'shape', 'blocks', 'feats', 'rejected', 'rerolls', 'month'])
+        && request.resource.data.blocks is list && request.resource.data.blocks.size() <= 400
+        && request.resource.data.rejected is list && request.resource.data.rejected.size() <= 10
+        && !('uid' in request.resource.data.answers);
+    }
+    // The shared weights (8 numbers between 0.2 and 3). Each plan moves them a small step; n counts plans.
+    function okWeight(w, i) {
+      return w[i] is number && w[i] >= 0.2 && w[i] <= 3;
+    }
+    match /planner_model/{id} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && id == 'global'
+        && request.resource.data.keys().hasOnly(['w', 'n', 'updated_at'])
+        && request.resource.data.w is list && request.resource.data.w.size() == 8
+        && okWeight(request.resource.data.w, 0) && okWeight(request.resource.data.w, 1)
+        && okWeight(request.resource.data.w, 2) && okWeight(request.resource.data.w, 3)
+        && okWeight(request.resource.data.w, 4) && okWeight(request.resource.data.w, 5)
+        && okWeight(request.resource.data.w, 6) && okWeight(request.resource.data.w, 7)
+        && request.resource.data.n is int
+        && request.resource.data.n == (resource == null ? 1 : resource.data.n + 1);
+    }
   }
 }

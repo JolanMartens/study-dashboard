@@ -1,3 +1,5 @@
+import type { PlanAnswers } from "./smartPlan";
+
 export type TaskStatus = "todo" | "active" | "done";
 export type Priority = "urgent" | "high" | "normal" | "low";
 export type ChapterStatus = "todo" | "active" | "ready" | "mastered";
@@ -129,6 +131,20 @@ export interface Profile {
   lessons_default?: boolean;
   /** Add lessons from your timetable automatically. */
   lessons_from_timetable?: boolean;
+  /** Smart auto-fill: your last answers, your own learned weights, and the last plan you used. */
+  planner_answers?: PlanAnswers | null;
+  planner_learn?: { w: number[]; n: number } | null;
+  planner_last?: {
+    id: string;
+    feats: number[];
+    from: string;
+    exams: string[];
+    /** How many blocks it made (to notice deleted ones). */
+    count?: number;
+    learned?: boolean;
+  } | null;
+  /** Share plans you use with the planner, anonymously, so it gets better for everyone. Default on. */
+  planner_share?: boolean;
   /** Exam day color; null means the theme accent. */
   plan_exam_color?: TagColor | null;
   /** Show your upcoming exam dates to friends on the Friends tab. */
@@ -542,6 +558,9 @@ export interface PlanBlock {
   icon?: string;
   /** How long you think it will take, in minutes. */
   est?: number | null;
+  /** Made by smart auto-fill: which plan, and where it put the block ("date|slot"), to learn from your edits. */
+  auto?: string | null;
+  auto_at?: string | null;
   done: boolean;
   /** The status its chapter or lesson gets when you tick this block off. Missing: one step further. */
   goal?: ChapterStatus | LessonStatus | null;

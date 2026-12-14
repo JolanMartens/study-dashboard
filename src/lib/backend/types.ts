@@ -1,4 +1,12 @@
 import type { Profile } from "../types";
+import type { PlanSample } from "../smartPlan";
+
+/** Shared smart auto-fill weights, at planner_model/global. */
+export interface PlannerModel {
+  w: number[];
+  n: number;
+  updated_at?: string;
+}
 
 export type TableName =
   | "contexts"
@@ -164,6 +172,11 @@ export interface Backend {
   /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
   advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;
   deleteRoom(code: string): Promise<void>;
+
+  /** Smart auto-fill: the shared weights (average of everyone's), or null when nobody shared yet. */
+  getPlannerModel(): Promise<PlannerModel | null>;
+  /** Saves an anonymous plan and nudges the shared weights by `delta` (both best-effort). */
+  contributePlanner(sample: PlanSample | null, delta: number[] | null): Promise<void>;
 
   /** How the signed-in user proves it's them again before deleting the account. */
   reauthKind(): "google" | "password" | "none";
