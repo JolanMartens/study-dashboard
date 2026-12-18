@@ -55,6 +55,10 @@ body {
   background-clip: text;
   color: transparent;
 }
+/* Christmas themes: titles in the theme's own red, one solid color (no fade). */
+[data-theme^="christmas"] .page-title {
+  color: var(--accent);
+}
 
 /* Settings > Icons > Bold: thicker lines on the icons you pick for courses, contexts and links */
 [data-icons="bold"] .user-icon svg,
