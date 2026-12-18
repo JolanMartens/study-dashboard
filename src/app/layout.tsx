@@ -6,11 +6,23 @@ import { themeBootScript } from "@/lib/themes";
 import { DataProvider } from "@/lib/data";
 import { isConfigured, isDemo, useEmulator } from "@/lib/backend/env";
 import { SetupNotice } from "@/components/SetupNotice";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "studydough",
-  description: "Tasks, courses and progress in one place",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "studydough: free study planner for students", template: "%s · studydough" },
+  description: SITE_DESCRIPTION,
+  applicationName: "studydough",
+  keywords: ["study planner", "exam planner", "studieplanner", "examenplanning", "focus timer", "pomodoro", "student", "studeren", "blokken"],
+  openGraph: {
+    type: "website",
+    siteName: "studydough",
+    title: "studydough: free study planner for students",
+    description: SITE_DESCRIPTION,
+    url: "/home",
+  },
+  twitter: { card: "summary_large_image" },
   // "Add to Home Screen" on iPhone opens it like an app, without the Safari bars
   appleWebApp: { capable: true, title: "studydough", statusBarStyle: "default" },
 };

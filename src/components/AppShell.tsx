@@ -31,8 +31,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const tl = useT(); // the loading screen is rendered on the server too
 
   useEffect(() => {
-    if (authReady && !user) router.replace("/login");
-  }, [authReady, user, router]);
+    // Signed-out visitors of the main address see what studydough is first; deeper links go to sign-in.
+    if (authReady && !user) router.replace(path === "/" ? "/home" : "/login");
+  }, [authReady, user, router, path]);
 
   // Your language follows you to other devices: switch when your profile says another one than this device.
   const language = profile?.language;
