@@ -26,6 +26,7 @@ import { addDays, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/pla
 import { SmartPlanner } from "@/components/planner/SmartPlanner";
 import { formatMinutes } from "@/lib/stats";
 import { isSharing, type Exam, type TagColor } from "@/lib/types";
+import { SITE_HOST } from "@/lib/site";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
@@ -273,6 +274,10 @@ export default function ExamsPage() {
         />
       )}
       {editing && <ExamModal exam={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {/* Only on the printed PDF: where the plan was made. */}
+      <p className="mt-4 hidden text-right text-xs text-muted print:block">
+        {t("Made with studydough")} · {SITE_HOST}
+      </p>
     </div>
   );
 }

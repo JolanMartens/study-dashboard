@@ -1856,4 +1856,5 @@ export const NL: Record<string, string> = {
   "Link copied": "Link gekopieerd",
   "Copy invite link": "Uitnodigingslink kopiëren",
   "Copy an invite link to this room": "Kopieer een uitnodigingslink voor deze kamer",
+  "Made with studydough": "Gemaakt met studydough",
 };

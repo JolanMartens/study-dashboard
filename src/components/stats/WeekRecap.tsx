@@ -1,5 +1,6 @@
 "use client";
 
+import { SITE_HOST, SITE_URL } from "@/lib/site";
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Share2 } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -94,6 +95,7 @@ function recapText(r: Recap) {
       t("🎓 {lessons} {v} caught up on", { lessons: r.lessons, v: r.lessons === 1 ? t("lesson") : t("lessons") }),
     );
   if (r.top[0]?.course) lines.push(t("🏆 Most time on {name}", { name: r.top[0].course.name }));
+  lines.push("", SITE_URL);
   return lines.join("\n");
 }
 
@@ -216,6 +218,10 @@ async function drawRecap(r: Recap): Promise<Blob> {
   g.fillStyle = muted;
   g.font = `400 24px ${font}`;
   g.fillText("studydough", 120, H - 100);
+  // Where it was made, so people who see the picture can find the site.
+  g.textAlign = "right";
+  g.fillText(SITE_HOST, W - 120, H - 100);
+  g.textAlign = "left";
 
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(t("No image")))), "image/png"));
 }
