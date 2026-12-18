@@ -16,7 +16,6 @@ import {
   updateProfile,
 } from "firebase/auth";
 import {
-  addDoc,
   collection,
   connectFirestoreEmulator,
   doc,
@@ -183,6 +182,21 @@ export function createFirebaseBackend(): Backend {
   }
 
   const userDoc = (uid: string) => doc(db, "users", uid);
+  /*
+   * Shared areas (share codes, rooms, friend notes, planner samples) are rate limited by the security rules:
+   * each write there must stamp limits/{uid}.<kind> with the server time in the same batch, and the rules
+   * refuse the stamp if the previous one is too recent. See firestore.rules.
+   */
+  const stamp = (kind: "share" | "room" | "friend" | "planner") => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error(t("Not signed in."));
+    return [doc(db, "limits", uid), { [kind]: serverTimestamp() }] as const;
+  };
+  const slowDown = (e: unknown): never => {
+    if ((e as { code?: string })?.code === "permission-denied")
+      throw new Error(t("Too fast. Wait a few seconds and try again."));
+    throw e;
+  };
   const rowDoc = (uid: string, table: TableName, id: string) => doc(db, "users", uid, table, id);
 
   return {
@@ -349,7 +363,11 @@ export function createFirebaseBackend(): Backend {
         const code = makeCode();
         const ref = doc(db, "shared", code);
         if ((await getDoc(ref)).exists()) continue;
-        await setDoc(ref, course);
+        const [limRef, lim] = stamp("share");
+        const batch = writeBatch(db);
+        batch.set(ref, course);
+        batch.set(limRef, lim, { merge: true });
+        await batch.commit().catch(slowDown);
         return code;
       }
       throw new Error(t("Could not create a share code. Try again."));
@@ -382,7 +400,11 @@ export function createFirebaseBackend(): Backend {
 
     async sendFriendRequest(from, to) {
       // One small note per pair (to_from), so adding someone twice doesn't pile up notes.
-      await setDoc(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() });
+      const [limRef, lim] = stamp("friend");
+      const batch = writeBatch(db);
+      batch.set(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() });
+      batch.set(limRef, lim, { merge: true });
+      await batch.commit().catch(slowDown);
     },
     async takeFriendRequests(uid) {
       const snap = await getDocs(query(collection(db, "friend_requests"), where("to", "==", uid)));
@@ -400,7 +422,11 @@ export function createFirebaseBackend(): Backend {
         const code = makeCode();
         const ref = doc(db, "rooms", code);
         if ((await getDoc(ref).catch(() => null))?.exists()) continue;
-        await setDoc(ref, room);
+        const [limRef, lim] = stamp("room");
+        const batch = writeBatch(db);
+        batch.set(ref, room);
+        batch.set(limRef, lim, { merge: true });
+        await batch.commit().catch(slowDown);
         return code;
       }
       throw new Error(t("Could not create a room. Try again."));
@@ -435,13 +461,18 @@ export function createFirebaseBackend(): Backend {
       return snap?.exists() ? (snap.data() as PlannerModel) : null;
     },
     async contributePlanner(sample, delta) {
-      if (sample) await addDoc(collection(db, "planner_samples"), sample).catch(() => {});
-      if (!delta) return;
+      // At most one contribution a minute (the rules check the limits stamp); a skipped one is harmless.
+      if (!sample && !delta) return;
+      const [limRef, lim] = stamp("planner");
       const ref = doc(db, "planner_model", "global");
       await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        const prev = snap.exists() ? (snap.data() as PlannerModel) : null;
-        tx.set(ref, nextModel(prev, delta));
+        const snap = delta ? await tx.get(ref) : null;
+        if (sample) tx.set(doc(collection(db, "planner_samples")), sample);
+        if (delta) {
+          const prev = snap?.exists() ? (snap.data() as PlannerModel) : null;
+          tx.set(ref, nextModel(prev, delta));
+        }
+        tx.set(limRef, lim, { merge: true });
       }).catch(() => {});
     },
 
@@ -473,6 +504,7 @@ export function createFirebaseBackend(): Backend {
       }
       await Promise.all(sharedCodes.map((c) => deleteDoc(doc(db, "shared", c)).catch(() => {})));
       await deleteDoc(doc(db, "public_profiles", uid)).catch(() => {});
+      await deleteDoc(doc(db, "limits", uid)).catch(() => {});
       await deleteDoc(userDoc(uid));
       await clearSnapshot(uid);
       await deleteUser(u);

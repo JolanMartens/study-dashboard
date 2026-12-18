@@ -1833,4 +1833,6 @@ export const NL: Record<string, string> = {
   "📚 {chapters} {v} ready{v2}": "📚 {chapters} {v} klaar{v2}",
   "🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)":
     "🔗 Plak een link om in te sluiten (Spotify, Google Agenda, YouTube…)",
+  // Scaling and security update
+  "Too fast. Wait a few seconds and try again.": "Te snel. Wacht een paar seconden en probeer opnieuw.",
 };
