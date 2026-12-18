@@ -486,7 +486,6 @@
   --accent: #b8242f;
   --accent-fg: #ffffff;
   --danger: #c2412d;
-  --title-fill: linear-gradient(90deg, #b8242f, #1f6b45);
   --flake: #b9d3ea;
 
   --st-todo-bg: #fbe3e1;
@@ -534,7 +533,6 @@
   --accent: #e5484d;
   --accent-fg: #ffffff;
   --danger: #f0776a;
-  --title-fill: linear-gradient(90deg, #ff6b6b, #f4c430 55%, #5ccf8a);
   --flake: #ffffff;
 
   --st-todo-bg: #42201f;
@@ -582,7 +580,6 @@
   --accent: #d0202f;
   --accent-fg: #ffffff;
   --danger: #b4321f;
-  --title-fill: linear-gradient(90deg, #d0202f, #e8556a 50%, #d0202f);
   --flake: #f2b8bf;
 
   --st-todo-bg: #fde0e2;
@@ -630,7 +627,6 @@
   --accent: #f0525c;
   --accent-fg: #ffffff;
   --danger: #f4836f;
-  --title-fill: linear-gradient(90deg, #ff6b73, #f6c453 55%, #ff8f5a);
   --flake: #ffe9d6;
 
   --st-todo-bg: #4a1c20;

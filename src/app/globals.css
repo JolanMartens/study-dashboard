@@ -49,8 +49,7 @@ body {
   color: var(--text);
 }
 [data-theme="arcade"] .page-title,
-[data-theme="neon"] .page-title,
-[data-theme^="christmas"] .page-title {
+[data-theme="neon"] .page-title {
   background: var(--title-fill);
   -webkit-background-clip: text;
   background-clip: text;
