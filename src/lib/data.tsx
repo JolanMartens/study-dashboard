@@ -34,6 +34,9 @@ import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
 import { compactSessions } from "./compactSessions";
+
+/** Ordinary public-profile updates (study minutes, chapter counts) are written at most this often. */
+const PUBLIC_PROFILE_EVERY_MS = 2 * 60_000;
 import { t } from "@/lib/i18n";
 
 type Rows = {
@@ -439,6 +442,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const pending = useRef(0);
   /** What we last showed friends (public profile), so unchanged profiles aren't written again. */
   const lastPublished = useRef("");
+  /** When the public profile was last written, and whether it said "studying now" (see the throttle below). */
+  const lastPubAt = useRef(0);
+  const lastPubStudying = useRef<boolean | null>(null);
   const queue = useRef(new Map<string, { op: WriteOp; orig: Row | null }>());
   const profileQueue = useRef<Partial<Profile> | null>(null);
   const timers = useRef<{ idle: ReturnType<typeof setTimeout> | null; max: ReturnType<typeof setTimeout> | null }>({
@@ -1303,12 +1309,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (key === lastPublished.current) return;
         lastPublished.current = key;
         writeLocal(stored, key);
+        lastPubAt.current = Date.now();
+        lastPubStudying.current = !!pub.studying;
         backend.savePublicProfile(user.uid, pub).catch(() => {
           lastPublished.current = "";
           writeLocal(stored, "");
         });
       },
-      urgent ? 150 : 3000,
+      // Room invites and starting/stopping the timer go out right away. Everything else (minutes, chapter
+      // counts) at most once every 2 minutes: friends don't need it to the second, and each write is also a
+      // read for every friend who is watching.
+      urgent || lastPubStudying.current !== !!studying
+        ? 150
+        : Math.max(3000, lastPubAt.current + PUBLIC_PROFILE_EVERY_MS - Date.now()),
     );
     return () => clearTimeout(tk);
   }, [user, profile, studying, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
