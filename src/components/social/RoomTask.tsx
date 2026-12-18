@@ -95,6 +95,12 @@ export function RoomTaskPicker() {
     .map((g) => ({ ...g, items: g.items.filter((i) => !query || i.label.toLowerCase().includes(query)) }))
     .filter((g) => g.items.length);
   const iconOf = (t: RoomTask) => courses.find((c) => c.id === t.courseId)?.icon;
+  // The course shows as its icon, so drop its name from the front: long course names hid the chapter/lesson.
+  // The full label (course included) shows on hover and is still what search matches and sessions save.
+  const shortLabel = (t: { label: string; courseId?: string | null }) => {
+    const c = courseName(t.courseId);
+    return c && t.label.startsWith(`${c} · `) ? t.label.slice(c.length + 3) : t.label;
+  };
 
   return (
     <div className="mb-4 rounded-lg border border-line p-2.5">
@@ -117,8 +123,8 @@ export function RoomTaskPicker() {
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 {task && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
-                <span className={`truncate ${task ? "" : "text-muted"}`}>
-                  {task ? task.label : "Pick a chapter or task…"}
+                <span className={`truncate ${task ? "" : "text-muted"}`} title={task?.label}>
+                  {task ? shortLabel(task) : "Pick a chapter or task…"}
                 </span>
               </span>
               <ChevronDown size={14} className="shrink-0 text-muted" />
@@ -156,7 +162,9 @@ export function RoomTaskPicker() {
                       }}
                     >
                       {iconOf(it) ? <Icon value={iconOf(it)!} size={13} /> : <span className="w-[13px]" />}
-                      <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                      <span className="min-w-0 flex-1 truncate" title={it.label}>
+                        {shortLabel(it)}
+                      </span>
                     </MenuItem>
                   ))}
                 </div>
@@ -210,7 +218,9 @@ export function RoomTaskPicker() {
                       {courses.find((c) => c.id === d.courseId) && (
                         <Icon value={courses.find((c) => c.id === d.courseId)!.icon} size={12} />
                       )}
-                      <span className="truncate">{d.label}</span>
+                      <span className="truncate" title={d.label}>
+                        {shortLabel(d)}
+                      </span>
                     </span>
                     <span className="shrink-0 text-xs text-muted tabular-nums">
                       {d.minutes ? formatMinutes(d.minutes) : "< 1 min"} ·{" "}
