@@ -237,7 +237,7 @@ function Today() {
               </section>
             ),
         )}
-        {ahead >= 0 && !groups[2].items.length && (
+        {ahead >= 0 && !groups.some((g) => g.id === "due" && g.items.length) && (
           <p className="text-xs text-muted">
             Tasks show up here{" "}
             {ahead === 0 ? "on the day they're due" : `${ahead} ${ahead === 1 ? "day" : "days"} before they're due`}.
@@ -288,10 +288,10 @@ function Row({ item, date }: { item: Item; date: string }) {
     );
   }
 
-  return <BlockRow block={item.block} slots={slots} />;
+  return <BlockRow block={item.block} slots={slots} late={item.block.date < date} />;
 }
 
-function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
+function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]; late?: boolean }) {
   const { courses, chapters, lessons, toggleBlockDone, update, remove } = useData();
   const [editing, setEditing] = useState(false);
   const showEst = useShowEst();
@@ -318,7 +318,7 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
         </span>
       )}
       {course && b.kind !== "custom" && !sport && <CourseTag course={course} />}
-      {!sport && !b.done && b.date === todayISO() && (
+      {!sport && !b.done && (b.date === todayISO() || late) && (
         <PlayButton
           link={{
             itemId: b.id,
@@ -370,14 +370,23 @@ function BlockRow({ block: b, slots }: { block: PlanBlock; slots: string[] }) {
         </button>
       )}
       {editing && <SportDialog date={b.date} slot={b.slot} block={b} onClose={() => setEditing(false)} />}
-      {slots.length > 1 && (
-        <span className="shrink-0 text-xs text-muted">{slots[Math.min(b.slot, slots.length - 1)]}</span>
+      {late ? (
+        <span
+          className={`shrink-0 text-xs ${b.done ? "text-muted" : "font-semibold text-[var(--st-todo-fg)]"}`}
+          title={`Planned for ${longDay(b.date)}`}
+        >
+          {b.date === addDays(todayISO(), -1) ? "Yesterday" : shortDate(b.date)}
+        </span>
+      ) : (
+        slots.length > 1 && (
+          <span className="shrink-0 text-xs text-muted">{slots[Math.min(b.slot, slots.length - 1)]}</span>
+        )
       )}
       {!b.done && (
         <button
           className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-          title="Move to tomorrow"
-          onClick={() => update("blocks", b.id, { date: addDays(b.date, 1) })}
+          title={late ? "Move to today" : "Move to tomorrow"}
+          onClick={() => update("blocks", b.id, { date: late ? todayISO() : addDays(b.date, 1) })}
         >
           <ArrowRight size={14} />
         </button>
