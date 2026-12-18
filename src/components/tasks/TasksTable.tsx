@@ -8,6 +8,7 @@ import { dueInfo, type DueTone } from "@/lib/dates";
 import type { Repeat, Task, TaskStatus } from "@/lib/types";
 import { ContextPicker, PriorityPicker, StatusPicker } from "./TaskPickers";
 import { InlineEdit, MenuItem, Popover } from "../ui";
+import { t } from "@/lib/i18n";
 
 const STATUS_RANK: Record<TaskStatus, number> = { active: 0, todo: 1, done: 2 };
 
@@ -64,38 +65,38 @@ export function TasksTable() {
     setDraft("");
   };
 
-  const row = (t: Task) => (
+  const row = (tk: Task) => (
     <div
-      key={t.id}
+      key={tk.id}
       className={`group flex flex-wrap items-center border-b border-line py-1 text-sm hover:bg-hover/50 sm:grid sm:py-0 sm:grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] ${
-        t.status === "done" ? "opacity-60" : ""
+        tk.status === "done" ? "opacity-60" : ""
       }`}
     >
       <div className="px-2 py-1.5">
-        <StatusPicker value={t.status} onChange={(s) => setStatus(t, s)} />
+        <StatusPicker value={tk.status} onChange={(s) => setStatus(tk, s)} />
       </div>
       {/* Phones: status, title and delete on the first line, the rest on a second line */}
-      <div className={`min-w-0 flex-1 truncate px-2 py-1.5 ${t.status === "done" ? "line-through" : ""}`}>
-        <InlineEdit value={t.title} onSave={(title) => update("tasks", t.id, { title })} />
+      <div className={`min-w-0 flex-1 truncate px-2 py-1.5 ${tk.status === "done" ? "line-through" : ""}`}>
+        <InlineEdit value={tk.title} onSave={(title) => update("tasks", tk.id, { title })} />
       </div>
       <div className="order-5 basis-full sm:hidden" />
       <div className="order-5 min-w-0 max-w-[45%] truncate px-2 py-1 sm:order-none sm:max-w-none sm:py-1.5">
-        <ContextPicker task={t} onChange={(v) => update("tasks", t.id, v)} />
+        <ContextPicker task={tk} onChange={(v) => update("tasks", tk.id, v)} />
       </div>
       <div className="order-5 px-2 py-1 sm:order-none sm:py-1.5">
-        <PriorityPicker value={t.priority} onChange={(priority) => update("tasks", t.id, { priority })} />
+        <PriorityPicker value={tk.priority} onChange={(priority) => update("tasks", tk.id, { priority })} />
       </div>
       <div className="order-5 flex items-center gap-2 px-2 py-1 sm:order-none sm:py-1.5">
-        <DueCell task={t} onChange={(due_date) => update("tasks", t.id, { due_date })} />
-        <RepeatPicker task={t} onChange={(repeat) => update("tasks", t.id, { repeat })} />
+        <DueCell task={tk} onChange={(due_date) => update("tasks", tk.id, { due_date })} />
+        <RepeatPicker task={tk} onChange={(repeat) => update("tasks", tk.id, { repeat })} />
       </div>
       <div className="order-3 flex justify-end pr-1 opacity-0 group-hover:opacity-100 sm:order-none">
-        {t.status === "done" ? (
-          <button className="icon-btn" title="Move back to To-do" onClick={() => setStatus(t, "todo")}>
+        {tk.status === "done" ? (
+          <button className="icon-btn" title={t("Move back to To-do")} onClick={() => setStatus(tk, "todo")}>
             <RotateCcw size={14} />
           </button>
         ) : (
-          <button className="icon-btn" title="Delete task" onClick={() => remove("tasks", t.id)}>
+          <button className="icon-btn" title={t("Delete task")} onClick={() => remove("tasks", tk.id)}>
             <Trash2 size={14} />
           </button>
         )}
@@ -106,21 +107,21 @@ export function TasksTable() {
   return (
     <section>
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="text-lg font-semibold">Tasks &amp; To-dos</h2>
+        <h2 className="text-lg font-semibold">{t("Tasks & To-dos")}</h2>
         <span className="text-sm text-muted">{open.length}</span>
         <button className="btn ml-auto py-1 text-xs" onClick={() => setShowDone((s) => !s)}>
           {showDone ? <EyeOff size={14} /> : <Eye size={14} />}
-          {showDone ? "Hide done" : `Show done (${doneCount})`}
+          {showDone ? t("Hide done") : t("Show done ({doneCount})", { doneCount: doneCount })}
         </button>
       </div>
       <div className="overflow-x-auto">
         <div className="sm:min-w-[700px]">
           <div className="hidden grid-cols-[96px_minmax(160px,1fr)_minmax(140px,220px)_96px_150px_32px] border-b border-line text-xs text-muted sm:grid">
-            <div className="px-2 py-1.5">Status</div>
-            <div className="px-2 py-1.5">Task</div>
-            <div className="px-2 py-1.5">Context</div>
-            <div className="px-2 py-1.5">Priority</div>
-            <div className="px-2 py-1.5">Due</div>
+            <div className="px-2 py-1.5">{t("Status")}</div>
+            <div className="px-2 py-1.5">{t("Task")}</div>
+            <div className="px-2 py-1.5">{t("Context")}</div>
+            <div className="px-2 py-1.5">{t("Priority")}</div>
+            <div className="px-2 py-1.5">{t("Due")}</div>
             <div />
           </div>
           {open.map(row)}
@@ -129,7 +130,7 @@ export function TasksTable() {
             <input
               className="w-full bg-transparent outline-none placeholder:text-muted"
               id="new-task-input"
-              placeholder="New task… (press Enter, or N from anywhere)"
+              placeholder={t("New task… (press Enter, or N from anywhere)")}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && addTask()}
@@ -137,8 +138,12 @@ export function TasksTable() {
           </div>
           {showDone && (
             <>
-              <div className="px-2 pb-1 pt-4 text-xs font-medium text-muted">Done</div>
-              {done.length ? done.map(row) : <div className="px-2 py-2 text-sm text-muted">No done tasks yet.</div>}
+              <div className="px-2 pb-1 pt-4 text-xs font-medium text-muted">{t("Done")}</div>
+              {done.length ? (
+                done.map(row)
+              ) : (
+                <div className="px-2 py-2 text-sm text-muted">{t("No done tasks yet.")}</div>
+              )}
             </>
           )}
         </div>
@@ -155,7 +160,7 @@ function DueCell({ task, onChange }: { task: Task; onChange: (d: string | null) 
         className="truncate"
         style={info && task.status !== "done" ? TONE_STYLE[info.tone] : { color: "var(--muted)" }}
       >
-        {info ? info.label : <span className="opacity-0 group-hover:opacity-100">Add date</span>}
+        {info ? info.label : <span className="opacity-0 group-hover:opacity-100">{t("Add date")}</span>}
       </span>
       <input
         type="date"
@@ -180,7 +185,7 @@ export function DueSoon() {
   return (
     <div className="mb-6 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm">
       <span className="flex items-center gap-1.5 font-medium">
-        <AlarmClock size={14} className="text-[var(--st-todo-fg,var(--muted))]" /> Due soon
+        <AlarmClock size={14} className="text-[var(--st-todo-fg,var(--muted))]" /> {t("Due soon")}
       </span>
       {soon.map(({ t, info }) => (
         <span key={t.id} className="rounded-md bg-hover px-2 py-0.5">
@@ -192,11 +197,11 @@ export function DueSoon() {
 }
 
 const REPEATS: { id: Repeat; label: string }[] = [
-  { id: "none", label: "Doesn't repeat" },
-  { id: "daily", label: "Every day" },
-  { id: "weekdays", label: "Every weekday (Mon–Fri)" },
-  { id: "weekly", label: "Every week" },
-  { id: "monthly", label: "Every month" },
+  { id: "none", label: t("Doesn't repeat") },
+  { id: "daily", label: t("Every day") },
+  { id: "weekdays", label: t("Every weekday (Mon–Fri)") },
+  { id: "weekly", label: t("Every week") },
+  { id: "monthly", label: t("Every month") },
 ];
 
 /** Makes a task recurring: when you finish it, the next one appears with the next due date. */
@@ -209,7 +214,7 @@ function RepeatPicker({ task, onChange }: { task: Task; onChange: (r: Repeat) =>
       trigger={({ toggle }) => (
         <button
           onClick={toggle}
-          title={on ? REPEATS.find((r) => r.id === task.repeat)?.label : "Repeat"}
+          title={on ? REPEATS.find((r) => r.id === task.repeat)?.label : t("Repeat")}
           className={`icon-btn shrink-0 ${on ? "text-accent" : "opacity-0 group-hover:opacity-100"}`}
         >
           <RepeatIcon size={13} />

@@ -6,6 +6,7 @@ import { todayISO } from "@/lib/dates";
 import { addDays } from "@/lib/plan";
 import type { PlanBlock, Task } from "@/lib/types";
 import { isWeekBlock } from "@/components/planner/PlanGrid";
+import { t } from "@/lib/i18n";
 
 export type DayItem = { kind: "block"; block: PlanBlock; source: "planned" | "exam" } | { kind: "task"; task: Task };
 export type DayGroup = { id: "overdue" | "planned" | "exam" | "due"; label: string; hint: string; items: DayItem[] };
@@ -76,10 +77,10 @@ export function useDayItems(date: string) {
       due = due.filter((i) => !lateTasks.includes(i));
     }
     const groups: DayGroup[] = [
-      { id: "overdue", label: "Overdue", hint: "Missed exam plan blocks and late tasks", items: overdue },
-      { id: "planned", label: "Planned", hint: "From your week planner and added here", items: planned },
-      { id: "exam", label: "Exam plan", hint: "From the study plan on the Exams page", items: exam },
-      { id: "due", label: "Due soon", hint: "Tasks and to-dos with a due date", items: due },
+      { id: "overdue", label: t("Overdue"), hint: t("Missed exam plan blocks and late tasks"), items: overdue },
+      { id: "planned", label: t("Planned"), hint: t("From your week planner and added here"), items: planned },
+      { id: "exam", label: t("Exam plan"), hint: t("From the study plan on the Exams page"), items: exam },
+      { id: "due", label: t("Due soon"), hint: t("Tasks and to-dos with a due date"), items: due },
     ];
     return { groups, all: groups.flatMap((g) => g.items) };
   }, [blocks, tasks, date, ahead, today]);

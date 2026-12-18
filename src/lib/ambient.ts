@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Ambient focus sounds, made in the browser with the Web Audio API.
  * No sound files are downloaded: every sound is shaped from generated noise.
@@ -5,12 +6,12 @@
  */
 
 export const SOUNDS = [
-  { id: "rain", label: "Rain", icon: "cloud-rain" },
-  { id: "ocean", label: "Waves", icon: "waves" },
-  { id: "fire", label: "Fireplace", icon: "flame" },
-  { id: "wind", label: "Wind", icon: "wind" },
-  { id: "brown", label: "Brown noise", icon: "audio-waveform" },
-  { id: "white", label: "White noise", icon: "audio-lines" },
+  { id: "rain", label: t("Rain"), icon: "cloud-rain" },
+  { id: "ocean", label: t("Waves"), icon: "waves" },
+  { id: "fire", label: t("Fireplace"), icon: "flame" },
+  { id: "wind", label: t("Wind"), icon: "wind" },
+  { id: "brown", label: t("Brown noise"), icon: "audio-waveform" },
+  { id: "white", label: t("White noise"), icon: "audio-lines" },
 ] as const;
 export type SoundId = (typeof SOUNDS)[number]["id"];
 

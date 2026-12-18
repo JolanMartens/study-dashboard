@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Gift, TreePine } from "lucide-react";
 import { useData } from "@/lib/data";
+import { t } from "@/lib/i18n";
 
 /**
  * Christmas touches for the Christmas themes: falling snow, a string of lights under the top bar,
@@ -104,7 +105,12 @@ export function ChristmasCountdown() {
     return Math.round((xmas.getTime() - today.getTime()) / 86400000);
   }, []);
   if (!festive || days > 40 || profile?.xmas_countdown === false) return null;
-  const text = days <= 0 ? "Merry Christmas!" : days === 1 ? "Christmas Eve tomorrow" : `${days} days to Christmas`;
+  const text =
+    days <= 0
+      ? t("Merry Christmas!")
+      : days === 1
+        ? t("Christmas Eve tomorrow")
+        : t("{days} days to Christmas", { days: days });
   return (
     <span
       className="hidden items-center gap-1 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs font-medium lg:flex"

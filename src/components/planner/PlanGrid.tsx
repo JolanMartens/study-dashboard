@@ -56,6 +56,7 @@ import {
   sportColor,
   useShowEst,
 } from "./SportDialog";
+import { dateLocale, t, tx } from "@/lib/i18n";
 
 /**
  * The planner grid, shared by the exam planner and the week planner (My Day).
@@ -85,7 +86,7 @@ export function useFromExamPlan(b: PlanBlock) {
   return usePlanKind() === "week" && !isWeekBlock(b);
 }
 
-export const FROM_EXAM_HINT = "From your exam plan (Exams page)";
+export const FROM_EXAM_HINT = t("From your exam plan (Exams page)");
 
 /** Compact view: blocks shown per day before "+N other tasks". */
 export const MAX_COMPACT = 3;
@@ -99,9 +100,9 @@ export function useCalDensity(kind: PlanKind): [CalDensity, (d: CalDensity) => v
 }
 
 const DENSITIES: { id: CalDensity; label: string; icon: typeof Rows3; title: string }[] = [
-  { id: "compact", label: "Compact", icon: Rows4, title: "One line per block, at most 3 per day" },
-  { id: "standard", label: "Standard", icon: Rows3, title: "Every block, long names cut off" },
-  { id: "full", label: "Full", icon: Rows2, title: "Every block with its full name" },
+  { id: "compact", label: t("Compact"), icon: Rows4, title: t("One line per block, at most 3 per day") },
+  { id: "standard", label: t("Standard"), icon: Rows3, title: t("Every block, long names cut off") },
+  { id: "full", label: t("Full"), icon: Rows2, title: t("Every block with its full name") },
 ];
 
 /** Compact | Standard | Full for the planner calendar (icons only on phones). */
@@ -111,7 +112,7 @@ export function CalDensitySwitch({ kind, className = "" }: { kind: PlanKind; cla
     <div
       className={`flex rounded-lg bg-hover p-0.5 text-sm print:hidden ${className}`}
       role="group"
-      aria-label="Calendar view"
+      aria-label={t("Calendar view")}
     >
       {DENSITIES.map(({ id, label, icon: I, title }) => (
         <button
@@ -130,7 +131,7 @@ export function CalDensitySwitch({ kind, className = "" }: { kind: PlanKind; cla
   );
 }
 
-export const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+export const WEEK = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
 
 /** The exam's course icon, drawn in one color so it reads on the exam label. */
 export function ExamIcon({ courseId, size, color }: { courseId: string | null; size: number; color: string }) {
@@ -290,7 +291,7 @@ export function DayCell({
       <button
         onClick={onOpen}
         className="group/day mx-1 mt-1 flex items-center gap-1 rounded-md px-1 py-0.5 text-left hover:bg-hover"
-        title="Open this day"
+        title={t("Open this day")}
       >
         <span
           className={`flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-sm tabular-nums ${
@@ -300,8 +301,10 @@ export function DayCell({
           {d.getDate()}
         </span>
         {phone && <span className="text-sm font-medium">{WEEK[(d.getDay() + 6) % 7]}</span>}
-        {showMonth && <span className="text-xs text-muted">{d.toLocaleDateString("en-GB", { month: "short" })}</span>}
-        {rest && <span className="text-[10px] font-medium uppercase tracking-wide text-muted">Rest</span>}
+        {showMonth && (
+          <span className="text-xs text-muted">{d.toLocaleDateString(dateLocale(), { month: "short" })}</span>
+        )}
+        {rest && <span className="text-[10px] font-medium uppercase tracking-wide text-muted">{t("Rest")}</span>}
         <Maximize2
           size={12}
           className="ml-auto text-muted opacity-0 transition-opacity group-hover/day:opacity-100 print:hidden"
@@ -314,7 +317,7 @@ export function DayCell({
           onClick={onOpen}
           className="mx-1.5 mt-1 flex min-w-0 items-center gap-1 rounded px-1.5 py-0.5 text-left text-[11px] font-semibold"
           style={{ background: ex.solid, color: ex.on }}
-          title={`Exam${e.time ? " at " + e.time : ""}${e.location ? ", " + e.location : ""}`}
+          title={t("Exam{v}{v2}", { v: e.time ? t(" at ") + e.time : "", v2: e.location ? ", " + e.location : "" })}
         >
           <ExamIcon courseId={e.course_id} size={11} color={ex.on} />
           <span className="truncate">
@@ -345,9 +348,9 @@ export function DayCell({
         <button
           onClick={onOpen}
           className="mx-1.5 mb-1.5 -mt-0.5 self-start rounded px-1 text-left text-[11px] font-medium text-muted hover:bg-hover hover:text-text print:hidden"
-          title="Open this day"
+          title={t("Open this day")}
         >
-          +{hidden} other {hidden === 1 ? "task" : "tasks"}
+          {t("+{hidden} other {v}", { hidden: hidden, v: hidden === 1 ? t("task") : t("tasks") })}
         </button>
       )}
     </div>
@@ -425,7 +428,7 @@ export function DayModal({
       plan_rest_dates: dateRest ? list.filter((d) => d !== date) : [...list.filter((d) => d >= todayISO()), date],
     });
   };
-  const title = new Date(date + "T12:00").toLocaleDateString("en-GB", {
+  const title = new Date(date + "T12:00").toLocaleDateString(dateLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -436,24 +439,27 @@ export function DayModal({
   return (
     <Modal title={title} onClose={onClose} width={620}>
       <div className="-mt-2 mb-4 flex items-center gap-2 text-sm text-muted">
-        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, -1))} title="Previous day">
+        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, -1))} title={t("Previous day")}>
           <ChevronLeft size={14} />
         </button>
-        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, 1))} title="Next day">
+        <button className="btn px-2 py-1" onClick={() => onDate(addDays(date, 1))} title={t("Next day")}>
           <ChevronRight size={14} />
         </button>
         <span className="ml-1">
-          {total.length} {total.length === 1 ? "block" : "blocks"} planned
-          {total.length > 0 && `, ${total.filter((b) => b.done).length} done`}
-          {showEst && estStudy > 0 && ` · ~${formatEst(estStudy)} study`}
-          {showEst && estSport > 0 && ` · ~${formatEst(estSport)} sport`}
+          {tx("{length} {v} planned{v2}{v3}{v4}", {
+            length: total.length,
+            v: total.length === 1 ? t("block") : t("blocks"),
+            v2: total.length > 0 && t(", {length} done", { length: total.filter((b) => b.done).length }),
+            v3: showEst && estStudy > 0 && t(" · ~{formatEst} study", { formatEst: formatEst(estStudy) }),
+            v4: showEst && estSport > 0 && t(" · ~{formatEst} sport", { formatEst: formatEst(estSport) }),
+          })}
         </span>
         <label
           className="ml-auto flex items-center gap-1.5 text-sm"
-          title={weekdayRest ? "Change weekly rest days under Day parts" : undefined}
+          title={weekdayRest ? t("Change weekly rest days under Day parts") : undefined}
         >
           <input type="checkbox" checked={weekdayRest || dateRest} disabled={weekdayRest} onChange={toggleRest} />
-          Rest day
+          {t("Rest day")}
         </label>
       </div>
       {dayExams.map((e) => {
@@ -466,9 +472,9 @@ export function DayModal({
           >
             <ExamIcon courseId={e.course_id} size={18} color={ex.solid} />
             <div className="min-w-0 flex-1">
-              <div className="font-semibold">Exam: {e.title || c?.name}</div>
+              <div className="font-semibold">{t("Exam: {v}", { v: e.title || c?.name })}</div>
               <div className="text-sm opacity-80">
-                {[e.time, e.location].filter(Boolean).join(" · ") || "No time set"}
+                {[e.time, e.location].filter(Boolean).join(" · ") || t("No time set")}
               </div>
             </div>
           </div>
@@ -486,7 +492,7 @@ export function DayModal({
                 <AddBlock date={date} slot={s} labeled />
               </div>
               {all.length === 0 ? (
-                <p className="py-1 text-sm text-muted">Nothing planned.</p>
+                <p className="py-1 text-sm text-muted">{t("Nothing planned.")}</p>
               ) : (
                 <>
                   <SortableList
@@ -556,7 +562,7 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
         style={
           block.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined
         }
-        title={block.done ? "Mark as not done" : "Mark as done"}
+        title={block.done ? t("Mark as not done") : t("Mark as done")}
         aria-pressed={block.done}
       >
         {block.done && <Check size={11} strokeWidth={3} />}
@@ -564,10 +570,14 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
       <button
         onClick={() => setOpen(true)}
         className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-0.5 text-left hover:bg-hover"
-        title={`${block.kind === "review" ? "Review: " : ""}${label}${course ? " · " + course.name : ""}\nOpen for notes and details`}
+        title={t("{v}{label}{v2}\nOpen for notes and details", {
+          v: block.kind === "review" ? t("Review: ") : "",
+          label: label,
+          v2: course ? " · " + course.name : "",
+        })}
       >
         {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={14} />}
-        {block.kind === "review" && <RotateCcw size={12} className="shrink-0 text-muted" aria-label="Review" />}
+        {block.kind === "review" && <RotateCcw size={12} className="shrink-0 text-muted" aria-label={t("Review")} />}
         <span className={`min-w-0 truncate font-medium ${block.done ? "text-muted line-through" : ""}`}>{label}</span>
         {showCourse && !isPhone && (
           <span className="flex min-w-0 shrink-[2] items-center gap-1 truncate text-xs text-muted">
@@ -586,7 +596,7 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
               className={`flex h-6 shrink-0 items-center gap-0.5 rounded px-1 text-xs tabular-nums hover:bg-hover ${
                 o ? "bg-hover" : ""
               } ${block.est != null ? "text-text" : "text-muted"}`}
-              title={block.est != null ? "Estimated time (click to change)" : "Add an estimated time"}
+              title={block.est != null ? t("Estimated time (click to change)") : t("Add an estimated time")}
             >
               <Clock size={12} />
               {block.est != null ? formatEst(block.est) : <Plus size={10} />}
@@ -595,21 +605,23 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
         >
           {() => (
             <div className="p-1.5">
-              <div className="mb-1.5 text-xs font-medium text-muted">Estimated time</div>
+              <div className="mb-1.5 text-xs font-medium text-muted">{t("Estimated time")}</div>
               <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
             </div>
           )}
         </Popover>
       )}
       {fromExam && (
-        <span className="shrink-0 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted">Exam plan</span>
+        <span className="shrink-0 px-1 text-[10px] font-semibold uppercase tracking-wide text-muted">
+          {t("Exam plan")}
+        </span>
       )}
       {slots.length > 1 && !fromExam && (
         <select
           className={`input w-auto shrink-0 py-0.5 pl-1.5 text-xs ${isPhone ? "max-w-20" : "max-w-28"}`}
           value={Math.min(block.slot, slots.length - 1)}
           onChange={(e) => update("blocks", block.id, { slot: Number(e.target.value) })}
-          title="Move to another part of the day"
+          title={t("Move to another part of the day")}
         >
           {slots.map((n, i) => (
             <option key={i} value={i}>
@@ -619,7 +631,7 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
         </select>
       )}
       {!fromExam && (
-        <button className="icon-btn h-6 w-6 shrink-0" title="Remove" onClick={() => remove("blocks", block.id)}>
+        <button className="icon-btn h-6 w-6 shrink-0" title={t("Remove")} onClick={() => remove("blocks", block.id)}>
           <Trash2 size={13} />
         </button>
       )}
@@ -647,7 +659,7 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
         style={
           block.done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined
         }
-        title={block.done ? "Mark as not done" : "Mark as done"}
+        title={block.done ? t("Mark as not done") : t("Mark as done")}
         aria-pressed={block.done}
       >
         {block.done && <Check size={12} strokeWidth={3} />}
@@ -662,14 +674,14 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
           <span className="tag" style={{ background: tagBg(color), color: tagFg(color) }}>
             {block.kind === "review" ? (
               <>
-                <RotateCcw size={11} /> Review
+                <RotateCcw size={11} /> {t("Review")}
               </>
             ) : block.kind === "study" ? (
-              "Study"
+              t("Study")
             ) : sport ? (
-              "Sport · not in stats"
+              t("Sport · not in stats")
             ) : (
-              "Other"
+              t("Other")
             )}
           </span>
           {course && (
@@ -684,20 +696,22 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               const n = Math.max(0, daysUntil(exam.date) - daysUntil(block.date));
               return (
                 <span className="text-muted">
-                  · exam {n === 0 ? "the same day" : n === 1 ? "the next day" : `${n} days later`}
+                  {t("· exam {v}", {
+                    v: n === 0 ? t("the same day") : n === 1 ? t("the next day") : t("{n} days later", { n: n }),
+                  })}
                 </span>
               );
             })()}
         </div>
         {showEst && (
           <div className="mt-2 text-xs text-muted">
-            <div className="mb-1">Estimated time</div>
+            <div className="mb-1">{t("Estimated time")}</div>
             <EstPicker compact value={block.est} onChange={(est) => update("blocks", block.id, { est })} />
           </div>
         )}
       </div>
       {sport && (
-        <button className="icon-btn" title="Edit" onClick={() => setEditing(true)}>
+        <button className="icon-btn" title={t("Edit")} onClick={() => setEditing(true)}>
           <Pencil size={13} />
         </button>
       )}
@@ -707,7 +721,7 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
           className="input w-auto py-0.5 text-xs"
           value={Math.min(block.slot, slots.length - 1)}
           onChange={(e) => update("blocks", block.id, { slot: Number(e.target.value) })}
-          title="Move to another part of the day"
+          title={t("Move to another part of the day")}
         >
           {slots.map((n, i) => (
             <option key={i} value={i}>
@@ -716,7 +730,7 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
           ))}
         </select>
       )}
-      <button className="icon-btn" title="Remove" onClick={() => remove("blocks", block.id)}>
+      <button className="icon-btn" title={t("Remove")} onClick={() => remove("blocks", block.id)}>
         <Trash2 size={14} />
       </button>
     </div>
@@ -730,13 +744,13 @@ export function celebrate(status: string | null, el: HTMLElement) {
 }
 
 export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined, lesson?: Lesson) {
-  if (b.kind === "custom") return b.text || "Something else";
-  if (b.kind === "sport") return b.text || "Sport";
+  if (b.kind === "custom") return b.text || t("Something else");
+  if (b.kind === "sport") return b.text || t("Sport");
   if (chapter) return chapter.title;
   if (lesson) return lesson.title;
   // Your own task for the course (exercises, old exams…).
   if (b.text) return b.text;
-  return course ? "Whole course" : "Chapter";
+  return course ? t("Whole course") : t("Chapter");
 }
 
 export function BlockChip({
@@ -806,7 +820,7 @@ export function BlockChip({
             celebrate(toggleBlockDone(block), e.currentTarget);
           }}
           className="mt-px flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-sm border border-current"
-          title={block.done ? "Mark as not done" : "Mark as done"}
+          title={block.done ? t("Mark as not done") : t("Mark as done")}
           aria-pressed={block.done}
         >
           {block.done && <Check size={10} strokeWidth={3} />}
@@ -819,11 +833,11 @@ export function BlockChip({
             className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : density === "full" ? "break-words" : "truncate"}`}
           >
             {fromExam && (
-              <CalendarCheck size={10} className="mr-0.5 inline align-[-1px]" aria-label="From your exam plan" />
+              <CalendarCheck size={10} className="mr-0.5 inline align-[-1px]" aria-label={t("From your exam plan")} />
             )}
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
             {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
-            {block.kind === "review" ? "Review: " : ""}
+            {block.kind === "review" ? t("Review: ") : ""}
             {blockLabel(block, course, chapter, lesson)}
           </div>
           {course && block.kind !== "custom" && !sport && !compact && (
@@ -841,7 +855,7 @@ export function BlockChip({
               remove("blocks", block.id);
             }}
             className="hidden shrink-0 opacity-70 hover:opacity-100 group-hover/chip:block print:hidden"
-            title="Remove"
+            title={t("Remove")}
           >
             <X size={12} />
           </button>
@@ -882,7 +896,7 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
         trigger={({ toggle, open }) =>
           labeled ? (
             <button onClick={toggle} className="btn px-2 py-0.5 text-xs">
-              <Plus size={12} /> Add
+              <Plus size={12} /> {t("Add")}
             </button>
           ) : (
             <button
@@ -890,8 +904,8 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
               className={`flex h-5 min-w-5 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-text print:hidden ${
                 open ? "bg-hover" : "opacity-0 focus:opacity-100 group-hover/cell:opacity-100"
               }`}
-              title="Plan something"
-              aria-label={`Plan something on ${date}`}
+              title={t("Plan something")}
+              aria-label={t("Plan something on {date}", { date: date })}
             >
               <Plus size={14} />
             </button>
@@ -1051,7 +1065,7 @@ function AddPanel({
   return (
     <div className="flex flex-col gap-2.5 p-1.5">
       <div>
-        <div className="mb-1 text-xs font-medium text-muted">Course</div>
+        <div className="mb-1 text-xs font-medium text-muted">{t("Course")}</div>
         <button
           ref={courseBtn}
           className={`${row} border-line`}
@@ -1064,7 +1078,7 @@ function AddPanel({
             course && <Icon value={course.icon} size={16} />
           )}
           <span className="min-w-0 flex-1 truncate">
-            {other ? "Something else" : (course?.name ?? "Pick a course")}
+            {other ? t("Something else") : (course?.name ?? t("Pick a course"))}
           </span>
           <ChevronRight size={15} className="shrink-0 text-muted" />
         </button>
@@ -1072,11 +1086,11 @@ function AddPanel({
 
       {other ? (
         <div>
-          <div className="mb-1 text-xs font-medium text-muted">What will you do?</div>
+          <div className="mb-1 text-xs font-medium text-muted">{t("What will you do?")}</div>
           <input
             ref={textRef}
             className="input py-1.5 text-sm"
-            placeholder="e.g. Read the paper, groceries… (Enter adds)"
+            placeholder={t("e.g. Read the paper, groceries… (Enter adds)")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}
@@ -1084,7 +1098,7 @@ function AddPanel({
         </div>
       ) : (
         <div>
-          <div className="mb-1 text-xs font-medium text-muted">Chapter / lesson</div>
+          <div className="mb-1 text-xs font-medium text-muted">{t("Chapter / lesson")}</div>
           <button
             ref={whatBtn}
             className={`${row} border-line`}
@@ -1096,9 +1110,11 @@ function AddPanel({
                 review ? "bg-[var(--st-ready-bg)] text-[var(--st-ready-fg)]" : "bg-hover text-muted"
               }`}
             >
-              {review ? "Review" : "Study"}
+              {review ? t("Review") : t("Study")}
             </span>
-            <span className="min-w-0 flex-1 truncate">{targetLabel ?? (ownTask ? "Own task" : "Whole course")}</span>
+            <span className="min-w-0 flex-1 truncate">
+              {targetLabel ?? (ownTask ? t("Own task") : t("Whole course"))}
+            </span>
             <ChevronRight size={15} className="shrink-0 text-muted" />
           </button>
         </div>
@@ -1106,12 +1122,12 @@ function AddPanel({
 
       {ownTask && (
         <div>
-          <div className="mb-1 text-xs font-medium text-muted">What will you do?</div>
+          <div className="mb-1 text-xs font-medium text-muted">{t("What will you do?")}</div>
           <input
             ref={textRef}
             autoFocus
             className="input py-1.5 text-sm"
-            placeholder="e.g. Exercises, old exams… (Enter adds)"
+            placeholder={t("e.g. Exercises, old exams… (Enter adds)")}
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && add()}
@@ -1132,15 +1148,15 @@ function AddPanel({
         <div className="border-t border-line pt-2.5">
           <div className="mb-1.5 flex items-baseline gap-1.5 text-sm font-medium">
             <Clock size={14} className="self-center text-muted" />
-            Estimated time
-            <span className="text-xs font-normal text-muted">optional</span>
+            {t("Estimated time")}
+            <span className="text-xs font-normal text-muted">{t("optional")}</span>
           </div>
           <EstPicker value={est} onChange={setEst} compact />
         </div>
       )}
 
       <button className="btn btn-primary justify-center py-1.5" onClick={add}>
-        <Plus size={14} /> Add to plan
+        <Plus size={14} /> {t("Add to plan")}
       </button>
 
       {onSport && (
@@ -1150,13 +1166,13 @@ function AddPanel({
           onClick={onSport}
         >
           <Dumbbell size={15} />
-          Add sport or exercise
-          <span className="ml-auto text-[11px] font-normal opacity-80">not in stats</span>
+          {t("Add sport or exercise")}
+          <span className="ml-auto text-[11px] font-normal opacity-80">{t("not in stats")}</span>
         </button>
       )}
 
       {fly === "course" && (
-        <Flyout anchor={courseBtn} title="Course" onClose={() => setFly(null)}>
+        <Flyout anchor={courseBtn} title={t("Course")} onClose={() => setFly(null)}>
           <div className="flex flex-col">
             {courseList.map((c) => (
               <button
@@ -1172,7 +1188,7 @@ function AddPanel({
               </button>
             ))}
             {courseList.length === 0 && (
-              <p className="px-2 py-1.5 text-xs text-muted">No courses yet. Add them on the Courses page.</p>
+              <p className="px-2 py-1.5 text-xs text-muted">{t("No courses yet. Add them on the Courses page.")}</p>
             )}
             <div className="my-1 border-t border-line" />
             <button
@@ -1182,7 +1198,7 @@ function AddPanel({
               onClick={() => pickCourse(OTHER)}
             >
               <Pencil size={15} className="text-muted" />
-              <span className="flex-1">Something else</span>
+              <span className="flex-1">{t("Something else")}</span>
               {other && <Check size={14} className="shrink-0 text-accent" />}
             </button>
           </div>
@@ -1190,12 +1206,12 @@ function AddPanel({
       )}
 
       {fly === "what" && !other && (
-        <Flyout anchor={whatBtn} title={course?.name ?? "Chapter / lesson"} onClose={() => setFly(null)}>
+        <Flyout anchor={whatBtn} title={course?.name ?? t("Chapter / lesson")} onClose={() => setFly(null)}>
           <div className="mb-2 flex gap-1.5 text-xs">
             <Segmented
               options={[
-                [false, "Study"],
-                [true, "Review"],
+                [false, t("Study")],
+                [true, t("Review")],
               ]}
               value={review}
               onChange={setReview}
@@ -1203,8 +1219,8 @@ function AddPanel({
             {what === "both" && (
               <Segmented
                 options={[
-                  [false, "Chapters"],
-                  [true, "Lessons"],
+                  [false, t("Chapters")],
+                  [true, t("Lessons")],
                 ]}
                 value={pickLessons}
                 onChange={setPickLessons}
@@ -1219,8 +1235,10 @@ function AddPanel({
                 setFly(null);
               }}
             >
-              <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">all</span>
-              <span className="min-w-0 flex-1 truncate">{review ? "Review the whole course" : "Whole course"}</span>
+              <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">{t("all")}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {review ? t("Review the whole course") : t("Whole course")}
+              </span>
             </FlyItem>
             <FlyItem
               on={target.type === "task"}
@@ -1233,17 +1251,17 @@ function AddPanel({
               <span className="flex w-[68px] shrink-0 justify-center text-muted">
                 <Pencil size={13} />
               </span>
-              <span className="shrink-0">Own task</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted">exercises, old exams…</span>
+              <span className="shrink-0">{t("Own task")}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-muted">{t("exercises, old exams…")}</span>
             </FlyItem>
             {showLessons && lessonList.length === 0 && (
               <p className="px-2 py-1.5 text-xs text-muted">
-                This course has no lessons yet. Add them on its course card.
+                {t("This course has no lessons yet. Add them on its course card.")}
               </p>
             )}
             {!showLessons && chapterList.length === 0 && (
               <p className="px-2 py-1.5 text-xs text-muted">
-                This course has no chapters yet. Add them on its course card.
+                {t("This course has no chapters yet. Add them on its course card.")}
               </p>
             )}
             {showLessons &&
@@ -1381,13 +1399,13 @@ function Flyout({
     >
       <div className="mb-1.5 flex items-center gap-1 px-1">
         {pos.over && (
-          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label="Back">
+          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label={t("Back")}>
             <ChevronLeft size={15} />
           </button>
         )}
         <span className="min-w-0 flex-1 truncate text-xs font-medium text-muted">{title}</span>
         {!pos.over && (
-          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label="Close">
+          <button className="icon-btn h-6 w-6" onClick={onClose} aria-label={t("Close")}>
             <X size={13} />
           </button>
         )}
@@ -1422,7 +1440,7 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
   // Follow the live block so edits show right away; close if it was removed.
   const block = blocks.find((x) => x.id === b0.id);
   if (!block) return null;
-  const day = new Date(block.date + "T12:00").toLocaleDateString("en-GB", {
+  const day = new Date(block.date + "T12:00").toLocaleDateString(dateLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -1435,7 +1453,7 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
         <input
           className="input mb-3 font-medium"
           defaultValue={block.text ?? ""}
-          placeholder="What do you need to do?"
+          placeholder={t("What do you need to do?")}
           onBlur={(e) => e.target.value.trim() && update("blocks", block.id, { text: e.target.value.trim() })}
           onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
         />
@@ -1445,7 +1463,7 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
       {block.kind !== "sport" && (
         <textarea
           className="input mt-3 min-h-20 resize-y text-sm"
-          placeholder="Notes: what exactly, pages, exercises…"
+          placeholder={t("Notes: what exactly, pages, exercises…")}
           defaultValue={block.note ?? ""}
           maxLength={1000}
           onBlur={(e) => e.target.value !== (block.note ?? "") && update("blocks", block.id, { note: e.target.value })}
@@ -1486,7 +1504,7 @@ export function GoalPicker({
   const picked = value && options.some((o) => o.id === value) ? value : fallback;
   return (
     <div>
-      <div className="mb-1 text-xs font-medium text-muted">When done, it becomes</div>
+      <div className="mb-1 text-xs font-medium text-muted">{t("When done, it becomes")}</div>
       <div className="flex flex-wrap gap-1">
         {options.map((o) => {
           const on = picked === o.id;
@@ -1502,10 +1520,10 @@ export function GoalPicker({
                 color: on ? `var(--st-${o.palette}-fg)` : "var(--muted)",
                 borderColor: on ? `var(--st-${o.palette})` : "var(--line)",
               }}
-              title={o.id === current ? "Stays as it is now" : undefined}
+              title={o.id === current ? t("Stays as it is now") : undefined}
             >
               {o.label}
-              {o.id === current && <span className="font-normal opacity-70"> (now)</span>}
+              {o.id === current && <span className="font-normal opacity-70"> {t("(now)")}</span>}
             </button>
           );
         })}

@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * Shrinks a picture in the browser and returns it as a data URL, so it can be
  * stored right in the database (free plan, no file storage needed).
@@ -21,5 +22,5 @@ export async function shrinkImage(file: File, maxSide = 1000): Promise<string> {
     quality = Math.max(0.5, quality - 0.1);
     side = Math.round(side * 0.8);
   }
-  throw new Error("That image is too large. Try a smaller one.");
+  throw new Error(t("That image is too large. Try a smaller one."));
 }

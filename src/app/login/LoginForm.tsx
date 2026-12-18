@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { getBackend } from "@/lib/backend";
 import { useData } from "@/lib/data";
+import { t } from "@/lib/i18n";
+import { useT } from "@/lib/useT";
 
 type Mode = "signin" | "signup" | "reset";
 
@@ -12,23 +14,25 @@ type Mode = "signin" | "signup" | "reset";
 function friendly(e: unknown) {
   const code = (e as { code?: string })?.code ?? "";
   const map: Record<string, string> = {
-    "auth/invalid-credential": "That email and password don't match.",
-    "auth/invalid-email": "That doesn't look like an email address.",
-    "auth/user-not-found": "There's no account with that email.",
-    "auth/wrong-password": "That email and password don't match.",
-    "auth/email-already-in-use": "There's already an account with that email. Try signing in.",
-    "auth/weak-password": "Pick a password of at least 6 characters.",
-    "auth/too-many-requests": "Too many tries. Wait a minute and try again.",
+    "auth/invalid-credential": t("That email and password don't match."),
+    "auth/invalid-email": t("That doesn't look like an email address."),
+    "auth/user-not-found": t("There's no account with that email."),
+    "auth/wrong-password": t("That email and password don't match."),
+    "auth/email-already-in-use": t("There's already an account with that email. Try signing in."),
+    "auth/weak-password": t("Pick a password of at least 6 characters."),
+    "auth/too-many-requests": t("Too many tries. Wait a minute and try again."),
     "auth/popup-closed-by-user": "",
     "auth/cancelled-popup-request": "",
-    "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups for this site and try again.",
-    "auth/network-request-failed": "No connection. Check your internet and try again.",
+    "auth/popup-blocked": t("Your browser blocked the Google window. Allow pop-ups for this site and try again."),
+    "auth/network-request-failed": t("No connection. Check your internet and try again."),
   };
   if (code in map) return map[code];
-  return e instanceof Error ? e.message : "Something went wrong.";
+  return e instanceof Error ? e.message : t("Something went wrong.");
 }
 
 export function LoginForm() {
+  // The server renders this page in English: switch to your language right after it loads.
+  const t = useT();
   const { user, authReady } = useData();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
@@ -62,13 +66,13 @@ export function LoginForm() {
     const b = getBackend();
     if (mode === "signin") run(() => b.signInWithEmail(email.trim(), password));
     if (mode === "signup") {
-      if (!agreed) return setError("Please accept the privacy policy to create an account.");
+      if (!agreed) return setError(t("Please accept the privacy policy to create an account."));
       run(() => b.signUpWithEmail(name.trim(), email.trim(), password));
     }
     if (mode === "reset")
       run(async () => {
         await b.resetPassword(email.trim());
-        setInfo("If there's an account with that email, a reset link is on its way.");
+        setInfo(t("If there's an account with that email, a reset link is on its way."));
       });
   };
 
@@ -97,21 +101,26 @@ export function LoginForm() {
             d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"
           />
         </svg>
-        Continue with Google
+        {t("Continue with Google")}
       </button>
 
       <div className="my-5 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+        <span className="h-px flex-1 bg-line" /> {t("or with email")} <span className="h-px flex-1 bg-line" />
       </div>
 
       <form onSubmit={submit} className="flex flex-col gap-2.5">
         {mode === "signup" && (
-          <input className="input" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            placeholder={t("Your name")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         )}
         <input
           className="input"
           type="email"
-          placeholder="Email"
+          placeholder={t("Email")}
           autoComplete="email"
           required
           value={email}
@@ -121,7 +130,7 @@ export function LoginForm() {
           <input
             className="input"
             type="password"
-            placeholder="Password"
+            placeholder={t("Password")}
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             required
             minLength={6}
@@ -139,9 +148,9 @@ export function LoginForm() {
               required
             />
             <span>
-              I agree to the{" "}
+              {t("I agree to the")}{" "}
               <Link href="/privacypolicy" target="_blank" className="text-accent underline">
-                privacy policy
+                {t("privacy policy")}
               </Link>
               .
             </span>
@@ -150,31 +159,31 @@ export function LoginForm() {
         {error && <p className="text-sm text-danger">{error}</p>}
         {info && <p className="text-sm text-muted">{info}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary justify-center py-2">
-          {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
+          {mode === "signin" ? t("Sign in") : mode === "signup" ? t("Create account") : t("Send reset link")}
         </button>
       </form>
 
       <p className="mt-6 text-center text-xs text-muted">
-        By continuing (also with Google) you agree to the{" "}
+        {t("By continuing (also with Google) you agree to the")}{" "}
         <Link href="/privacypolicy" className="underline hover:text-text">
-          privacy policy
+          {t("privacy policy")}
         </Link>
-        . No ads, no tracking.
+        {t(". No ads, no tracking.")}
       </p>
 
       <div className="mt-4 flex justify-between text-xs text-muted">
         {mode === "signin" ? (
           <>
             <button className="hover:text-text hover:underline" onClick={() => setMode("signup")}>
-              Create an account
+              {t("Create an account")}
             </button>
             <button className="hover:text-text hover:underline" onClick={() => setMode("reset")}>
-              Forgot password?
+              {t("Forgot password?")}
             </button>
           </>
         ) : (
           <button className="hover:text-text hover:underline" onClick={() => setMode("signin")}>
-            ← Back to sign in
+            {t("← Back to sign in")}
           </button>
         )}
       </div>

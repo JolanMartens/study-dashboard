@@ -33,9 +33,10 @@ import type { ClassEntry, ClassKind, TagColor, TimetableFeed } from "@/lib/types
 import { ColorPicker, Field, Modal } from "@/components/ui";
 import { Icon } from "@/components/Icon";
 import { useIsPhone } from "@/lib/useIsPhone";
+import { dateLocale, t, tx } from "@/lib/i18n";
 
 const HOUR_PX = 52;
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WEEKDAYS = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
 
 export default function TimetablePage() {
   const { profile, setProfile } = useData();
@@ -64,45 +65,45 @@ export default function TimetablePage() {
   const hours = Array.from({ length: Math.max(1, lastHour - firstHour) }, (_, i) => firstHour + i);
 
   const thisWeek = mondayOf(new Date()).getTime() === week.getTime();
-  const weekLabel = `${week.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${addDaysDate(
+  const weekLabel = `${week.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${addDaysDate(
     week,
     days.length - 1,
-  ).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+  ).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
   const feedErrors = feeds.filter((f) => errors[f.url]);
 
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center gap-2">
-        <h1 className="page-title text-3xl font-bold">Timetable</h1>
+        <h1 className="page-title text-3xl font-bold">{t("Timetable")}</h1>
         <div className="ml-auto flex flex-wrap gap-2">
           <button className="btn btn-primary" onClick={() => setEditing("new")}>
-            <Plus size={14} /> Add class
+            <Plus size={14} /> {t("Add class")}
           </button>
-          <button className="btn" onClick={() => setFeedsOpen(true)} title="TimeEdit or any other calendar link">
-            <CalendarSync size={14} /> Calendar links{feeds.length > 0 && ` (${feeds.length})`}
+          <button className="btn" onClick={() => setFeedsOpen(true)} title={t("TimeEdit or any other calendar link")}>
+            <CalendarSync size={14} /> {tx("Calendar links{v}", { v: feeds.length > 0 && ` (${feeds.length})` })}
           </button>
         </div>
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button className="icon-btn" onClick={() => setWeek(addDaysDate(week, -7))} aria-label="Previous week">
+        <button className="icon-btn" onClick={() => setWeek(addDaysDate(week, -7))} aria-label={t("Previous week")}>
           <ChevronLeft size={16} />
         </button>
         <button className="btn" disabled={thisWeek} onClick={() => setWeek(mondayOf(new Date()))}>
-          This week
+          {t("This week")}
         </button>
-        <button className="icon-btn" onClick={() => setWeek(addDaysDate(week, 7))} aria-label="Next week">
+        <button className="icon-btn" onClick={() => setWeek(addDaysDate(week, 7))} aria-label={t("Next week")}>
           <ChevronRight size={16} />
         </button>
         <span className="ml-1 font-medium">{weekLabel}</span>
-        {loading && <RefreshCw size={13} className="animate-spin text-muted" aria-label="Loading calendars" />}
+        {loading && <RefreshCw size={13} className="animate-spin text-muted" aria-label={t("Loading calendars")} />}
         <label className="flex items-center gap-2 text-sm text-muted sm:ml-auto">
           <input
             type="checkbox"
             checked={!!profile?.timetable_weekend}
             onChange={(e) => setProfile({ timetable_weekend: e.target.checked })}
           />
-          Always show the weekend
+          {t("Always show the weekend")}
         </label>
       </div>
 
@@ -113,7 +114,7 @@ export default function TimetablePage() {
         >
           {feedErrors.map((f) => (
             <div key={f.id}>
-              Couldn&apos;t load <b>{f.name}</b>: {errors[f.url]}
+              {t("Couldn't load")} <b>{f.name}</b>: {errors[f.url]}
             </div>
           ))}
         </div>
@@ -121,12 +122,14 @@ export default function TimetablePage() {
 
       {events.length === 0 && !loading && (profile?.timetable?.length ?? 0) + feeds.length === 0 && (
         <div className="card mb-4 p-6 text-center text-sm text-muted">
-          <p className="mb-1 font-medium text-text">Your week at a glance</p>
-          Add your classes by hand, or paste a calendar link from TimeEdit (or Google Calendar, Outlook, …) under{" "}
+          <p className="mb-1 font-medium text-text">{t("Your week at a glance")}</p>
+          {t(
+            "Add your classes by hand, or paste a calendar link from TimeEdit (or Google Calendar, Outlook, …) under",
+          )}{" "}
           <button className="text-accent underline" onClick={() => setFeedsOpen(true)}>
-            Calendar links
+            {t("Calendar links")}
           </button>
-          , and it stays up to date by itself.
+          {t(", and it stays up to date by itself.")}
         </div>
       )}
 
@@ -181,7 +184,7 @@ export default function TimetablePage() {
           {/* All-day events */}
           {allDay.length > 0 && (
             <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
-              <div className="px-1 py-1 text-[10px] text-muted">All day</div>
+              <div className="px-1 py-1 text-[10px] text-muted">{t("All day")}</div>
               {shown.map((d) => (
                 <div key={d.getTime()} className="flex flex-col gap-0.5 border-l border-line p-1">
                   {allDay
@@ -325,7 +328,7 @@ function DayColumn({
         <div
           className="pointer-events-none absolute right-0 left-0 z-10 h-0.5 bg-[var(--st-todo)]"
           style={{ top: (minutesFromTop(now) / 60) * HOUR_PX }}
-          aria-label="Now"
+          aria-label={t("Now")}
         >
           <span className="absolute -top-1 -left-1 h-2.5 w-2.5 rounded-full bg-[var(--st-todo)]" />
         </div>
@@ -369,8 +372,8 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
   };
 
   return (
-    <Modal title={entry ? "Edit class" : "Add class"} onClose={onClose} width={440}>
-      <Field label="Course">
+    <Modal title={entry ? t("Edit class") : t("Add class")} onClose={onClose} width={440}>
+      <Field label={t("Course")}>
         <select
           className="input"
           value={courseId}
@@ -380,7 +383,7 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
             if (c && !entry) setColor(c.color);
           }}
         >
-          <option value="">Something else (type a name below)</option>
+          <option value="">{t("Something else (type a name below)")}</option>
           {years.map((y) => (
             <optgroup key={y.id} label={y.name}>
               {courses
@@ -394,16 +397,16 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
           ))}
         </select>
       </Field>
-      <Field label={courseId ? "Name (optional)" : "Name"}>
+      <Field label={courseId ? t("Name (optional)") : t("Name")}>
         <input
           className="input"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder={course?.name ?? "e.g. Sports"}
+          placeholder={course?.name ?? t("e.g. Sports")}
         />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Type">
+        <Field label={t("Type")}>
           <select className="input" value={kind} onChange={(e) => setKind(e.target.value as ClassKind)}>
             {CLASS_KINDS.map((k) => (
               <option key={k.id} value={k.id}>
@@ -412,23 +415,25 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
             ))}
           </select>
         </Field>
-        <Field label="Day">
+        <Field label={t("Day")}>
           <select className="input" value={weekday} onChange={(e) => setWeekday(Number(e.target.value))}>
-            {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map((d, i) => (
-              <option key={d} value={i + 1}>
-                {d}
-              </option>
-            ))}
+            {[t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday"), t("Sunday")].map(
+              (d, i) => (
+                <option key={d} value={i + 1}>
+                  {d}
+                </option>
+              ),
+            )}
           </select>
         </Field>
-        <Field label="From">
+        <Field label={t("From")}>
           <input type="time" className="input" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
-        <Field label="Until">
+        <Field label={t("Until")}>
           <input type="time" className="input" value={end} onChange={(e) => setEnd(e.target.value)} />
         </Field>
       </div>
-      <Field label="Room (optional)">
+      <Field label={t("Room (optional)")}>
         <input
           className="input"
           value={location}
@@ -437,10 +442,12 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
         />
       </Field>
       <div className="mb-4">
-        <span className="mb-1 block text-xs font-medium text-muted">Color</span>
+        <span className="mb-1 block text-xs font-medium text-muted">{t("Color")}</span>
         <ColorPicker value={color} onChange={setColor} />
       </div>
-      {end <= start && <p className="mb-3 text-sm text-[var(--st-todo-fg)]">The class has to end after it starts.</p>}
+      {end <= start && (
+        <p className="mb-3 text-sm text-[var(--st-todo-fg)]">{t("The class has to end after it starts.")}</p>
+      )}
       <div className="flex items-center gap-2">
         {entry && (
           <button
@@ -450,15 +457,15 @@ function ClassModal({ entry, onClose }: { entry: ClassEntry | null; onClose: () 
               onClose();
             }}
           >
-            <Trash2 size={14} /> Delete
+            <Trash2 size={14} /> {t("Delete")}
           </button>
         )}
         <span className="flex-1" />
         <button className="btn" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button className="btn btn-primary" onClick={save}>
-          {entry ? "Save" : "Add class"}
+          {entry ? t("Save") : t("Add class")}
         </button>
       </div>
     </Modal>
@@ -472,7 +479,7 @@ function EventModal({ event, onClose }: { event: TimetableEvent; onClose: () => 
     <Modal title={event.title} onClose={onClose} width={420}>
       <div className="space-y-2 text-sm">
         <p>
-          {event.start.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}
+          {event.start.toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" })}
           {!event.allDay && `, ${hhmm(event.start)}–${hhmm(event.end)}`}
         </p>
         {event.location && (
@@ -491,7 +498,9 @@ function EventModal({ event, onClose }: { event: TimetableEvent; onClose: () => 
         )}
         {event.description && <p className="whitespace-pre-wrap text-muted">{event.description}</p>}
         {feed && (
-          <p className="text-xs text-muted">From the calendar link “{feed.name}”. Change it in that calendar.</p>
+          <p className="text-xs text-muted">
+            {t("From the calendar link “{name}”. Change it in that calendar.", { name: feed.name })}
+          </p>
         )}
       </div>
     </Modal>
@@ -514,12 +523,12 @@ function CourseLink({ event }: { event: TimetableEvent }) {
   return (
     <div className="rounded-lg border border-line p-3">
       <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted">
-        <Link2 size={12} /> Course
+        <Link2 size={12} /> {t("Course")}
       </div>
       <div className="flex items-center gap-2">
         {event.course && <Icon value={event.course.icon} size={16} />}
         <select className="input py-1 text-sm" value={value} onChange={(e) => set(e.target.value)}>
-          <option value="auto">Automatic: {auto.course ? auto.course.name : "no match"}</option>
+          <option value="auto">{t("Automatic: {v}", { v: auto.course ? auto.course.name : t("no match") })}</option>
           {[...courses]
             .sort((a, b) => a.name.localeCompare(b.name))
             .map((c) => (
@@ -527,13 +536,15 @@ function CourseLink({ event }: { event: TimetableEvent }) {
                 {c.name}
               </option>
             ))}
-          <option value="none">Not a course</option>
+          <option value="none">{t("Not a course")}</option>
         </select>
       </div>
       <p className="mt-1.5 text-xs text-muted">
         {value === "auto"
-          ? "Found by comparing the title with your course names. Pick one to fix it."
-          : `Applies to every “${event.title}” on your timetable, every week and every day. Similar titles follow too.`}
+          ? t("Found by comparing the title with your course names. Pick one to fix it.")
+          : t("Applies to every “{title}” on your timetable, every week and every day. Similar titles follow too.", {
+              title: event.title,
+            })}
       </p>
     </div>
   );
@@ -557,31 +568,32 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
     const link = url.trim();
     if (!link) return;
     if (!/^(https?|webcals?):\/\//i.test(link)) {
-      setMsg({ ok: false, text: "Paste the full link, starting with https:// or webcal://" });
+      setMsg({ ok: false, text: t("Paste the full link, starting with https:// or webcal://") });
       return;
     }
     setBusy(true);
     setMsg(null);
     try {
       const n = await testFeed(link);
-      const nice = name.trim() || (/timeedit/i.test(link) ? "TimeEdit" : "Calendar");
+      const nice = name.trim() || (/timeedit/i.test(link) ? "TimeEdit" : t("Calendar"));
       save([...feeds, { id: uid(), name: nice, url: link, color }]);
-      setMsg({ ok: true, text: `Added “${nice}” with ${n} classes in the coming months.` });
+      setMsg({ ok: true, text: t("Added “{nice}” with {n} classes in the coming months.", { nice: nice, n: n }) });
       setName("");
       setUrl("");
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : "That link didn't work." });
+      setMsg({ ok: false, text: e instanceof Error ? e.message : t("That link didn't work.") });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Modal title="Calendar links" onClose={onClose} width={520}>
+    <Modal title={t("Calendar links")} onClose={onClose} width={520}>
       <p className="mb-3 text-sm text-muted">
-        Paste a calendar link (iCal or .ics) and its classes show up on your timetable and stay up to date. In{" "}
-        <b>TimeEdit</b>: open your schedule, click <i>Subscribe</i> and copy the link. Google Calendar and Outlook have
-        a “secret address in iCal format” too.
+        {t("Paste a calendar link (iCal or .ics) and its classes show up on your timetable and stay up to date. In")}{" "}
+        <b>{t("TimeEdit")}</b>
+        {t(": open your schedule, click")} <i>{t("Subscribe")}</i>{" "}
+        {t("and copy the link. Google Calendar and Outlook have a “secret address in iCal format” too.")}
       </p>
 
       {feeds.length > 0 && (
@@ -594,14 +606,14 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
               </span>
               <button
                 className="icon-btn"
-                title={f.hidden ? "Show on the timetable" : "Hide from the timetable"}
+                title={f.hidden ? t("Show on the timetable") : t("Hide from the timetable")}
                 onClick={() => save(feeds.map((x) => (x.id === f.id ? { ...x, hidden: !x.hidden } : x)))}
               >
                 {f.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
               </button>
               <button
                 className="icon-btn"
-                title="Remove"
+                title={t("Remove")}
                 onClick={() => {
                   forgetFeed(f.url);
                   save(feeds.filter((x) => x.id !== f.id));
@@ -614,7 +626,7 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
         </ul>
       )}
 
-      <Field label="Link">
+      <Field label={t("Link")}>
         <input
           className="input"
           value={url}
@@ -623,12 +635,17 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
       </Field>
-      <Field label="Name (optional)">
-        <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. TimeEdit" />
+      <Field label={t("Name (optional)")}>
+        <input
+          className="input"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t("e.g. TimeEdit")}
+        />
       </Field>
       <div className="mb-4">
         <span className="mb-1 block text-xs font-medium text-muted">
-          Color (classes that match one of your courses use the course&apos;s color)
+          {t("Color (classes that match one of your courses use the course's color)")}
         </span>
         <ColorPicker value={color} onChange={setColor} />
       </div>
@@ -640,10 +657,10 @@ function FeedsModal({ onClose }: { onClose: () => void }) {
       <div className="flex items-center gap-2">
         <p className="flex-1 text-xs text-muted">
           <Link2 size={11} className="mr-1 inline" />
-          The link is saved in your account and only used to load your timetable.
+          {t("The link is saved in your account and only used to load your timetable.")}
         </p>
         <button className="btn btn-primary" onClick={add} disabled={busy || !url.trim()}>
-          {busy ? "Checking…" : "Add link"}
+          {busy ? t("Checking…") : t("Add link")}
         </button>
       </div>
     </Modal>

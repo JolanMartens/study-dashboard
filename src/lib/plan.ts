@@ -1,17 +1,19 @@
 import type { Chapter, Exam, Lesson, PlanBlock, Profile } from "./types";
 import { todayISO } from "./dates";
+import { t } from "@/lib/i18n";
 
-export const DEFAULT_SLOTS = ["Morning", "Afternoon", "Evening"];
+export const DEFAULT_SLOTS = [t("Morning"), t("Afternoon"), t("Evening")];
 export const SLOT_PRESETS: { label: string; slots: string[] }[] = [
-  { label: "One block per day", slots: ["Day"] },
-  { label: "Morning and afternoon", slots: ["Morning", "Afternoon"] },
-  { label: "Morning, afternoon and evening", slots: ["Morning", "Afternoon", "Evening"] },
+  { label: t("One block per day"), slots: [t("Day")] },
+  { label: t("Morning and afternoon"), slots: [t("Morning"), t("Afternoon")] },
+  { label: t("Morning, afternoon and evening"), slots: [t("Morning"), t("Afternoon"), t("Evening")] },
 ];
 
 /** The parts of the day for the exam planner, or for the week planner on My Day (falls back to the exam ones). */
 export function slotsFor(profile: Profile | null, kind: "exam" | "week" = "exam"): string[] {
-  if (kind === "week" && profile?.week_slots?.length) return profile.week_slots;
-  return profile?.plan_slots?.length ? profile.plan_slots : DEFAULT_SLOTS;
+  // Saved names are shown in your language when they're the standard ones ("Morning" becomes "Ochtend").
+  if (kind === "week" && profile?.week_slots?.length) return profile.week_slots.map((s) => t(s));
+  return profile?.plan_slots?.length ? profile.plan_slots.map((s) => t(s)) : DEFAULT_SLOTS;
 }
 
 export function addDays(iso: string, n: number) {

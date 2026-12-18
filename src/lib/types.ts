@@ -47,6 +47,8 @@ export const isSharing = (p: { share_profile?: boolean } | null | undefined) => 
 
 export interface Profile {
   theme: string;
+  /** App language. Missing means English. */
+  language?: "en" | "nl";
   /** Friends tab */
   /** Share my progress with friends. On unless you switched it off (undefined counts as on). */
   share_profile?: boolean;

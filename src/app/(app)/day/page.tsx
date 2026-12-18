@@ -58,9 +58,10 @@ import {
   useCalDensity,
 } from "@/components/planner/PlanGrid";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
+import { dateLocale, t } from "@/lib/i18n";
 
 const longDay = (iso: string) =>
-  new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  new Date(iso + "T12:00").toLocaleDateString(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
 
 export default function MyDayPage() {
   const { profile, setProfile } = useData();
@@ -73,12 +74,12 @@ export default function MyDayPage() {
       <div className="flex flex-col gap-8 xl:flex-row">
         <div className="min-w-0 flex-1">
           <div className="mb-6 flex flex-wrap items-center gap-3">
-            <h1 className="page-title text-3xl font-bold">My Day</h1>
+            <h1 className="page-title text-3xl font-bold">{t("My Day")}</h1>
             <div className="flex rounded-lg bg-hover p-0.5 text-sm font-medium" role="tablist" data-tour="day-tabs">
               {(
                 [
-                  ["day", "Today"],
-                  ["planner", "Planner"],
+                  ["day", t("Today")],
+                  ["planner", t("Planner")],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -96,8 +97,8 @@ export default function MyDayPage() {
                 className={`ml-0.5 flex items-center rounded-md px-1.5 ${pinned ? "text-accent" : "text-muted hover:text-text"}`}
                 title={
                   pinned === tab
-                    ? `My Day always opens on ${tab === "day" ? "Today" : "Planner"}. Click to unpin.`
-                    : `Always open My Day on ${tab === "day" ? "Today" : "Planner"}`
+                    ? t("My Day always opens on {v}. Click to unpin.", { v: tab === "day" ? t("Today") : t("Planner") })
+                    : t("Always open My Day on {v}", { v: tab === "day" ? t("Today") : t("Planner") })
                 }
                 aria-pressed={pinned === tab}
               >
@@ -158,23 +159,23 @@ function Today() {
       id: i.kind === "block" ? i.block.id : i.task.id,
       done: isDone(i),
       color: i.kind === "block" && i.block.kind === "sport" ? sportColor(i.block.icon) : (course?.color ?? null),
-      label: i.kind === "block" && i.block.kind === "sport" ? i.block.text || "Sport" : course?.name,
+      label: i.kind === "block" && i.block.kind === "sport" ? i.block.text || t("Sport") : course?.name,
     };
   });
 
   return (
     <div>
       <div className="mb-4 flex items-center gap-2">
-        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} title="Previous day">
+        <button className="icon-btn" onClick={() => setDate(addDays(date, -1))} title={t("Previous day")}>
           <ChevronLeft size={16} />
         </button>
-        <h2 className="text-lg font-semibold">{date === today ? "Today" : longDay(date)}</h2>
-        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} title="Next day">
+        <h2 className="text-lg font-semibold">{date === today ? t("Today") : longDay(date)}</h2>
+        <button className="icon-btn" onClick={() => setDate(addDays(date, 1))} title={t("Next day")}>
           <ChevronRight size={16} />
         </button>
         {date !== today && (
           <button className="btn py-0.5 text-xs" onClick={() => setDate(today)}>
-            Back to today
+            {t("Back to today")}
           </button>
         )}
         <span className="ml-auto text-sm text-muted">{date === today && longDay(date)}</span>
@@ -191,19 +192,21 @@ function Today() {
         <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted">
           <span>
             {all.length === 0
-              ? `Nothing planned yet. Add something below or plan ahead in the Planner.${festive ? " ☃️" : ""}`
+              ? t("Nothing planned yet. Add something below or plan ahead in the Planner.{v}", {
+                  v: festive ? " ☃️" : "",
+                })
               : done === all.length
                 ? festive
-                  ? "All done for today 🎁 Time for hot chocolate ☕"
-                  : "All done for today. Nice work."
-                : `${all.length - done} to go`}
+                  ? t("All done for today 🎁 Time for hot chocolate ☕")
+                  : t("All done for today. Nice work.")
+                : t("{v} to go", { v: all.length - done })}
           </span>
           {profile?.plan_est !== false && (estStudy > 0 || estSport > 0) && (
-            <span className="flex items-center gap-1" title="Estimated time for what's left">
+            <span className="flex items-center gap-1" title={t("Estimated time for what's left")}>
               <Clock size={11} />
-              {estStudy > 0 && `~${formatEst(estStudy)} of study left`}
+              {estStudy > 0 && t("~{formatEst} of study left", { formatEst: formatEst(estStudy) })}
               {estStudy > 0 && estSport > 0 && " · "}
-              {estSport > 0 && `${formatEst(estSport)} sport`}
+              {estSport > 0 && t("{formatEst} sport", { formatEst: formatEst(estSport) })}
             </span>
           )}
         </div>
@@ -219,7 +222,7 @@ function Today() {
                   <span className="text-xs text-muted">{g.hint}</span>
                   {g.id === "exam" && (
                     <Link href="/exams" className="ml-auto text-xs text-muted hover:text-text">
-                      Exams
+                      {t("Exams")}
                     </Link>
                   )}
                 </div>
@@ -230,7 +233,7 @@ function Today() {
                   {g.id === "planned" && (
                     <div className="flex items-center gap-2 px-3 py-2 text-sm text-muted">
                       <AddBlock date={date} slot={0} labeled />
-                      <span>a chapter, lesson, sport or anything else</span>
+                      <span>{t("a chapter, lesson, sport or anything else")}</span>
                     </div>
                   )}
                 </div>
@@ -239,9 +242,12 @@ function Today() {
         )}
         {ahead >= 0 && !groups.some((g) => g.id === "due" && g.items.length) && (
           <p className="text-xs text-muted">
-            Tasks show up here{" "}
-            {ahead === 0 ? "on the day they're due" : `${ahead} ${ahead === 1 ? "day" : "days"} before they're due`}.
-            Change it in My Day settings.
+            {t("Tasks show up here {v}. Change it in My Day settings.", {
+              v:
+                ahead === 0
+                  ? t("on the day they're due")
+                  : t("{ahead} {v} before they're due", { ahead: ahead, v: ahead === 1 ? t("day") : t("days") }),
+            })}
           </p>
         )}
       </div>
@@ -254,34 +260,34 @@ function Row({ item, date }: { item: Item; date: string }) {
   const slots = slotsFor(profile, item.kind === "block" && item.source === "planned" ? "week" : "exam");
 
   if (item.kind === "task") {
-    const t = item.task;
-    const course = courses.find((c) => c.id === t.course_id);
-    const done = t.status === "done";
-    const due = t.due_date!;
+    const tk = item.task;
+    const course = courses.find((c) => c.id === tk.course_id);
+    const done = tk.status === "done";
+    const due = tk.due_date!;
     const late = !done && due < date;
     return (
       <div className="group flex items-center gap-3 px-3 py-2 text-sm">
-        <Tick done={done} onClick={() => setTaskStatus(t, done ? "todo" : "done")} />
-        <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{t.title}</span>
+        <Tick done={done} onClick={() => setTaskStatus(tk, done ? "todo" : "done")} />
+        <span className={`min-w-0 flex-1 truncate ${done ? "text-muted line-through" : ""}`}>{tk.title}</span>
         {!done && (
           <PlayButton
             link={{
-              itemId: t.id,
-              courseId: t.course_id ?? null,
-              label: course ? `${course.name} · ${t.title}` : t.title,
+              itemId: tk.id,
+              courseId: tk.course_id ?? null,
+              label: course ? `${course.name} · ${tk.title}` : tk.title,
             }}
           />
         )}
         {course && <CourseTag course={course} />}
         <span className={`shrink-0 text-xs ${late ? "font-semibold text-[var(--st-todo-fg)]" : "text-muted"}`}>
           {done
-            ? "Done"
+            ? t("Done")
             : due === date
-              ? "Due today"
+              ? t("Due today")
               : due < date
-                ? "Overdue"
+                ? t("Overdue")
                 : due === addDays(date, 1)
-                  ? "Tomorrow"
+                  ? t("Tomorrow")
                   : shortDate(due)}
         </span>
       </div>
@@ -304,7 +310,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
       <Tick done={b.done} onClick={(el) => celebrate(toggleBlockDone(b), el)} />
       {sport && <Icon value={b.icon || DEFAULT_SPORT_ICON} size={16} />}
       <span className={`min-w-0 flex-1 truncate ${b.done ? "text-muted line-through" : ""}`}>
-        {b.kind === "review" && <span className="text-muted">Review: </span>}
+        {b.kind === "review" && <span className="text-muted">{t("Review:")} </span>}
         {blockLabel(b, course, chapter, lesson)}
         {sport && b.note && <span className="ml-2 text-xs text-muted no-underline">{b.note}</span>}
       </span>
@@ -312,9 +318,9 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
         <span
           className="tag hidden shrink-0 sm:inline-flex"
           style={{ background: tagBg(sportColor(b.icon)), color: tagFg(sportColor(b.icon)) }}
-          title="Sport never counts toward your study stats"
+          title={t("Sport never counts toward your study stats")}
         >
-          Sport
+          {t("Sport")}
         </span>
       )}
       {course && b.kind !== "custom" && !sport && <CourseTag course={course} />}
@@ -345,7 +351,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
               <button
                 onClick={toggle}
                 className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-                title="How long will it take?"
+                title={t("How long will it take?")}
               >
                 <Clock size={13} />
               </button>
@@ -354,7 +360,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
         >
           {() => (
             <div className="p-2 text-sm">
-              <div className="mb-1.5 font-medium">Estimated time</div>
+              <div className="mb-1.5 font-medium">{t("Estimated time")}</div>
               <EstPicker value={b.est} onChange={(est) => update("blocks", b.id, { est })} />
             </div>
           )}
@@ -363,7 +369,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
       {sport && (
         <button
           className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-          title="Edit"
+          title={t("Edit")}
           onClick={() => setEditing(true)}
         >
           <Pencil size={13} />
@@ -373,9 +379,9 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
       {late ? (
         <span
           className={`shrink-0 text-xs ${b.done ? "text-muted" : "font-semibold text-[var(--st-todo-fg)]"}`}
-          title={`Planned for ${longDay(b.date)}`}
+          title={t("Planned for {longDay}", { longDay: longDay(b.date) })}
         >
-          {b.date === addDays(todayISO(), -1) ? "Yesterday" : shortDate(b.date)}
+          {b.date === addDays(todayISO(), -1) ? t("Yesterday") : shortDate(b.date)}
         </span>
       ) : (
         slots.length > 1 && (
@@ -385,7 +391,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
       {!b.done && (
         <button
           className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-          title={late ? "Move to today" : "Move to tomorrow"}
+          title={late ? t("Move to today") : t("Move to tomorrow")}
           onClick={() => update("blocks", b.id, { date: late ? todayISO() : addDays(b.date, 1) })}
         >
           <ArrowRight size={14} />
@@ -393,7 +399,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
       )}
       <button
         className="icon-btn opacity-0 group-hover:opacity-100 focus:opacity-100"
-        title="Remove from the plan"
+        title={t("Remove from the plan")}
         onClick={() => remove("blocks", b.id)}
       >
         <Trash2 size={13} />
@@ -410,7 +416,7 @@ function Tick({ done, onClick }: { done: boolean; onClick: (el: HTMLElement) => 
         done ? "border-[var(--st-ready)] bg-[var(--st-ready)] text-white" : "border-line hover:border-accent"
       }`}
       aria-pressed={done}
-      title={done ? "Mark as not done" : "Mark as done"}
+      title={done ? t("Mark as not done") : t("Mark as done")}
     >
       {done && <Check size={12} strokeWidth={3} />}
     </button>
@@ -430,7 +436,7 @@ function CourseTag({ course }: { course: { icon: string; name: string; color: Pa
 }
 
 const shortDate = (iso: string) =>
-  new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  new Date(iso + "T12:00").toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 
 // ---------------------------------------------------------------------
 // Week planner: like the exam planner, all year round
@@ -468,7 +474,7 @@ function WeekPlanner() {
     return {
       days: d,
       from: first,
-      label: new Date(first + "T12:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+      label: new Date(first + "T12:00").toLocaleDateString(dateLocale(), { month: "long", year: "numeric" }),
     };
   }, [view, anchor]);
 
@@ -528,18 +534,22 @@ function WeekPlanner() {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <button className="btn px-2" onClick={() => step(-1)} title="Earlier">
+        <button className="btn px-2" onClick={() => step(-1)} title={t("Earlier")}>
           <ChevronLeft size={15} />
         </button>
         <button className="btn" onClick={() => setAnchor(todayISO())}>
-          {view === "week" ? "This week" : "This month"}
+          {view === "week" ? t("This week") : t("This month")}
         </button>
-        <button className="btn px-2" onClick={() => step(1)} title="Later">
+        <button className="btn px-2" onClick={() => step(1)} title={t("Later")}>
           <ChevronRight size={15} />
         </button>
         <span className="font-semibold">{label}</span>
-        <Help more="Today's blocks show up in Today together with your exam plan. Exams show here too. Turn on Exam plan to see the blocks from your study plan on the Exams page here as well: they have a dashed edge and stay where the exam planner put them.">
-          Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.
+        <Help
+          more={t(
+            "Today's blocks show up in Today together with your exam plan. Exams show here too. Turn on Exam plan to see the blocks from your study plan on the Exams page here as well: they have a dashed edge and stay where the exam planner put them.",
+          )}
+        >
+          {t("Plan the chapters, lessons, tasks and sport you want to get to this week. Drag blocks to move them.")}
         </Help>
         <div className="ml-auto flex items-center gap-2">
           <button
@@ -549,11 +559,11 @@ function WeekPlanner() {
             aria-pressed={examPlan}
             title={
               examPlan
-                ? "Hide the blocks from your exam plan"
-                : "Also show the blocks from your exam plan (Exams page), with a dashed edge"
+                ? t("Hide the blocks from your exam plan")
+                : t("Also show the blocks from your exam plan (Exams page), with a dashed edge")
             }
           >
-            <CalendarCheck size={14} /> Exam plan
+            <CalendarCheck size={14} /> {t("Exam plan")}
           </button>
           <CalDensitySwitch kind="week" />
           <div className="flex rounded-lg bg-hover p-0.5 text-sm">
@@ -563,7 +573,7 @@ function WeekPlanner() {
                 onClick={() => setProfile({ week_view: v })}
                 className={`rounded-md px-3 py-1 capitalize ${view === v ? "bg-surface font-medium shadow-sm" : "text-muted"}`}
               >
-                {v}
+                {t(v)}
               </button>
             ))}
           </div>
@@ -578,11 +588,11 @@ function WeekPlanner() {
             aria-expanded={panel}
             title={
               panel
-                ? "Hide the To plan panel"
-                : "Show lessons you're behind on and open tasks, to drag onto the planner"
+                ? t("Hide the To plan panel")
+                : t("Show lessons you're behind on and open tasks, to drag onto the planner")
             }
           >
-            {panel ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />} To plan
+            {panel ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />} {t("To plan")}
             {panel && (
               <span
                 className="absolute inset-x-0 top-full hidden h-3 lg:block"
@@ -605,7 +615,7 @@ function WeekPlanner() {
               <CalendarGrid
                 days={days}
                 from={from}
-                slots={view === "month" ? ["Day"] : slots}
+                slots={view === "month" ? [t("Day")] : slots}
                 onOpen={setOpenDay}
                 density={density}
               />
@@ -667,71 +677,73 @@ function DaySettings() {
           onClick={toggle}
           data-tour="day-settings"
           data-hash-open="settings"
-          title="My Day settings"
-          aria-label="My Day settings"
+          title={t("My Day settings")}
+          aria-label={t("My Day settings")}
         >
           {/* Just the gear on phones, so it stays on the same line as the title. */}
-          <Settings2 size={14} /> <span className="hidden sm:inline">My Day settings</span>
+          <Settings2 size={14} /> <span className="hidden sm:inline">{t("My Day settings")}</span>
         </button>
       )}
     >
       {() => (
         <div className="flex flex-col gap-2 p-3 text-sm">
           {line(
-            "Tasks with a due date",
+            t("Tasks with a due date"),
             select(
               String(ahead),
               [
-                ["-1", "Don't show"],
-                ["0", "On the day"],
-                ["1", "1 day before"],
-                ["2", "2 days before"],
-                ["3", "3 days before"],
-                ["7", "7 days before"],
+                ["-1", t("Don't show")],
+                ["0", t("On the day")],
+                ["1", t("1 day before")],
+                ["2", t("2 days before")],
+                ["3", t("3 days before")],
+                ["7", t("7 days before")],
               ],
               (v) => setProfile({ day_tasks: Number(v) }),
             ),
-            "When a task with a due date shows up on Today.",
-            "Overdue tasks stay on Today until you tick them off, whatever you pick here.",
+            t("When a task with a due date shows up on Today."),
+            t("Overdue tasks stay on Today until you tick them off, whatever you pick here."),
           )}
           {line(
-            "Carry over unfinished blocks",
+            t("Carry over unfinished blocks"),
             <input
               type="checkbox"
               checked={!!profile?.day_rollover}
               onChange={(e) => setProfile({ day_rollover: e.target.checked })}
             />,
-            "Blocks you planned on an earlier day but didn't tick off move to today.",
-            "Only blocks from the week planner, up to two weeks back. Exam plan blocks stay on their own day.",
+            t("Blocks you planned on an earlier day but didn't tick off move to today."),
+            t("Only blocks from the week planner, up to two weeks back. Exam plan blocks stay on their own day."),
           )}
 
           <div className="mt-1 border-t border-line pt-2" />
           {line(
             <span className="flex items-center gap-1">
-              <Activity size={12} /> Progress style
+              <Activity size={12} /> {t("Progress style")}
             </span>,
             select(
               profile?.day_progress ?? "segments",
               PROGRESS_STYLES.map((st) => [st.id, st.label]),
               (v) => setProfile({ day_progress: v }),
             ),
-            "How the progress bar at the top of Today looks.",
-            "Course colors splits the bar by course. With Animal, a bunny, dachshund, piggy or reindeer pulls the bar along as you tick things off. The fish swims through water instead.",
+            t("How the progress bar at the top of Today looks."),
+            t(
+              "Course colors splits the bar by course. With Animal, a bunny, dachshund, piggy or reindeer pulls the bar along as you tick things off. The fish swims through water instead.",
+            ),
           )}
           {animalStyle &&
             line(
-              "Animal",
+              t("Animal"),
               select(
                 profile?.day_animal ?? "bunny",
                 ANIMALS.map((a) => [a.id, a.label]),
                 (v) => setProfile({ day_animal: v }),
               ),
-              "Who pulls the bar along as you tick things off.",
+              t("Who pulls the bar along as you tick things off."),
             )}
           {animalStyle &&
             profile?.day_animal !== "fish" &&
             line(
-              "Bar and grass color",
+              t("Bar and grass color"),
               <div className="flex items-center gap-1.5">
                 {colorChoice === "custom" && (
                   <input
@@ -739,25 +751,25 @@ function DaySettings() {
                     className="h-7 w-7 cursor-pointer rounded border border-line bg-transparent"
                     value={grass!}
                     onChange={(e) => setProfile({ day_grass: e.target.value })}
-                    aria-label="Your color"
+                    aria-label={t("Your color")}
                   />
                 )}
                 {select(
                   colorChoice,
                   [
-                    ["green", "Green"],
-                    ["theme", "Theme"],
-                    ["custom", "Custom"],
+                    ["green", t("Green")],
+                    ["theme", t("Theme")],
+                    ["custom", t("Custom")],
                   ],
                   (v) => setProfile({ day_grass: v === "custom" ? (grass?.startsWith("#") ? grass : "#7c5cff") : v }),
                 )}
               </div>,
-              "The color of the bar your animal pulls and of its grass.",
+              t("The color of the bar your animal pulls and of its grass."),
             )}
           {animalStyle &&
             profile?.day_animal !== "fish" &&
             line(
-              "Grass when you're done",
+              t("Grass when you're done"),
               <input
                 type="checkbox"
                 checked={!profile?.day_grass_off && profile?.day_grass !== "off"}
@@ -768,25 +780,25 @@ function DaySettings() {
                   })
                 }
               />,
-              "Your animal plays in the grass once everything is ticked off. Off keeps a plain full bar.",
+              t("Your animal plays in the grass once everything is ticked off. Off keeps a plain full bar."),
             )}
 
           <div className="mt-1 border-t border-line pt-2" />
           {line(
             <span className="flex items-center gap-1">
-              <CalendarRange size={12} /> Sidebar
+              <CalendarRange size={12} /> {t("Sidebar")}
             </span>,
             select(
               profile?.day_sidebar ?? "dashboard",
               [
-                ["dashboard", "Same as dashboard"],
-                ["own", "Its own widgets"],
-                ["none", "None"],
+                ["dashboard", t("Same as dashboard")],
+                ["own", t("Its own widgets")],
+                ["none", t("None")],
               ],
               (v) => setProfile({ day_sidebar: v }),
             ),
-            "Which widgets show next to My Day.",
-            'With its own widgets, use "Add widget" in the My Day sidebar.',
+            t("Which widgets show next to My Day."),
+            t('With its own widgets, use "Add widget" in the My Day sidebar.'),
           )}
 
           <div className="mt-1 border-t border-line pt-3">

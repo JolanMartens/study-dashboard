@@ -1,3 +1,4 @@
+import { dateLocale, t } from "@/lib/i18n";
 // Dates are stored as "YYYY-MM-DD" and handled in the user's local time zone.
 export function todayISO(d = new Date()) {
   const y = d.getFullYear();
@@ -20,15 +21,16 @@ export type DueTone = "overdue" | "today" | "tomorrow" | "soon" | "later";
 
 export function dueInfo(s: string): { label: string; tone: DueTone } {
   const n = daysUntil(s);
-  if (n < 0) return { label: n === -1 ? "Overdue · yesterday" : `Overdue · ${-n} days`, tone: "overdue" };
-  if (n === 0) return { label: "Today", tone: "today" };
-  if (n === 1) return { label: "Tomorrow", tone: "tomorrow" };
-  if (n < 7) return { label: parseISO(s).toLocaleDateString("en-GB", { weekday: "long" }), tone: "soon" };
-  return { label: parseISO(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" }), tone: "later" };
+  if (n < 0)
+    return { label: n === -1 ? t("Overdue · yesterday") : t("Overdue · {v} days", { v: -n }), tone: "overdue" };
+  if (n === 0) return { label: t("Today"), tone: "today" };
+  if (n === 1) return { label: t("Tomorrow"), tone: "tomorrow" };
+  if (n < 7) return { label: parseISO(s).toLocaleDateString(dateLocale(), { weekday: "long" }), tone: "soon" };
+  return { label: parseISO(s).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }), tone: "later" };
 }
 
 export function shortDate(s: string) {
-  return parseISO(s).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return parseISO(s).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 export function uid() {

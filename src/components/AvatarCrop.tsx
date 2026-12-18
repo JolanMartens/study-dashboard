@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { Modal } from "./ui";
+import { t } from "@/lib/i18n";
 
 const VIEW = 280; // px, the square you see
 const OUT = 256; // px, the saved picture
@@ -68,8 +69,10 @@ export function AvatarCrop({
   };
 
   return (
-    <Modal title="Choose your picture" onClose={onCancel} width={360}>
-      <p className="-mt-2 mb-3 text-sm text-muted">Drag to move the photo, zoom to choose what fits in the circle.</p>
+    <Modal title={t("Choose your picture")} onClose={onCancel} width={360}>
+      <p className="-mt-2 mb-3 text-sm text-muted">
+        {t("Drag to move the photo, zoom to choose what fits in the circle.")}
+      </p>
       <div
         className="relative mx-auto touch-none overflow-hidden rounded-lg bg-hover select-none"
         style={{ width: VIEW, height: VIEW, cursor: "grab" }}
@@ -104,7 +107,7 @@ export function AvatarCrop({
         <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-white/90" />
       </div>
       <div className="mx-auto mt-3 flex items-center gap-2" style={{ width: VIEW }}>
-        <button className="icon-btn" onClick={() => setZoomTo(zoom / 1.2)} aria-label="Zoom out">
+        <button className="icon-btn" onClick={() => setZoomTo(zoom / 1.2)} aria-label={t("Zoom out")}>
           <ZoomOut size={16} />
         </button>
         <input
@@ -115,18 +118,18 @@ export function AvatarCrop({
           value={zoom}
           onChange={(e) => setZoomTo(Number(e.target.value))}
           className="flex-1 accent-[var(--accent)]"
-          aria-label="Zoom"
+          aria-label={t("Zoom")}
         />
-        <button className="icon-btn" onClick={() => setZoomTo(zoom * 1.2)} aria-label="Zoom in">
+        <button className="icon-btn" onClick={() => setZoomTo(zoom * 1.2)} aria-label={t("Zoom in")}>
           <ZoomIn size={16} />
         </button>
       </div>
       <div className="mt-4 flex justify-end gap-2">
         <button className="btn" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button className="btn btn-primary" onClick={save} disabled={!img}>
-          Use this picture
+          {t("Use this picture")}
         </button>
       </div>
     </Modal>

@@ -13,6 +13,7 @@ import {
   subscribeLofi,
 } from "@/lib/lofi";
 import type { Widget, WidgetConfigs } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 export function useLofi() {
   return useSyncExternalStore(subscribeLofi, getLofi, () => SERVER_LOFI);
@@ -29,11 +30,11 @@ export function LofiWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-3 flex items-center gap-2">
-        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{cfg.title || "Lofi radio"}</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{cfg.title || t("Lofi radio")}</h3>
         {playing && !loading && (
           <span className="flex items-center gap-1 rounded-full bg-hover px-2 py-0.5 text-[11px] font-medium text-accent">
             <span className="h-1.5 animate-pulse w-1.5 rounded-full bg-accent" aria-hidden />
-            Live
+            {t("Live")}
           </span>
         )}
       </div>
@@ -42,7 +43,7 @@ export function LofiWidget({ widget }: { widget: Widget }) {
         <button
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg"
           onClick={() => (playing ? pauseLofi() : playLofi())}
-          aria-label={playing ? "Pause lofi radio" : "Play lofi radio"}
+          aria-label={playing ? t("Pause lofi radio") : t("Play lofi radio")}
         >
           {loading ? (
             <Loader2 size={18} className="animate-spin" />
@@ -66,13 +67,19 @@ export function LofiWidget({ widget }: { widget: Widget }) {
             ) : (
               <Radio size={14} className="shrink-0 text-muted" aria-hidden />
             )}
-            <span className="truncate">{station?.name ?? "Live lofi beats"}</span>
+            <span className="truncate">{station?.name ?? t("Live lofi beats")}</span>
           </div>
           <div className="truncate text-xs text-muted">
-            {error ?? (loading ? "Tuning in…" : playing ? "Streaming live" : "Press play for a random station")}
+            {error ??
+              (loading ? t("Tuning in…") : playing ? t("Streaming live") : t("Press play for a random station"))}
           </div>
         </div>
-        <button className="btn shrink-0 px-2" onClick={nextLofi} title="Another station" aria-label="Another station">
+        <button
+          className="btn shrink-0 px-2"
+          onClick={nextLofi}
+          title={t("Another station")}
+          aria-label={t("Another station")}
+        >
           <Shuffle size={14} />
         </button>
       </div>
@@ -87,7 +94,7 @@ export function LofiWidget({ widget }: { widget: Widget }) {
           value={volume}
           onChange={(e) => setLofiVolume(Number(e.target.value))}
           className="min-w-0 flex-1 accent-[var(--accent)]"
-          aria-label="Lofi volume"
+          aria-label={t("Lofi volume")}
         />
       </label>
 
@@ -97,7 +104,7 @@ export function LofiWidget({ widget }: { widget: Widget }) {
         aria-expanded={open}
       >
         <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
-        Stations ({stations.length})
+        {t("Stations ({length})", { length: stations.length })}
       </button>
       {open && (
         <ul className="mt-1 max-h-48 overflow-y-auto">

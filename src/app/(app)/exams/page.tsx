@@ -29,6 +29,7 @@ import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/compon
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
 import { CalDensitySwitch, CalendarGrid, DayModal, isWeekBlock, useCalDensity } from "@/components/planner/PlanGrid";
+import { dateLocale, t } from "@/lib/i18n";
 
 /**
  * Prints only the study plan. "white" switches to the light theme for a clean PDF,
@@ -60,14 +61,13 @@ function ExportButton() {
   };
   return (
     <>
-      <button className="btn" onClick={() => setOpen(true)} title="Save the study plan as a PDF">
-        <Printer size={14} /> <span className="hidden sm:inline">Export PDF</span>
+      <button className="btn" onClick={() => setOpen(true)} title={t("Save the study plan as a PDF")}>
+        <Printer size={14} /> <span className="hidden sm:inline">{t("Export PDF")}</span>
       </button>
       {open && (
-        <Modal title="Export the study plan" onClose={() => setOpen(false)} width={420}>
+        <Modal title={t("Export the study plan")} onClose={() => setOpen(false)} width={420}>
           <p className="mb-4 text-sm text-muted">
-            Only the calendar goes in the PDF. In the print window, pick &quot;Save as PDF&quot; and landscape works
-            best.
+            {t('Only the calendar goes in the PDF. In the print window, pick "Save as PDF" and landscape works best.')}
           </p>
           <div className="grid grid-cols-2 gap-3">
             <button
@@ -75,16 +75,16 @@ function ExportButton() {
               onClick={() => pick("white")}
             >
               <span className="h-12 w-full rounded-md border border-line bg-white" />
-              <span className="text-sm font-medium">White</span>
-              <span className="text-xs text-muted">Best for printing</span>
+              <span className="text-sm font-medium">{t("White")}</span>
+              <span className="text-xs text-muted">{t("Best for printing")}</span>
             </button>
             <button
               className="card flex flex-col items-center gap-2 p-4 hover:border-accent"
               onClick={() => pick("theme")}
             >
               <span className="h-12 w-full rounded-md border border-line bg-bg" />
-              <span className="text-sm font-medium">My theme</span>
-              <span className="text-xs text-muted">Your colors, as on screen</span>
+              <span className="text-sm font-medium">{t("My theme")}</span>
+              <span className="text-xs text-muted">{t("Your colors, as on screen")}</span>
             </button>
           </div>
         </Modal>
@@ -94,7 +94,7 @@ function ExportButton() {
 }
 
 const longDate = (iso: string) =>
-  new Date(iso + "T12:00").toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  new Date(iso + "T12:00").toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
   const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
@@ -133,15 +133,21 @@ export default function ExamsPage() {
     add.forEach((b) => insert("blocks", b));
     const parts = [
       add.length
-        ? `Planned ${add.length} blocks.`
-        : "Nothing new to plan: every free spot is used or every chapter is planned.",
+        ? t("Planned {length} blocks.", { length: add.length })
+        : t("Nothing new to plan: every free spot is used or every chapter is planned."),
     ];
     for (const n of notPlaced)
-      parts.push(`${n.count} ${n.count === 1 ? "chapter" : "chapters"} didn't fit before ${examName(n.exam)}.`);
+      parts.push(
+        t("{count} {v} didn't fit before {examName}.", {
+          count: n.count,
+          v: n.count === 1 ? t("chapter") : t("chapters"),
+          examName: examName(n.exam),
+        }),
+      );
     setMsg(parts.join(" "));
   };
 
-  const examName = (e: Exam) => e.title || courses.find((c) => c.id === e.course_id)?.name || "the exam";
+  const examName = (e: Exam) => e.title || courses.find((c) => c.id === e.course_id)?.name || t("the exam");
 
   const upcoming = exams.filter((e) => e.date >= todayISO());
   const past = exams.filter((e) => e.date < todayISO());
@@ -149,19 +155,19 @@ export default function ExamsPage() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center gap-2 print:hidden">
-        <h1 className="page-title text-3xl font-bold">Exams</h1>
+        <h1 className="page-title text-3xl font-bold">{t("Exams")}</h1>
         <div className="ml-auto flex flex-wrap gap-2 print:hidden">
           <button className="btn btn-primary" onClick={() => setEditing("new")} data-hash-open="add-exam">
-            <Plus size={14} /> <span className="sm:hidden">Add</span>
-            <span className="hidden sm:inline">Add exam</span>
+            <Plus size={14} /> <span className="sm:hidden">{t("Add")}</span>
+            <span className="hidden sm:inline">{t("Add exam")}</span>
           </button>
           <button
             className="btn"
             onClick={runAutoFill}
             disabled={!exams.length}
-            title="Fill empty spots with the chapters you still need to study"
+            title={t("Fill empty spots with the chapters you still need to study")}
           >
-            <Sparkles size={14} /> Auto-fill
+            <Sparkles size={14} /> {t("Auto-fill")}
           </button>
           <PlanSettings />
           <ShareExams />
@@ -177,9 +183,9 @@ export default function ExamsPage() {
             className="card flex w-full flex-col items-center gap-1 p-8 text-center text-muted print:hidden"
           >
             <CalendarClock size={22} />
-            <span className="font-medium text-text">Add your first exam</span>
+            <span className="font-medium text-text">{t("Add your first exam")}</span>
             <span className="text-sm">
-              Then plan which chapters you&apos;ll study on which day, or press Auto-fill.
+              {t("Then plan which chapters you'll study on which day, or press Auto-fill.")}
             </span>
           </button>
         ) : (
@@ -191,7 +197,7 @@ export default function ExamsPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted">No upcoming exams. Well done!</p>
+              <p className="text-sm text-muted">{t("No upcoming exams. Well done!")}</p>
             )}
             {/* Exams that are over fold away, so the ones still coming stay on top. */}
             {past.length > 0 && (
@@ -202,7 +208,7 @@ export default function ExamsPage() {
                   aria-expanded={showPast}
                 >
                   <ChevronRight size={14} className={`transition-transform ${showPast ? "rotate-90" : ""}`} />
-                  Past exams ({past.length})
+                  {t("Past exams ({length})", { length: past.length })}
                 </button>
                 {showPast && (
                   <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))]">
@@ -220,7 +226,7 @@ export default function ExamsPage() {
       {msg && (
         <div className="mb-4 flex items-center justify-between rounded-md bg-hover px-4 py-2 text-sm print:hidden">
           <span>{msg}</span>
-          <button className="icon-btn" onClick={() => setMsg(null)} aria-label="Dismiss">
+          <button className="icon-btn" onClick={() => setMsg(null)} aria-label={t("Dismiss")}>
             <X size={14} />
           </button>
         </div>
@@ -229,7 +235,7 @@ export default function ExamsPage() {
       {/* Planner */}
       <section>
         <div className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h2 className="whitespace-nowrap font-semibold">Study plan</h2>
+          <h2 className="whitespace-nowrap font-semibold">{t("Study plan")}</h2>
           <span className="text-sm text-muted">
             {longDate(days[0])} – {longDate(days[days.length - 1])}
           </span>
@@ -240,32 +246,41 @@ export default function ExamsPage() {
               onClick={async () => {
                 const old = blocks.filter((b) => b.date < from);
                 if (old.length) {
-                  if (await askConfirm(`Remove ${old.length} blocks from before ${longDate(from)}?`, { ok: "Remove" }))
+                  if (
+                    await askConfirm(
+                      t("Remove {length} blocks from before {longDate}?", {
+                        length: old.length,
+                        longDate: longDate(from),
+                      }),
+                      { ok: t("Remove") },
+                    )
+                  )
                     old.forEach((b) => remove("blocks", b.id));
                 } else if (
-                  await askConfirm("Clear the whole study plan?", {
-                    body: "Your exams stay.",
-                    ok: "Clear plan",
+                  await askConfirm(t("Clear the whole study plan?"), {
+                    body: t("Your exams stay."),
+                    ok: t("Clear plan"),
                     danger: true,
                   })
                 )
                   blocks.forEach((b) => remove("blocks", b.id));
               }}
             >
-              {blocks.some((b) => b.date < from) ? "Remove old blocks" : "Clear plan"}
+              {blocks.some((b) => b.date < from) ? t("Remove old blocks") : t("Clear plan")}
             </button>
           )}
         </div>
         {hint && (
           <div className="mb-3 flex items-start gap-2 rounded-md bg-hover px-3 py-2 text-sm text-muted print:hidden">
             <span className="flex-1">
-              <span className="pointer-fine">Click</span>
-              <span className="pointer-coarse">Tap</span> + to plan a chapter, a review or anything else, and drag
-              blocks to another day. Open a day&apos;s number to see the whole day. Ticking off a block moves its
-              chapter one status forward.
+              <span className="pointer-fine">{t("Click")}</span>
+              <span className="pointer-coarse">{t("Tap")}</span>{" "}
+              {t(
+                "+ to plan a chapter, a review or anything else, and drag blocks to another day. Open a day's number to see the whole day. Ticking off a block moves its chapter one status forward.",
+              )}
             </span>
             <button className="shrink-0 text-xs font-medium text-text hover:underline" onClick={dismissHint}>
-              Got it
+              {t("Got it")}
             </button>
           </div>
         )}
@@ -309,8 +324,8 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
       <div className="flex items-start gap-2">
         {course && <Icon value={course.icon} size={18} />}
         <div className="min-w-0 flex-1">
-          <div className="line-clamp-2 font-semibold" title={exam.title || course?.name || "Exam"}>
-            {exam.title || course?.name || "Exam"}
+          <div className="line-clamp-2 font-semibold" title={exam.title || course?.name || t("Exam")}>
+            {exam.title || course?.name || t("Exam")}
           </div>
           <div className="text-sm text-muted">
             {longDate(exam.date)}
@@ -329,13 +344,13 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
             color: left <= 3 && !isPast ? "var(--st-todo-fg)" : "var(--muted)",
           }}
         >
-          {isPast ? "done" : left === 0 ? "today" : left === 1 ? "tomorrow" : `${left} days`}
+          {isPast ? t("done") : left === 0 ? t("today") : left === 1 ? t("tomorrow") : t("{left} days", { left: left })}
         </span>
       </div>
       {list.length > 0 && (
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-xs text-muted">
-            <span>{unit === "lessons" ? "Lessons done" : "Ready or mastered"}</span>
+            <span>{unit === "lessons" ? t("Lessons done") : t("Ready or mastered")}</span>
             <span className="tabular-nums">
               {done}/{list.length}
             </span>
@@ -351,31 +366,35 @@ function ExamCard({ exam, onEdit }: { exam: Exam; onEdit: () => void }) {
       {!isPast && exam.course_id && (
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted">
           <span
-            title="Blocks in your study plan between today and the exam that you haven't ticked off"
+            title={t("Blocks in your study plan between today and the exam that you haven't ticked off")}
             className={
               !planned && done < list.length && left <= 21 ? "font-medium text-[var(--st-todo-fg)]" : undefined
             }
           >
             {planned
-              ? `${planned} block${planned === 1 ? "" : "s"} planned`
+              ? planned === 1
+                ? t("1 block planned")
+                : t("{planned} blocks planned", { planned: planned })
               : done < list.length || !list.length
-                ? "Nothing planned yet"
-                : "All ready"}
+                ? t("Nothing planned yet")
+                : t("All ready")}
           </span>
           {studied > 0 && (
-            <span title="Focus time on this course in the last 30 days">{formatMinutes(studied)} studied</span>
+            <span title={t("Focus time on this course in the last 30 days")}>
+              {t("{formatMinutes} studied", { formatMinutes: formatMinutes(studied) })}
+            </span>
           )}
         </div>
       )}
       <div className="absolute right-2 top-2 hidden gap-0.5 rounded-md border border-line bg-surface p-0.5 shadow-sm group-hover:flex print:hidden">
-        <button className="icon-btn" title="Edit" onClick={onEdit}>
+        <button className="icon-btn" title={t("Edit")} onClick={onEdit}>
           <Pencil size={13} />
         </button>
         <button
           className="icon-btn"
-          title="Delete"
+          title={t("Delete")}
           onClick={() =>
-            confirmDelete("this exam", "Your study plan stays.").then((ok) => ok && remove("exams", exam.id))
+            confirmDelete(t("this exam"), t("Your study plan stays.")).then((ok) => ok && remove("exams", exam.id))
           }
         >
           <Trash2 size={13} />
@@ -408,10 +427,10 @@ function ExamModal({ exam, onClose }: { exam: Exam | null; onClose: () => void }
   };
 
   return (
-    <Modal title={exam ? "Edit exam" : "Add exam"} onClose={onClose} width={420}>
-      <Field label="Course">
+    <Modal title={exam ? t("Edit exam") : t("Add exam")} onClose={onClose} width={420}>
+      <Field label={t("Course")}>
         <select className="input" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-          <option value="">Other (type a name below)</option>
+          <option value="">{t("Other (type a name below)")}</option>
           {years.map((y) => (
             <optgroup key={y.id} label={y.name}>
               {courses
@@ -425,31 +444,31 @@ function ExamModal({ exam, onClose }: { exam: Exam | null; onClose: () => void }
           ))}
         </select>
       </Field>
-      <Field label={courseId ? "Name (optional, e.g. Partial exam or Oral)" : "Name"}>
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Exam" />
+      <Field label={courseId ? t("Name (optional, e.g. Partial exam or Oral)") : t("Name")}>
+        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("Exam")} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="Date">
+        <Field label={t("Date")}>
           <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
-        <Field label="Time">
+        <Field label={t("Time")}>
           <input type="time" className="input" value={time} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
-      <Field label="Room (optional)">
+      <Field label={t("Room (optional)")}>
         <input
           className="input"
           value={location}
           onChange={(e) => setLocation(e.target.value)}
-          placeholder="e.g. Aula A"
+          placeholder={t("e.g. Aula A")}
         />
       </Field>
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button className="btn btn-primary" onClick={save}>
-          {exam ? "Save" : "Add exam"}
+          {exam ? t("Save") : t("Add exam")}
         </button>
       </div>
     </Modal>
@@ -470,8 +489,8 @@ function PlanSettings() {
       width={320}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle} data-hash-open="plan-settings" title="Plan settings">
-          <Settings2 size={14} /> <span className="hidden sm:inline">Plan settings</span>
+        <button className="btn" onClick={toggle} data-hash-open="plan-settings" title={t("Plan settings")}>
+          <Settings2 size={14} /> <span className="hidden sm:inline">{t("Plan settings")}</span>
         </button>
       )}
     >
@@ -480,8 +499,8 @@ function PlanSettings() {
           <div className="mb-3">
             <SlotEditor slots={slots} onChange={setSlots} />
           </div>
-          <SettingTitle help="The first day shown in your plan. Auto-fill starts planning from here.">
-            Plan starts on
+          <SettingTitle help={t("The first day shown in your plan. Auto-fill starts planning from here.")}>
+            {t("Plan starts on")}
           </SettingTitle>
           <div className="mb-3">
             <input
@@ -492,10 +511,10 @@ function PlanSettings() {
             />
           </div>
           <SettingTitle
-            help="Days of the week you don't study. Auto-fill skips them."
-            more="To block out a single day, like a birthday, open that day in the plan and mark it as a rest day."
+            help={t("Days of the week you don't study. Auto-fill skips them.")}
+            more={t("To block out a single day, like a birthday, open that day in the plan and mark it as a rest day.")}
           >
-            Rest days
+            {t("Rest days")}
           </SettingTitle>
           <div className="flex gap-1">
             {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
@@ -508,32 +527,32 @@ function PlanSettings() {
                   className={`h-8 flex-1 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
                   aria-pressed={on}
                 >
-                  {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"][wd]}
+                  {[t("Su"), t("Mo"), t("Tu"), t("We"), t("Th"), t("Fr"), t("Sa")][wd]}
                 </button>
               );
             })}
           </div>
 
           <div className="mt-4 mb-2 border-t border-line pt-3 text-xs font-semibold tracking-wide text-muted uppercase">
-            Look
+            {t("Look")}
           </div>
           <SettingTitle
             className="mb-1 text-sm"
-            help="The color that marks exam days in your plan."
-            more="Theme uses your theme's accent color, so it changes when you switch themes."
+            help={t("The color that marks exam days in your plan.")}
+            more={t("Theme uses your theme's accent color, so it changes when you switch themes.")}
           >
-            Exam day color
+            {t("Exam day color")}
           </SettingTitle>
           <div className="mb-2 flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setProfile({ plan_exam_color: null })}
-              title="Theme color"
+              title={t("Theme color")}
               className={`h-6 rounded-full border-2 px-2 text-xs ${
                 !profile?.plan_exam_color ? "border-accent" : "border-transparent"
               } bg-accent text-accent-fg`}
             >
-              Theme
+              {t("Theme")}
             </button>
             <ColorPicker
               round
@@ -541,40 +560,42 @@ function PlanSettings() {
               onChange={(c) => setProfile({ plan_exam_color: c })}
             />
           </div>
-          <PlanToggle label="Exam days: colored background" k="plan_exam_fill" />
-          <PlanToggle label="Exam days: colored border" k="plan_exam_border" />
-          <PlanToggle label="Fade blocks you ticked off" k="plan_dim_done" />
+          <PlanToggle label={t("Exam days: colored background")} k="plan_exam_fill" />
+          <PlanToggle label={t("Exam days: colored border")} k="plan_exam_border" />
+          <PlanToggle label={t("Fade blocks you ticked off")} k="plan_dim_done" />
           <PlanToggle
-            label="Hide Saturday and Sunday"
+            label={t("Hide Saturday and Sunday")}
             k="plan_hide_weekends"
             def={false}
-            hint="A weekend day still shows when something is planned on it."
+            hint={t("A weekend day still shows when something is planned on it.")}
           />
 
           <div className="mt-4 mb-2 border-t border-line pt-3 text-xs font-semibold tracking-wide text-muted uppercase">
-            Planning
+            {t("Planning")}
           </div>
           <SettingTitle
-            help="What you drag into your study plan."
+            help={t("What you drag into your study plan.")}
             more={
               <>
-                <b>Chapters:</b> ticking one off moves its chapter one status forward.
+                <b>{t("Chapters:")}</b> {t("ticking one off moves its chapter one status forward.")}
                 <br />
-                <b>Lessons:</b> ticking one off moves it to Done, then Reviewed.
+                <b>{t("Lessons:")}</b> {t("ticking one off moves it to Done, then Reviewed.")}
                 <br />
-                <b>Both:</b> plan either by hand. Auto-fill and the panic meter use chapters, or lessons for a course
-                without chapters.
+                <b>{t("Both:")}</b>{" "}
+                {t(
+                  "plan either by hand. Auto-fill and the panic meter use chapters, or lessons for a course without chapters.",
+                )}
               </>
             }
           >
-            What can I plan?
+            {t("What can I plan?")}
           </SettingTitle>
           <div className="mb-1 grid grid-cols-3 gap-1">
             {(
               [
-                ["chapters", "Chapters"],
-                ["lessons", "Lessons"],
-                ["both", "Both"],
+                ["chapters", t("Chapters")],
+                ["lessons", t("Lessons")],
+                ["both", t("Both")],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -593,9 +614,9 @@ function PlanSettings() {
           </div>
 
           <PlanToggle
-            label="Auto-fill: keep a review day"
+            label={t("Auto-fill: keep a review day")}
             k="plan_review_day"
-            hint="Auto-fill leaves the day before each exam free, so you can go over everything once more."
+            hint={t("Auto-fill leaves the day before each exam free, so you can go over everything once more.")}
           />
         </div>
       )}
@@ -642,7 +663,7 @@ function ShareExams() {
     try {
       await fn();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+      setMsg(e instanceof Error ? e.message : t("Something went wrong."));
     }
     setBusy(false);
   };
@@ -652,14 +673,14 @@ function ShareExams() {
       width={340}
       align="right"
       trigger={({ toggle }) => (
-        <button className="btn" onClick={toggle} title="Share your exams">
-          <Share2 size={14} /> <span className="hidden sm:inline">Share</span>
+        <button className="btn" onClick={toggle} title={t("Share your exams")}>
+          <Share2 size={14} /> <span className="hidden sm:inline">{t("Share")}</span>
         </button>
       )}
     >
       {() => (
         <div className="p-2 text-sm">
-          <p className="mb-3 text-xs text-muted">Only your exam days are shared, never your study plan.</p>
+          <p className="mb-3 text-xs text-muted">{t("Only your exam days are shared, never your study plan.")}</p>
           <label className="mb-3 flex items-start gap-2">
             <input
               type="checkbox"
@@ -668,9 +689,11 @@ function ShareExams() {
               onChange={(e) => setProfile({ share_exams: e.target.checked })}
             />
             <span>
-              Show my exam dates to friends
+              {t("Show my exam dates to friends")}
               <span className="block text-xs text-muted">
-                On their Friends tab{isSharing(profile) ? "" : " (turn on sharing in Friends first)"}.
+                {t("On their Friends tab{v}.", {
+                  v: isSharing(profile) ? "" : t(" (turn on sharing in Friends first)"),
+                })}
               </span>
             </span>
           </label>
@@ -680,31 +703,31 @@ function ShareExams() {
               disabled={busy || !upcoming.length}
               onClick={() => run(async () => setCode(await shareExams()))}
             >
-              <Share2 size={13} /> Get a share code
+              <Share2 size={13} /> {t("Get a share code")}
             </button>
             <button
               className="btn flex-1 justify-center"
               disabled={!upcoming.length}
               onClick={() => {
                 navigator.clipboard.writeText(asText());
-                setMsg("Copied. Paste it in a chat.");
+                setMsg(t("Copied. Paste it in a chat."));
               }}
             >
-              <Copy size={13} /> Copy as text
+              <Copy size={13} /> {t("Copy as text")}
             </button>
           </div>
           {code && (
             <div className="mb-3 rounded-md bg-hover p-2 text-center">
-              <div className="text-xs text-muted">Give this code to a classmate:</div>
+              <div className="text-xs text-muted">{t("Give this code to a classmate:")}</div>
               <div className="font-mono text-lg font-semibold tracking-widest">{code}</div>
             </div>
           )}
           <div className="border-t border-line pt-3">
-            <div className="mb-1 text-xs font-medium text-muted">Got a code? Add those exams</div>
+            <div className="mb-1 text-xs font-medium text-muted">{t("Got a code? Add those exams")}</div>
             <div className="flex gap-1">
               <input
                 className="input font-mono uppercase"
-                placeholder="ABC123"
+                placeholder={t("ABC123")}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
               />
@@ -714,15 +737,19 @@ function ShareExams() {
                 onClick={() =>
                   run(async () => {
                     const n = await importSharedExams(input);
-                    setMsg(n ? `Added ${n} ${n === 1 ? "exam" : "exams"}.` : "You already have all of these exams.");
+                    setMsg(
+                      n
+                        ? t("Added {n} {v}.", { n: n, v: n === 1 ? t("exam") : t("exams") })
+                        : t("You already have all of these exams."),
+                    );
                     setInput("");
                   })
                 }
               >
-                Add
+                {t("Add")}
               </button>
             </div>
-            <p className="mt-1 text-xs text-muted">Exams are linked to your course with the same name.</p>
+            <p className="mt-1 text-xs text-muted">{t("Exams are linked to your course with the same name.")}</p>
           </div>
           {msg && <p className="mt-2 text-sm">{msg}</p>}
         </div>

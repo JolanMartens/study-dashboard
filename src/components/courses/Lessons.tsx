@@ -7,6 +7,7 @@ import { LESSON_STATUSES, NEXT_LESSON_STATUS, formatLessonDate, isBehind } from 
 import type { Course, Lesson, LessonStatus } from "@/lib/types";
 import { SortableList } from "../Sortable";
 import { InlineEdit, MenuItem, Popover } from "../ui";
+import { dateLocale, t } from "@/lib/i18n";
 
 export function LessonStatusLabel({ status }: { status: LessonStatus }) {
   const s = LESSON_STATUSES.find((x) => x.id === status)!;
@@ -24,7 +25,7 @@ export function LessonStatusLabel({ status }: { status: LessonStatus }) {
 }
 
 const MONTHS = Array.from({ length: 12 }, (_, i) =>
-  new Date(2000, i, 1).toLocaleDateString("en-GB", { month: "short" }),
+  new Date(2000, i, 1).toLocaleDateString(dateLocale(), { month: "short" }),
 );
 
 /** Day and month only, or nothing. */
@@ -53,7 +54,11 @@ function LessonDate({ lesson }: { lesson: Lesson }) {
               : "text-muted opacity-0 group-hover:opacity-100"
           } hover:bg-hover`}
           title={
-            lesson.date ? (behind ? "This lesson was on this day and isn't done yet" : "Change the date") : "Add a date"
+            lesson.date
+              ? behind
+                ? t("This lesson was on this day and isn't done yet")
+                : t("Change the date")
+              : t("Add a date")
           }
         >
           {lesson.date ? formatLessonDate(lesson.date) : <CalendarDays size={13} />}
@@ -62,7 +67,7 @@ function LessonDate({ lesson }: { lesson: Lesson }) {
     >
       {(close) => (
         <div className="p-2">
-          <div className="mb-1 text-xs font-medium text-muted">Date (day and month)</div>
+          <div className="mb-1 text-xs font-medium text-muted">{t("Date (day and month)")}</div>
           <div className="flex gap-1">
             <select
               className="input py-1 text-sm"
@@ -70,7 +75,7 @@ function LessonDate({ lesson }: { lesson: Lesson }) {
               onChange={(e) => set(m || new Date().getMonth() + 1, Number(e.target.value))}
             >
               <option value="" disabled>
-                Day
+                {t("Day")}
               </option>
               {Array.from({ length: 31 }, (_, i) => (
                 <option key={i + 1} value={i + 1}>
@@ -84,7 +89,7 @@ function LessonDate({ lesson }: { lesson: Lesson }) {
               onChange={(e) => set(Number(e.target.value), d || 1)}
             >
               <option value="" disabled>
-                Month
+                {t("Month")}
               </option>
               {MONTHS.map((name, i) => (
                 <option key={i} value={i + 1}>
@@ -101,7 +106,7 @@ function LessonDate({ lesson }: { lesson: Lesson }) {
                 close();
               }}
             >
-              <X size={12} /> No date
+              <X size={12} /> {t("No date")}
             </button>
           )}
         </div>
@@ -126,7 +131,11 @@ function LessonChapters({ lesson }: { lesson: Lesson }) {
           className={`flex shrink-0 items-center gap-0.5 rounded px-1 text-xs hover:bg-hover ${
             linked.length ? "text-muted" : "text-muted opacity-0 group-hover:opacity-100"
           }`}
-          title={linked.length ? `Covers: ${linked.map((c) => c.title).join(", ")}` : "Link chapters to this lesson"}
+          title={
+            linked.length
+              ? t("Covers: {join}", { join: linked.map((c) => c.title).join(", ") })
+              : t("Link chapters to this lesson")
+          }
         >
           <Link2 size={12} />
           {linked.length > 0 && linked.length}
@@ -135,8 +144,8 @@ function LessonChapters({ lesson }: { lesson: Lesson }) {
     >
       {() => (
         <div className="max-h-72 overflow-y-auto p-2">
-          <div className="mb-1 text-xs font-medium text-muted">Chapters this lesson covers</div>
-          {list.length === 0 && <p className="py-1 text-sm text-muted">This course has no chapters yet.</p>}
+          <div className="mb-1 text-xs font-medium text-muted">{t("Chapters this lesson covers")}</div>
+          {list.length === 0 && <p className="py-1 text-sm text-muted">{t("This course has no chapters yet.")}</p>}
           {list.map((c) => {
             const on = ids.includes(c.id);
             return (
@@ -179,7 +188,7 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
         trigger={({ toggle }) => (
           <span className="flex items-center">
             <button
-              title="Click: next status · Right-click or the arrow: choose (also Ongoing)"
+              title={t("Click: next status · Right-click or the arrow: choose (also Ongoing)")}
               onClick={() => {
                 const next = NEXT_LESSON_STATUS[lesson.status];
                 update("lessons", lesson.id, {
@@ -196,8 +205,8 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
             </button>
             <button
               className="-ml-0.5 flex h-5 w-4 items-center justify-center text-muted opacity-0 group-hover:opacity-100 focus:opacity-100"
-              title="Choose a status"
-              aria-label="Choose a status"
+              title={t("Choose a status")}
+              aria-label={t("Choose a status")}
               onClick={toggle}
             >
               <ChevronDown size={12} />
@@ -230,7 +239,7 @@ export function LessonRow({ lesson, handle }: { lesson: Lesson; handle?: React.R
       <LessonDate lesson={lesson} />
       <button
         className="icon-btn opacity-0 group-hover:opacity-100"
-        title="Delete lesson"
+        title={t("Delete lesson")}
         onClick={() => remove("lessons", lesson.id)}
       >
         <Trash2 size={13} />
@@ -245,7 +254,7 @@ export function LessonList({ course }: { course: Course }) {
   const [draft, setDraft] = useState("");
 
   const add = () => {
-    const title = draft.trim() || `Lesson ${list.length + 1}`;
+    const title = draft.trim() || t("Lesson {v}", { v: list.length + 1 });
     insert("lessons", { course_id: course.id, title, status: "todo", date: null, sort: nextSort(list) });
     setDraft("");
   };
@@ -261,7 +270,7 @@ export function LessonList({ course }: { course: Course }) {
         <Plus size={14} />
         <input
           className="w-full bg-transparent outline-none placeholder:text-muted"
-          placeholder={`Add lesson… (Enter adds "Lesson ${list.length + 1}")`}
+          placeholder={t('Add lesson… (Enter adds "Lesson {v}")', { v: list.length + 1 })}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -280,9 +289,9 @@ export function BehindBadge({ course }: { course: Course }) {
     <span
       className="shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-5"
       style={{ background: "var(--st-todo-bg)", color: "var(--st-todo-fg)" }}
-      title={`${n} ${n === 1 ? "lesson" : "lessons"} already given and not done yet`}
+      title={t("{n} {v} already given and not done yet", { n: n, v: n === 1 ? t("lesson") : t("lessons") })}
     >
-      {n} behind
+      {t("{n} behind", { n: n })}
     </span>
   );
 }

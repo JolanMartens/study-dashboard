@@ -14,6 +14,7 @@ import { tracksLessons, useCourseTab } from "@/lib/lessons";
 import { advTime, chapterEst, progressInTime, shortHours, studiedByChapter, timeSplit } from "@/lib/chapterTime";
 import { formatMinutes } from "@/lib/stats";
 import { EstPicker } from "../planner/SportDialog";
+import { t } from "@/lib/i18n";
 
 export function ChapterStatusLabel({ status }: { status: ChapterStatus }) {
   const label = CHAPTER_STATUSES.find((s) => s.id === status)!.label;
@@ -56,7 +57,7 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
         width={150}
         trigger={({ toggle }) => (
           <button
-            title="Click: next status · Right-click: choose"
+            title={t("Click: next status · Right-click: choose")}
             onClick={(e) => setStatus(NEXT_CHAPTER_STATUS[chapter.status], e.currentTarget)}
             onContextMenu={(e) => {
               e.preventDefault();
@@ -88,7 +89,10 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
       {inLessons.length > 0 && (
         <span
           className="flex shrink-0 items-center gap-0.5 text-xs text-muted"
-          title={`In ${inLessons.length === 1 ? "lesson" : "lessons"}: ${inLessons.map((l) => l.title).join(", ")}`}
+          title={t("In {v}: {join}", {
+            v: inLessons.length === 1 ? t("lesson") : t("lessons"),
+            join: inLessons.map((l) => l.title).join(", "),
+          })}
         >
           <Link2 size={12} />
           {inLessons.length}
@@ -97,7 +101,7 @@ export function ChapterRow({ chapter, handle }: { chapter: Chapter; handle?: Rea
       {advTime(profile) && <ChapterEstButton chapter={chapter} />}
       <button
         className="icon-btn opacity-0 group-hover:opacity-100"
-        title="Delete chapter"
+        title={t("Delete chapter")}
         onClick={() => remove("chapters", chapter.id)}
       >
         <Trash2 size={13} />
@@ -133,8 +137,11 @@ function ChapterEstButton({ chapter }: { chapter: Chapter }) {
           onClick={toggle}
           title={
             est
-              ? `${formatMinutes(studied)} studied of about ${formatMinutes(est)} (click to change)`
-              : "Set how long this chapter takes"
+              ? t("{formatMinutes} studied of about {formatMinutes2} (click to change)", {
+                  formatMinutes: formatMinutes(studied),
+                  formatMinutes2: formatMinutes(est),
+                })
+              : t("Set how long this chapter takes")
           }
           className={`flex shrink-0 items-center gap-0.5 rounded px-1 text-xs tabular-nums text-muted hover:bg-hover hover:text-text ${
             label || open ? "" : "opacity-0 group-hover:opacity-100 focus:opacity-100"
@@ -148,7 +155,7 @@ function ChapterEstButton({ chapter }: { chapter: Chapter }) {
       {() => (
         <div className="flex flex-col gap-3 p-2.5 text-xs">
           <div>
-            <div className="mb-1 font-medium text-text">Time to get it ready</div>
+            <div className="mb-1 font-medium text-text">{t("Time to get it ready")}</div>
             <EstPicker
               compact
               choices={READY_CHOICES}
@@ -158,7 +165,7 @@ function ChapterEstButton({ chapter }: { chapter: Chapter }) {
           </div>
           <div>
             <div className="mb-1 font-medium text-text">
-              Extra time to master it <span className="font-normal text-muted">optional</span>
+              {t("Extra time to master it")} <span className="font-normal text-muted">{t("optional")}</span>
             </div>
             <EstPicker
               compact
@@ -170,11 +177,15 @@ function ChapterEstButton({ chapter }: { chapter: Chapter }) {
           <p className="border-t border-line pt-2 text-muted">
             {studied ? (
               <>
-                <span className="font-medium text-text">{formatMinutes(studied)}</span> studied so far
-                {est ? `, of about ${formatMinutes(est)}` : ""}.
+                <span className="font-medium text-text">{formatMinutes(studied)}</span>{" "}
+                {t("studied so far{v}.", {
+                  v: est ? t(", of about {formatMinutes}", { formatMinutes: formatMinutes(est) }) : "",
+                })}
               </>
             ) : (
-              "Time counts by itself when you start a timer on this chapter in My Day, or work on it in a study room."
+              t(
+                "Time counts by itself when you start a timer on this chapter in My Day, or work on it in a study room.",
+              )
             )}
           </p>
         </div>
@@ -211,7 +222,7 @@ export function ChapterList({ course }: { course: Course }) {
         <Plus size={14} />
         <input
           className="w-full bg-transparent outline-none placeholder:text-muted"
-          placeholder="Add chapter…"
+          placeholder={t("Add chapter…")}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -239,7 +250,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
         {handle && <span className="-ml-1.5 flex">{handle}</span>}
         <button
           className="icon-btn -ml-1 h-6 w-6"
-          title={course.collapsed ? "Expand" : "Collapse"}
+          title={course.collapsed ? t("Expand") : t("Collapse")}
           aria-expanded={!course.collapsed}
           onClick={() => update("courses", course.id, { collapsed: !course.collapsed })}
         >
@@ -249,12 +260,12 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
         <h3 className="min-w-0 flex-1 truncate font-semibold">{course.name}</h3>
         {withLessons && <BehindBadge course={course} />}
         {showing === "lessons" && lessonList.length > 0 && (
-          <span className="text-xs text-muted" title="Lessons done / total">
+          <span className="text-xs text-muted" title={t("Lessons done / total")}>
             {lessonsDone}/{lessonList.length}
           </span>
         )}
         {showing === "chapters" && list.length > 0 && !advTime(profile) && (
-          <span className="text-xs text-muted" title="Ready or mastered / total">
+          <span className="text-xs text-muted" title={t("Ready or mastered / total")}>
             {readyOrBetter}/{list.length}
             {mastered > 0 && ` · ${mastered}★`}
           </span>
@@ -272,7 +283,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
         {!course.collapsed && (
           <button
             className={`icon-btn ${course.note ? "text-text" : ""}`}
-            title={course.note ? "Show note" : "Add a note"}
+            title={course.note ? t("Show note") : t("Add a note")}
             onClick={() => setShowNote((s) => !s)}
           >
             <NotebookPen size={15} />
@@ -291,7 +302,7 @@ export function CourseCard({ course, handle }: { course: Course; handle?: React.
           {showNote && (
             <textarea
               className="input mb-3 min-h-[80px] text-sm"
-              placeholder="Notes for this course: exam info, links, reminders…"
+              placeholder={t("Notes for this course: exam info, links, reminders…")}
               defaultValue={course.note}
               onBlur={(e) => e.target.value !== course.note && update("courses", course.id, { note: e.target.value })}
             />
@@ -339,17 +350,17 @@ export function ChapterLessonTabs({
     <>
       {withLessons && (
         <div className="mb-2 flex items-center rounded-lg bg-hover p-0.5 text-xs font-medium" role="tablist">
-          {(["chapters", "lessons"] as const).map((t) => (
+          {(["chapters", "lessons"] as const).map((tab) => (
             <button
-              key={t}
+              key={tab}
               role="tab"
-              aria-selected={showing === t}
-              onClick={() => setTab(t)}
+              aria-selected={showing === tab}
+              onClick={() => setTab(tab)}
               className={`flex-1 rounded-md py-1 capitalize transition-colors ${
-                showing === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                showing === tab ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
               }`}
             >
-              {t}
+              {t(tab)}
             </button>
           ))}
           {/* Pin: always open this course on the list you're looking at. */}
@@ -358,8 +369,8 @@ export function ChapterLessonTabs({
             aria-pressed={course.pin_tab === showing}
             title={
               course.pin_tab === showing
-                ? `Pinned to ${showing}. Click to follow the dashboard switch again`
-                : `Always open this course on ${showing}`
+                ? t("Pinned to {showing}. Click to follow the dashboard switch again", { showing: t(showing) })
+                : t("Always open this course on {showing}", { showing: t(showing) })
             }
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
               course.pin_tab ? "text-accent" : "text-muted/60 hover:text-text"
@@ -395,25 +406,31 @@ function CardCount({
   studied: Map<string, number>;
   onSwitch: () => void;
 }) {
-  const t = inTime ? timeSplit(chapters, studied) : null;
-  const done = t ? t.mastered + t.ready + t.active : 0;
+  const tk = inTime ? timeSplit(chapters, studied) : null;
+  const done = tk ? tk.mastered + tk.ready + tk.active : 0;
   return (
     <button
       onClick={onSwitch}
       className="rounded px-1 text-xs tabular-nums text-muted hover:bg-hover hover:text-text"
       title={
-        t
-          ? `About ${formatMinutes(done)} of ${formatMinutes(t.total)} done${
-              t.missing ? ` (${t.missing} ${t.missing === 1 ? "chapter has" : "chapters have"} no estimate)` : ""
-            }. Click to show chapters`
-          : "Ready or mastered / total. Click to show estimated time"
+        tk
+          ? t("About {formatMinutes} of {formatMinutes2} done{v}. Click to show chapters", {
+              formatMinutes: formatMinutes(done),
+              formatMinutes2: formatMinutes(tk.total),
+              v: tk.missing
+                ? tk.missing === 1
+                  ? t(" (1 chapter has no estimate)")
+                  : t(" ({missing} chapters have no estimate)", { missing: tk.missing })
+                : "",
+            })
+          : t("Ready or mastered / total. Click to show estimated time")
       }
     >
-      {t ? (
-        t.total ? (
+      {tk ? (
+        tk.total ? (
           <>
             <Clock size={11} className="mr-0.5 inline align-[-1px]" />
-            {shortHours(done)}/{shortHours(t.total)}
+            {shortHours(done)}/{shortHours(tk.total)}
           </>
         ) : (
           <>
@@ -433,7 +450,7 @@ function CardCount({
 /** A thin bar split by chapter status, shown on a folded course card. In time mode, by estimated time. */
 function MiniProgress({ chapters, time }: { chapters: Chapter[]; time?: ReturnType<typeof timeSplit> | null }) {
   return (
-    <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Chapter progress">
+    <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t("Chapter progress")}>
       {CHAPTER_STATUSES.map((s) => {
         const n = time ? time[s.id] : chapters.filter((c) => c.status === s.id).length;
         return n ? (

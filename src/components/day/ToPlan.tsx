@@ -9,6 +9,7 @@ import { formatLessonDate, isBehind, tracksLessons } from "@/lib/lessons";
 import type { Course } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { Help } from "@/components/ui";
+import { dateLocale, t } from "@/lib/i18n";
 
 /** Drag ids for things that aren't blocks yet. */
 export const LESSON_DRAG = "lesson:";
@@ -59,19 +60,19 @@ export function ToPlan() {
   return (
     <aside className="flex flex-col gap-4">
       <div className="flex items-center gap-1 text-sm font-semibold">
-        To plan
-        <Help more="Things you've already put on the planner from today on don't show up here.">
-          Drag a lesson or task onto a day to plan it.
+        {t("To plan")}
+        <Help more={t("Things you've already put on the planner from today on don't show up here.")}>
+          {t("Drag a lesson or task onto a day to plan it.")}
         </Help>
       </div>
-      <Section title="Lessons behind" items={behind} empty="You're up to date with your lessons." />
-      <Section title="Open tasks" items={open} empty="No open tasks." />
+      <Section title={t("Lessons behind")} items={behind} empty={t("You're up to date with your lessons.")} />
+      <Section title={t("Open tasks")} items={open} empty={t("No open tasks.")} />
       <div className="border-t border-line pt-3">
         <div className="mb-1 flex items-center gap-1 text-xs font-medium text-muted">
-          Quick add
-          <Help>Drag onto a day, then fill in what you&apos;ll do. Sport never counts toward your study stats.</Help>
+          {t("Quick add")}
+          <Help>{t("Drag onto a day, then fill in what you'll do. Sport never counts toward your study stats.")}</Help>
         </div>
-        <DragItem entry={{ id: SPORT_DRAG, title: "Add sport", icon: "tabler:run:green", meta: "drag" }} />
+        <DragItem entry={{ id: SPORT_DRAG, title: t("Add sport"), icon: "tabler:run:green", meta: "drag" }} />
       </div>
     </aside>
   );
@@ -102,7 +103,7 @@ function Section({ title, items, empty }: { title: string; items: Entry[]; empty
             ))}
             {items.length > SHOWN && (
               <button className="px-1 text-left text-xs text-muted hover:text-text" onClick={() => setAll((a) => !a)}>
-                {all ? "Show less" : `Show ${items.length - SHOWN} more`}
+                {all ? t("Show less") : t("Show {v} more", { v: items.length - SHOWN })}
               </button>
             )}
           </div>
@@ -156,7 +157,7 @@ export function ToPlanCard({ entry, lifted }: { entry: Entry; lifted?: boolean }
 export function useToPlanEntry(id: string | null): Entry | null {
   const { lessons, tasks, courses } = useData();
   if (!id) return null;
-  if (id === SPORT_DRAG) return { id, title: "Add sport", icon: "tabler:run:green", meta: "" };
+  if (id === SPORT_DRAG) return { id, title: t("Add sport"), icon: "tabler:run:green", meta: "" };
   if (id.startsWith(LESSON_DRAG)) {
     const l = lessons.find((x) => x.id === id.slice(LESSON_DRAG.length));
     return l ? { id, title: l.title, course: courses.find((c) => c.id === l.course_id), meta: "", late: false } : null;
@@ -169,7 +170,7 @@ export function useToPlanEntry(id: string | null): Entry | null {
 }
 
 function dueLabel(due: string, today: string) {
-  if (due < today) return "Overdue";
-  if (due === today) return "Today";
-  return new Date(due + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  if (due < today) return t("Overdue");
+  if (due === today) return t("Today");
+  return new Date(due + "T12:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }

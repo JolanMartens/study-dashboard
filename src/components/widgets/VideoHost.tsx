@@ -17,6 +17,7 @@ import { useEffect, useRef, useSyncExternalStore } from "react";
 import { Music, Pause, Play, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import type { WidgetConfigs } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 export type PlayerKind = "youtube" | "spotify";
 
@@ -213,7 +214,10 @@ function SpotifyFrame({
       className="fixed top-0 left-0 z-[1] block overflow-hidden rounded-xl print:hidden"
       style={{ transform: "translate(-10000px, 0)", width: 320, height: 152, opacity: 0 }}
     >
-      <div ref={inner} className="h-full w-full [&_iframe]:block [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0" />
+      <div
+        ref={inner}
+        className="h-full w-full [&_iframe]:block [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0"
+      />
     </div>
   );
 }
@@ -327,23 +331,23 @@ export function VideoHost() {
             }}
           />
         ) : (
-        <iframe
-          key={`${p.id}:${p.src}`}
-          ref={(el) => {
-            if (el) frames.current.set(p.id, el);
-            else frames.current.delete(p.id);
-          }}
-          src={withApi(p.src)}
-          title={p.title}
-          className="fixed top-0 left-0 z-[1] block border-0 print:hidden"
-          style={{ transform: "translate(-10000px, 0)", width: 320, height: 180, opacity: 0 }}
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          allowFullScreen
-          sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
-          referrerPolicy="strict-origin-when-cross-origin"
-          // Ask YouTube to send us its state changes.
-          onLoad={(e) => post(e.currentTarget, { event: "listening", id: p.id })}
-        />
+          <iframe
+            key={`${p.id}:${p.src}`}
+            ref={(el) => {
+              if (el) frames.current.set(p.id, el);
+              else frames.current.delete(p.id);
+            }}
+            src={withApi(p.src)}
+            title={p.title}
+            className="fixed top-0 left-0 z-[1] block border-0 print:hidden"
+            style={{ transform: "translate(-10000px, 0)", width: 320, height: 180, opacity: 0 }}
+            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+            allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
+            referrerPolicy="strict-origin-when-cross-origin"
+            // Ask YouTube to send us its state changes.
+            onLoad={(e) => post(e.currentTarget, { event: "listening", id: p.id })}
+          />
         ),
       )}
       {background.length > 0 && (
@@ -371,8 +375,8 @@ export function VideoHost() {
                         playing ? "pauseVideo" : "playVideo",
                       );
                   }}
-                  aria-label={playing ? "Pause" : "Play"}
-                  title={playing ? "Pause" : "Play"}
+                  aria-label={playing ? t("Pause") : t("Play")}
+                  title={playing ? t("Pause") : t("Play")}
                 >
                   {playing ? <Pause size={14} /> : <Play size={14} />}
                 </button>
@@ -382,8 +386,8 @@ export function VideoHost() {
                     players = players.filter((x) => x.id !== p.id);
                     emit();
                   }}
-                  aria-label="Stop"
-                  title="Stop"
+                  aria-label={t("Stop")}
+                  title={t("Stop")}
                 >
                   <X size={14} />
                 </button>

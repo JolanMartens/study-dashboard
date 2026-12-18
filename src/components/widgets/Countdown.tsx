@@ -8,6 +8,7 @@ import { parseISO } from "@/lib/dates";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field, Popover } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
+import { dateLocale, t, tx } from "@/lib/i18n";
 
 const DAY = 86400000;
 type Cfg = WidgetConfigs["countdown"];
@@ -43,7 +44,7 @@ export function CountdownView({ title, start, end, cfg }: { title?: string; star
   const nWeeks = Math.ceil(totalDays / 7);
   const elapsedDays = elapsed / DAY;
 
-  const fmt = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  const fmt = (t: number) => new Date(t).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
   const muted = cfg.label ?? `color-mix(in srgb, ${color} 75%, transparent)`;
   const track = cfg.track ?? `color-mix(in srgb, ${cfg.bar ?? color} 28%, transparent)`;
   const bar = cfg.bar ?? color;
@@ -63,13 +64,13 @@ export function CountdownView({ title, start, end, cfg }: { title?: string; star
         <div className="flex items-end gap-1.5">
           <div className="text-[64px] font-bold leading-none tabular-nums">{String(weeks).padStart(2, "0")}</div>
           <div className="pb-1.5 text-[13px] leading-none" style={{ color: muted }}>
-            weeks
+            {t("weeks")}
           </div>
         </div>
         <div className="flex items-end gap-1.5">
           <div className="text-[64px] font-bold leading-none tabular-nums">{String(days).padStart(2, "0")}</div>
           <div className="pb-1.5 text-[13px] leading-none" style={{ color: muted }}>
-            days
+            {t("days")}
           </div>
         </div>
       </div>
@@ -108,25 +109,25 @@ export function CountdownView({ title, start, end, cfg }: { title?: string; star
 
 /** Theme colors: stored as CSS variables, so they change with the theme. */
 const THEME_COLORS: { label: string; value: string }[] = [
-  { label: "Accent", value: "var(--accent)" },
-  { label: "Accent text", value: "var(--accent-fg)" },
-  { label: "Card", value: "var(--surface)" },
-  { label: "Page", value: "var(--bg)" },
-  { label: "Soft", value: "var(--hover)" },
-  { label: "Line", value: "var(--line)" },
-  { label: "Text", value: "var(--text)" },
-  { label: "Muted text", value: "var(--muted)" },
-  { label: "Red", value: "var(--st-todo)" },
-  { label: "Blue", value: "var(--st-active)" },
-  { label: "Green", value: "var(--st-ready)" },
-  { label: "Gold", value: "var(--st-mastered)" },
+  { label: t("Accent"), value: "var(--accent)" },
+  { label: t("Accent text"), value: "var(--accent-fg)" },
+  { label: t("Card"), value: "var(--surface)" },
+  { label: t("Page"), value: "var(--bg)" },
+  { label: t("Soft"), value: "var(--hover)" },
+  { label: t("Line"), value: "var(--line)" },
+  { label: t("Text"), value: "var(--text)" },
+  { label: t("Muted text"), value: "var(--muted)" },
+  { label: t("Red"), value: "var(--st-todo)" },
+  { label: t("Blue"), value: "var(--st-active)" },
+  { label: t("Green"), value: "var(--st-ready)" },
+  { label: t("Gold"), value: "var(--st-mastered)" },
 ];
 
 /** Ready-made looks. The "Theme" ones follow whatever theme you pick. */
 const PRESETS: { name: string; theme?: boolean; cfg: Partial<Cfg> }[] = [
-  { name: "Theme accent", theme: true, cfg: { bg: "var(--accent)", color: "var(--accent-fg)" } },
+  { name: t("Theme accent"), theme: true, cfg: { bg: "var(--accent)", color: "var(--accent-fg)" } },
   {
-    name: "Theme card",
+    name: t("Theme card"),
     theme: true,
     cfg: {
       bg: "var(--surface)",
@@ -138,7 +139,7 @@ const PRESETS: { name: string; theme?: boolean; cfg: Partial<Cfg> }[] = [
     },
   },
   {
-    name: "Theme soft",
+    name: t("Theme soft"),
     theme: true,
     cfg: {
       bg: "color-mix(in srgb, var(--accent) 12%, var(--surface))",
@@ -148,17 +149,17 @@ const PRESETS: { name: string; theme?: boolean; cfg: Partial<Cfg> }[] = [
     },
   },
   {
-    name: "Theme gradient",
+    name: t("Theme gradient"),
     theme: true,
     cfg: { bg: "var(--accent)", bg2: "color-mix(in srgb, var(--accent) 55%, #000)", color: "var(--accent-fg)" },
   },
-  { name: "Blue", cfg: { bg: "#3b82f6", color: "#ffffff" } },
-  { name: "White", cfg: { bg: "#ffffff", color: "#111827", border: true } },
-  { name: "Dark", cfg: { bg: "#1e293b", color: "#ffffff" } },
-  { name: "Green", cfg: { bg: "#16a34a", color: "#ffffff" } },
-  { name: "Night", cfg: { bg: "#0f172a", color: "#38bdf8" } },
-  { name: "Bordeaux", cfg: { bg: "#6d1a36", bg2: "#3b0d1d", color: "#f8e9ec", bar: "#f2b8c6" } },
-  { name: "Sunset", cfg: { bg: "#f97316", bg2: "#db2777", color: "#ffffff" } },
+  { name: t("Blue"), cfg: { bg: "#3b82f6", color: "#ffffff" } },
+  { name: t("White"), cfg: { bg: "#ffffff", color: "#111827", border: true } },
+  { name: t("Dark"), cfg: { bg: "#1e293b", color: "#ffffff" } },
+  { name: t("Green"), cfg: { bg: "#16a34a", color: "#ffffff" } },
+  { name: t("Night"), cfg: { bg: "#0f172a", color: "#38bdf8" } },
+  { name: t("Bordeaux"), cfg: { bg: "#6d1a36", bg2: "#3b0d1d", color: "#f8e9ec", bar: "#f2b8c6" } },
+  { name: t("Sunset"), cfg: { bg: "#f97316", bg2: "#db2777", color: "#ffffff" } },
 ];
 const CLEAR: Partial<Cfg> = {
   bg: undefined,
@@ -186,7 +187,13 @@ function ColorSetting({
 }) {
   const theme = THEME_COLORS.find((t) => t.value === value);
   const isHex = !!value && /^#[0-9a-f]{6}$/i.test(value);
-  const desc = !value ? (autoText ?? "Automatic") : theme ? `Theme: ${theme.label}` : isHex ? value : "Custom";
+  const desc = !value
+    ? (autoText ?? t("Automatic"))
+    : theme
+      ? t("Theme: {label}", { label: theme.label })
+      : isHex
+        ? value
+        : t("Custom");
   return (
     <div className="flex items-center gap-2 py-1">
       <span className="w-28 shrink-0 text-sm">{label}</span>
@@ -205,7 +212,7 @@ function ColorSetting({
       >
         {(close) => (
           <div className="p-2">
-            <div className="mb-1 text-xs font-medium text-muted">Theme colors (change with the theme)</div>
+            <div className="mb-1 text-xs font-medium text-muted">{t("Theme colors (change with the theme)")}</div>
             <div className="mb-2 grid grid-cols-6 gap-1">
               {THEME_COLORS.map((t) => (
                 <button
@@ -230,7 +237,7 @@ function ColorSetting({
                 value={isHex ? value : "#3b82f6"}
                 onChange={(e) => onChange(e.target.value)}
               />
-              Your own color
+              {t("Your own color")}
             </label>
             {autoText && (
               <button
@@ -266,16 +273,18 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
   })();
   return (
     <div>
-      <WidgetTitle widget={widget} label="Small title above the numbers (optional)" />
+      <WidgetTitle widget={widget} label={t("Small title above the numbers (optional)")} />
       <div className="mb-3">
-        <span className="mb-1 block text-xs font-medium text-muted">Count down to</span>
+        <span className="mb-1 block text-xs font-medium text-muted">{t("Count down to")}</span>
         <label className="mb-1 flex items-center gap-2 text-sm">
           <input type="radio" checked={target === "term"} onChange={() => set({ target: "term", useTerm: true })} />
-          The end of the selected semester ({activeTerm?.name ?? "none"}). Set its dates on the Courses page.
+          {t("The end of the selected semester ({v}). Set its dates on the Courses page.", {
+            v: activeTerm?.name ?? "none",
+          })}
         </label>
         <label className="mb-1 flex items-center gap-2 text-sm">
           <input type="radio" checked={target === "exam"} onChange={() => set({ target: "exam", useTerm: true })} />
-          An exam
+          {t("An exam")}
         </label>
         {target === "exam" && (
           <div className="mb-2 ml-6">
@@ -284,18 +293,19 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
               value={cfg.examId ?? ""}
               onChange={(e) => set({ examId: e.target.value || null })}
             >
-              <option value="">Always the next exam</option>
+              <option value="">{t("Always the next exam")}</option>
               {upcoming.map((e) => (
                 <option key={e.id} value={e.id}>
-                  {(e.title || courses.find((c) => c.id === e.course_id)?.name || "Exam") +
+                  {(e.title || courses.find((c) => c.id === e.course_id)?.name || t("Exam")) +
                     " · " +
-                    new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    new Date(e.date + "T12:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}
                 </option>
               ))}
             </select>
             <p className="mt-1 text-xs text-muted">
-              The exam&apos;s name shows as the title unless you type your own.
-              {!upcoming.length && " You have no upcoming exams yet: add them on the Exams tab."}
+              {tx("The exam's name shows as the title unless you type your own.{v}", {
+                v: !upcoming.length && t(" You have no upcoming exams yet: add them on the Exams tab."),
+              })}
             </p>
           </div>
         )}
@@ -305,11 +315,11 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
             checked={target === "custom"}
             onChange={() => set({ target: "custom", useTerm: false })}
           />
-          Custom dates
+          {t("Custom dates")}
         </label>
         {target === "custom" && (
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <Field label="First day">
+            <Field label={t("First day")}>
               <input
                 type="date"
                 className="input"
@@ -317,7 +327,7 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
                 onChange={(e) => set({ start: e.target.value })}
               />
             </Field>
-            <Field label="Last day">
+            <Field label={t("Last day")}>
               <input
                 type="date"
                 className="input"
@@ -329,7 +339,7 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
         )}
       </div>
 
-      <span className="mb-1 block text-xs font-medium text-muted">Quick styles</span>
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Quick styles")}</span>
       <div className="mb-3 flex flex-wrap gap-1.5">
         {PRESETS.map((p) => (
           <button
@@ -342,60 +352,60 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
               border: "1px solid var(--line)",
             }}
             onClick={() => set({ ...CLEAR, ...p.cfg })}
-            title={p.theme ? "Follows your theme's colors" : undefined}
+            title={p.theme ? t("Follows your theme's colors") : undefined}
           >
             {p.name}
           </button>
         ))}
       </div>
 
-      <span className="mb-1 block text-xs font-medium text-muted">Each color</span>
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Each color")}</span>
       <div className="mb-3">
         <ColorSetting
-          label="Background"
+          label={t("Background")}
           value={cfg.bg}
           fallback="#3b82f6"
           onChange={(v) => set({ bg: v ?? "#3b82f6" })}
         />
         <ColorSetting
-          label="Gradient to"
+          label={t("Gradient to")}
           value={cfg.bg2}
           fallback="transparent"
-          autoText="No gradient"
+          autoText={t("No gradient")}
           onChange={(v) => set({ bg2: v })}
         />
         <ColorSetting
-          label="Numbers"
+          label={t("Numbers")}
           value={cfg.color}
           fallback="#ffffff"
           onChange={(v) => set({ color: v ?? "#ffffff" })}
         />
         <ColorSetting
-          label="Small text"
+          label={t("Small text")}
           value={cfg.label}
           fallback={`color-mix(in srgb, ${cfg.color ?? "#fff"} 75%, transparent)`}
-          autoText="Automatic (faded numbers color)"
+          autoText={t("Automatic (faded numbers color)")}
           onChange={(v) => set({ label: v })}
         />
         <ColorSetting
-          label="Progress bar"
+          label={t("Progress bar")}
           value={cfg.bar}
           fallback={cfg.color ?? "#ffffff"}
-          autoText="Automatic (numbers color)"
+          autoText={t("Automatic (numbers color)")}
           onChange={(v) => set({ bar: v })}
         />
         <ColorSetting
-          label="Bar background"
+          label={t("Bar background")}
           value={cfg.track}
           fallback={`color-mix(in srgb, ${cfg.bar ?? cfg.color ?? "#fff"} 28%, transparent)`}
-          autoText="Automatic (faded bar color)"
+          autoText={t("Automatic (faded bar color)")}
           onChange={(v) => set({ track: v })}
         />
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-4 text-sm">
         <span className="flex items-center gap-1">
-          Bar:
+          {t("Bar:")}
           {(["weeks", "solid"] as const).map((b) => (
             <button
               key={b}
@@ -403,17 +413,17 @@ export function CountdownEditor({ widget }: { widget: Widget }) {
               onClick={() => set({ barStyle: b })}
               className={`rounded-md border px-2 py-0.5 ${(cfg.barStyle ?? "weeks") === b ? "border-accent bg-hover" : "border-line"}`}
             >
-              {b === "weeks" ? "One block per week" : "One bar"}
+              {b === "weeks" ? t("One block per week") : t("One bar")}
             </button>
           ))}
         </span>
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={!!cfg.border} onChange={(e) => set({ border: e.target.checked })} />
-          Border
+          {t("Border")}
         </label>
       </div>
 
-      <span className="mb-1 block text-xs font-medium text-muted">Preview</span>
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Preview")}</span>
       <CountdownView title={cfg.title} start={preview.start} end={preview.end} cfg={cfg} />
     </div>
   );

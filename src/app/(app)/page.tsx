@@ -11,6 +11,7 @@ import { CourseCard } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
 import { TermSelector } from "@/components/TermSelector";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
+import { t } from "@/lib/i18n";
 
 export default function DashboardPage() {
   const { activeTerm, coursesForTerm, profile, setProfile, update, reorder } = useData();
@@ -35,7 +36,7 @@ export default function DashboardPage() {
         )}
         <div className="min-w-0 flex-1">
           <div className="mb-6 flex flex-wrap items-center gap-3">
-            <h1 className="page-title text-3xl font-bold">Dashboard</h1>
+            <h1 className="page-title text-3xl font-bold">{t("Dashboard")}</h1>
             <div className="ml-auto">
               <TermSelector />
             </div>
@@ -46,9 +47,9 @@ export default function DashboardPage() {
           <section className="mt-10">
             {courses.length === 0 ? (
               <div className="card p-8 text-center text-muted">
-                No courses in {activeTerm?.name ?? "this semester"} yet.{" "}
+                {t("No courses in {v} yet.", { v: activeTerm?.name ?? t("this semester") })}
                 <Link href="/courses" className="text-accent underline">
-                  Add your courses
+                  {t("Add your courses")}
                 </Link>
               </div>
             ) : (
@@ -56,7 +57,7 @@ export default function DashboardPage() {
                 <div className="mb-3 flex items-center justify-end gap-1">
                   <button
                     className="icon-btn"
-                    title={allCollapsed ? "Expand all courses" : "Collapse all courses"}
+                    title={allCollapsed ? t("Expand all courses") : t("Collapse all courses")}
                     onClick={() => courses.forEach((c) => update("courses", c.id, { collapsed: !allCollapsed }))}
                   >
                     {allCollapsed ? <ChevronsUpDown size={15} /> : <ChevronsDownUp size={15} />}
@@ -67,19 +68,19 @@ export default function DashboardPage() {
                       <div
                         className="flex rounded-md bg-hover p-0.5 text-xs font-medium"
                         role="group"
-                        aria-label="Open courses on"
-                        title="What every course card opens on. Saved to your account."
+                        aria-label={t("Open courses on")}
+                        title={t("What every course card opens on. Saved to your account.")}
                       >
-                        {(["chapters", "lessons"] as const).map((t) => (
+                        {(["chapters", "lessons"] as const).map((tab) => (
                           <button
-                            key={t}
-                            aria-pressed={courseTab === t}
-                            onClick={() => setProfile({ course_tab: t })}
+                            key={tab}
+                            aria-pressed={courseTab === tab}
+                            onClick={() => setProfile({ course_tab: tab })}
                             className={`rounded px-2 py-1 capitalize ${
-                              courseTab === t ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
+                              courseTab === tab ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text"
                             }`}
                           >
-                            {t}
+                            {t(tab)}
                           </button>
                         ))}
                       </div>
@@ -168,7 +169,7 @@ function ResizableAside({ side, children }: { side: "left" | "right"; children: 
       <div
         onPointerDown={start}
         onDoubleClick={() => setProfile({ [key]: side === "left" ? 300 : 360 })}
-        title="Drag to resize · double-click to reset"
+        title={t("Drag to resize · double-click to reset")}
         className={`group/edge absolute inset-y-0 hidden w-4 cursor-col-resize touch-none xl:block ${
           side === "right" ? "-left-6" : "-right-6"
         }`}

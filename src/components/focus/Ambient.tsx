@@ -12,6 +12,7 @@ import {
 } from "@/lib/ambient";
 import type { SoundId } from "@/lib/ambient";
 import type { Widget, WidgetConfigs } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 const ICONS: Record<SoundId, React.ElementType> = {
   rain: CloudRain,
@@ -41,7 +42,7 @@ export function AmbientMixer({ compact = false }: { compact?: boolean }) {
         onClick={() => setAmbientPlaying(!playing)}
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
-        {playing ? "Pause sounds" : "Play sounds"}
+        {playing ? t("Pause sounds") : t("Play sounds")}
       </button>
       <div className={compact ? "grid grid-cols-2 gap-x-4 gap-y-2" : "flex flex-col gap-2"}>
         {SOUNDS.map((s) => (
@@ -56,7 +57,7 @@ export function AmbientMixer({ compact = false }: { compact?: boolean }) {
               value={volumes[s.id]}
               onChange={(e) => setAmbientVolume(s.id, Number(e.target.value))}
               className="min-w-0 flex-1 accent-[var(--accent)]"
-              aria-label={`${s.label} volume`}
+              aria-label={t("{label} volume", { label: s.label })}
             />
           </label>
         ))}
@@ -69,7 +70,7 @@ export function AmbientWidget({ widget }: { widget: Widget }) {
   const cfg = widget.config as WidgetConfigs["ambient"];
   return (
     <div className="card p-4">
-      <h3 className="mb-3 text-sm font-semibold">{cfg.title || "Focus sounds"}</h3>
+      <h3 className="mb-3 text-sm font-semibold">{cfg.title || t("Focus sounds")}</h3>
       <AmbientMixer />
     </div>
   );

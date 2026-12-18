@@ -6,6 +6,7 @@ import { CONTEXT_TYPES, PRIORITIES, TASK_STATUSES } from "@/lib/constants";
 import type { Priority, Task, TaskStatus } from "@/lib/types";
 import { MenuItem, MenuLabel, Popover, Tag } from "../ui";
 import { Icon } from "../Icon";
+import { t } from "@/lib/i18n";
 
 export function StatusPicker({ value, onChange }: { value: TaskStatus; onChange: (s: TaskStatus) => void }) {
   const s = TASK_STATUSES.find((x) => x.id === value)!;
@@ -122,13 +123,13 @@ export function ContextPicker({
         <button
           onClick={toggle}
           className="max-w-full text-left"
-          title="Context: link this to a course or to something like Sport or a side project"
+          title={t("Context: link this to a course or to something like Sport or a side project")}
         >
           <ContextLabel
             task={task}
             empty={
               <span className="inline-flex items-center gap-1 rounded-md border border-dashed border-line px-1.5 py-0.5 text-xs text-muted hover:border-accent hover:text-text">
-                <Plus size={12} /> Add context
+                <Plus size={12} /> {t("Add context")}
               </span>
             }
           />
@@ -143,13 +144,13 @@ export function ContextPicker({
         return (
           <div className="max-h-80 overflow-y-auto">
             <p className="px-2 pt-1 pb-2 text-xs text-muted">
-              What is this for? Pick a course, or one of your own contexts like Sport, Job or a project.
+              {t("What is this for? Pick a course, or one of your own contexts like Sport, Job or a project.")}
             </p>
             <MenuItem onClick={() => pick({ context_id: null, course_id: null })}>
-              <span className="text-muted">No context</span>
+              <span className="text-muted">{t("No context")}</span>
               {!task.context_id && !task.course_id && <Check size={14} className="ml-auto" />}
             </MenuItem>
-            {termCourses.length > 0 && <MenuLabel>Courses · {activeTerm?.name}</MenuLabel>}
+            {termCourses.length > 0 && <MenuLabel>{t("Courses · {name}", { name: activeTerm?.name })}</MenuLabel>}
             {termCourses.map((c) => (
               <MenuItem
                 key={c.id}
@@ -188,8 +189,8 @@ export function ContextPicker({
               className="mt-1 block border-t border-line px-2 py-1.5 text-xs text-muted hover:text-text"
             >
               {contexts.length
-                ? "Add or edit your own contexts in Settings →"
-                : "Make your own contexts (Sport, Job…) in Settings →"}
+                ? t("Add or edit your own contexts in Settings →")
+                : t("Make your own contexts (Sport, Job…) in Settings →")}
             </a>
           </div>
         );

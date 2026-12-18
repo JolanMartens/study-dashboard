@@ -22,6 +22,7 @@ import { todayISO } from "@/lib/dates";
 import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
+import { dateLocale, t } from "@/lib/i18n";
 
 function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }; size?: number }) {
   if (p.photoURL)
@@ -82,18 +83,25 @@ export default function FriendsPage() {
     setMsg(null);
     const found = await addFriend(code);
     if (found) {
-      setMsg(`Added ${found.name}. You show up on their Friends tab too, the next time they open the app.`);
+      setMsg(
+        t("Added {name}. You show up on their Friends tab too, the next time they open the app.", { name: found.name }),
+      );
       setCode("");
-    } else setMsg("No one found with that code. Ask them to turn on sharing on their Friends page first.");
+    } else setMsg(t("No one found with that code. Ask them to turn on sharing on their Friends page first."));
   };
 
   // Removing a friend always asks first. They aren't told, and you can add them again with their code.
   const confirmRemove = async (uid: string, name: string | null) => {
-    const ok = await askConfirm(name ? `Remove ${name} from your friends?` : "Remove this friend?", {
-      body: "You'll stop seeing their progress and they won't be told. You can add them again later with their friend code.",
-      ok: "Remove",
-      danger: true,
-    });
+    const ok = await askConfirm(
+      name ? t("Remove {name} from your friends?", { name: name }) : t("Remove this friend?"),
+      {
+        body: t(
+          "You'll stop seeing their progress and they won't be told. You can add them again later with their friend code.",
+        ),
+        ok: t("Remove"),
+        danger: true,
+      },
+    );
     if (ok) removeFriend(uid);
   };
   // Friends who turned sharing off don't show as a card, so they can only be managed from this list.
@@ -101,7 +109,7 @@ export default function FriendsPage() {
 
   const me = {
     uid: user?.uid ?? "me",
-    name: "You",
+    name: t("You"),
     photoURL: user?.photoURL ?? null,
     weekMinutes: weekMinutes(sessions),
     todayMinutes: minutesOn(sessions, todayISO()),
@@ -113,14 +121,14 @@ export default function FriendsPage() {
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-6 flex items-center gap-2">
-        <h1 className="page-title text-3xl font-bold">Friends</h1>
+        <h1 className="page-title text-3xl font-bold">{t("Friends")}</h1>
         <div className="flex-1" />
         <Popover
           width={360}
           align="right"
           trigger={({ toggle, open }) => (
             <button className={`btn btn-primary text-sm ${open ? "brightness-110" : ""}`} onClick={toggle}>
-              <UserPlus size={14} /> Add friend <ChevronDown size={13} />
+              <UserPlus size={14} /> {t("Add friend")} <ChevronDown size={13} />
             </button>
           )}
         >
@@ -133,16 +141,16 @@ export default function FriendsPage() {
                   checked={sharing}
                   onChange={(e) => setProfile({ share_profile: e.target.checked })}
                 />
-                <span className="font-medium">Share my progress with friends</span>
-                <Help more="Turn it off any time and it disappears.">
-                  Friends who have your code can see your name, whether you&apos;re studying right now, your study time
-                  and streak, and how far you are with the chapters and lessons of each course. Never your tasks or
-                  notes.
+                <span className="font-medium">{t("Share my progress with friends")}</span>
+                <Help more={t("Turn it off any time and it disappears.")}>
+                  {t(
+                    "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes.",
+                  )}
                 </Help>
               </label>
               {user && (
                 <div>
-                  <div className="mb-1 text-xs text-muted">Your friend code</div>
+                  <div className="mb-1 text-xs text-muted">{t("Your friend code")}</div>
                   <div className="flex items-center gap-2 rounded-lg bg-hover px-2.5 py-1.5">
                     <code className="min-w-0 flex-1 truncate font-mono text-xs select-all">{user.uid}</code>
                     <button
@@ -153,42 +161,46 @@ export default function FriendsPage() {
                         setTimeout(() => setCopied(false), 1500);
                       }}
                     >
-                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("Copied") : t("Copy")}
                     </button>
                   </div>
                   {!sharing && (
-                    <p className="mt-1 text-xs text-muted">Turn on sharing above so friends who add you can see you.</p>
+                    <p className="mt-1 text-xs text-muted">
+                      {t("Turn on sharing above so friends who add you can see you.")}
+                    </p>
                   )}
                 </div>
               )}
               <div>
-                <div className="mb-1 text-xs text-muted">Add a friend</div>
+                <div className="mb-1 text-xs text-muted">{t("Add a friend")}</div>
                 <div className="flex gap-2">
                   <input
                     className="input py-1"
-                    placeholder="Paste their friend code"
+                    placeholder={t("Paste their friend code")}
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && add()}
                   />
                   <button className="btn btn-primary py-1" onClick={add} disabled={!code.trim()}>
-                    Add
+                    {t("Add")}
                   </button>
                 </div>
                 {msg ? (
                   <p className="mt-1.5 text-xs text-muted">{msg}</p>
                 ) : (
-                  <p className="mt-1.5 text-xs text-muted">One code is enough: they get you back automatically.</p>
+                  <p className="mt-1.5 text-xs text-muted">
+                    {t("One code is enough: they get you back automatically.")}
+                  </p>
                 )}
               </div>
               {hidden.length > 0 && (
                 <div>
-                  <div className="mb-1 text-xs text-muted">Not sharing right now</div>
+                  <div className="mb-1 text-xs text-muted">{t("Not sharing right now")}</div>
                   {hidden.map((id) => (
                     <div key={id} className="flex items-center gap-2 py-0.5">
                       <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{id}</code>
                       <button className="btn py-0.5 text-xs" onClick={() => confirmRemove(id, null)}>
-                        <UserMinus size={13} /> Remove
+                        <UserMinus size={13} /> {t("Remove")}
                       </button>
                     </div>
                   ))}
@@ -197,8 +209,8 @@ export default function FriendsPage() {
             </div>
           )}
         </Popover>
-        <button className="btn text-sm" onClick={refresh} title="Refresh">
-          <RefreshCw size={14} /> Refresh
+        <button className="btn text-sm" onClick={refresh} title={t("Refresh")}>
+          <RefreshCw size={14} /> {t("Refresh")}
         </button>
       </div>
 
@@ -207,7 +219,7 @@ export default function FriendsPage() {
       {/* Studying now */}
       {studyingNow.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-2 font-semibold">Studying right now</h2>
+          <h2 className="mb-2 font-semibold">{t("Studying right now")}</h2>
           <div className="flex flex-wrap gap-2">
             {studyingNow.map((f) => {
               // How long they've been at it since they started their Pomodoro or stopwatch.
@@ -221,8 +233,10 @@ export default function FriendsPage() {
                   <span className="text-sm">
                     <span className="font-medium">{f.name}</span>
                     <span className="block text-xs text-muted">
-                      {f.studying!.course ?? "Focusing"} ·{" "}
-                      {mins < 1 ? "just started" : `${formatMinutes(mins)} studying`}
+                      {f.studying!.course ?? t("Focusing")} ·{" "}
+                      {mins < 1
+                        ? t("just started")
+                        : t("{formatMinutes} studying", { formatMinutes: formatMinutes(mins) })}
                     </span>
                   </span>
                 </div>
@@ -235,7 +249,7 @@ export default function FriendsPage() {
       {/* Leaderboard */}
       <section className="card mb-6 p-5">
         <h2 className="mb-3 flex items-center gap-2 font-semibold">
-          <Trophy size={16} color="var(--st-mastered)" /> This week
+          <Trophy size={16} color="var(--st-mastered)" /> {t("This week")}
         </h2>
         {board.map((p, i) => (
           <div key={p.uid} className="flex items-center gap-2 border-b border-line py-2 last:border-0 sm:gap-3">
@@ -243,19 +257,21 @@ export default function FriendsPage() {
             <Avatar p={p} size={30} />
             <span className="min-w-0 flex-1">
               <span className={`block truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
-              <span className="block text-xs text-muted sm:hidden">today {formatMinutes(p.todayMinutes)}</span>
+              <span className="block text-xs text-muted sm:hidden">
+                {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
+              </span>
             </span>
-            <span className="flex items-center gap-1 text-xs text-muted" title="Streak">
+            <span className="flex items-center gap-1 text-xs text-muted" title={t("Streak")}>
               <Flame size={13} color="var(--st-mastered)" /> {p.streak}
             </span>
             <span className="hidden w-20 text-right text-xs text-muted sm:inline">
-              today {formatMinutes(p.todayMinutes)}
+              {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
             </span>
             <span className="w-16 text-right font-semibold tabular-nums sm:w-20">{formatMinutes(p.weekMinutes)}</span>
           </div>
         ))}
         {friends.length === 0 && (
-          <p className="mt-2 text-sm text-muted">Add a friend with their code to compare study time.</p>
+          <p className="mt-2 text-sm text-muted">{t("Add a friend with their code to compare study time.")}</p>
         )}
       </section>
 
@@ -284,8 +300,8 @@ function FriendMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => 
       trigger={({ toggle, open }) => (
         <button
           className={`icon-btn ${open ? "bg-hover text-text" : ""}`}
-          title="Friend options"
-          aria-label="Friend options"
+          title={t("Friend options")}
+          aria-label={t("Friend options")}
           onClick={toggle}
         >
           <MoreHorizontal size={16} />
@@ -300,7 +316,7 @@ function FriendMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => 
               close();
             }}
           >
-            <Copy size={14} /> Copy friend code
+            <Copy size={14} /> {t("Copy friend code")}
           </MenuItem>
           <MenuItem
             danger
@@ -309,7 +325,7 @@ function FriendMenu({ onCopy, onRemove }: { onCopy: () => void; onRemove: () => 
               onRemove();
             }}
           >
-            <UserMinus size={14} /> Remove friend…
+            <UserMinus size={14} /> {t("Remove friend…")}
           </MenuItem>
         </>
       )}
@@ -323,11 +339,11 @@ const DAY_MS = 86_400_000;
 function lastActive(iso: string, now: number) {
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return "";
-  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (todayISO(at) === todayISO(new Date(now))) return `Active today ${time}`;
+  const time = at.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+  if (todayISO(at) === todayISO(new Date(now))) return t("Active today {time}", { time: time });
   if (now - at.getTime() < 6 * DAY_MS)
-    return `Last active ${at.toLocaleDateString("en-GB", { weekday: "short" })} ${time}`;
-  return `Last active ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+    return t("Last active {v} {time}", { v: at.toLocaleDateString(dateLocale(), { weekday: "short" }), time: time });
+  return t("Last active {v}", { v: at.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" }) });
 }
 
 /** Whole days from today to an ISO date. */
@@ -407,7 +423,7 @@ function FriendCard({
           {studying && (
             <span
               className="absolute -right-0.5 -bottom-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)]"
-              title="Studying now"
+              title={t("Studying now")}
             />
           )}
         </span>
@@ -415,7 +431,9 @@ function FriendCard({
           <div className="truncate font-semibold">{f.name}</div>
           {studying ? (
             <div className="flex min-w-0 items-center gap-1 text-xs" style={{ color: "var(--st-ready-fg)" }}>
-              <span className="shrink-0 font-medium">{mins < 1 ? "Just started" : `${formatMinutes(mins)} studying`}</span>
+              <span className="shrink-0 font-medium">
+                {mins < 1 ? t("Just started") : t("{formatMinutes} studying", { formatMinutes: formatMinutes(mins) })}
+              </span>
               {f.studying!.course && <span className="truncate opacity-80">· {f.studying!.course}</span>}
             </div>
           ) : (
@@ -425,7 +443,7 @@ function FriendCard({
         {f.streak > 0 && (
           <span
             className="flex shrink-0 items-center gap-1 rounded-full bg-hover px-2 py-0.5 text-xs font-medium tabular-nums"
-            title={`${f.streak}-day streak`}
+            title={t("{streak}-day streak", { streak: f.streak })}
           >
             <Flame size={12} color="var(--st-mastered)" /> {f.streak}
           </span>
@@ -437,7 +455,7 @@ function FriendCard({
       {exams.length > 0 && (
         <div className="border-t border-line px-4 py-3">
           <div className="mb-1.5 flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
-            <CalendarClock size={12} /> Exams
+            <CalendarClock size={12} /> {t("Exams")}
             <span className="flex-1" />
             {next !== null && (
               <span
@@ -448,7 +466,11 @@ function FriendCard({
                     : { background: "var(--hover)" }
                 }
               >
-                {next === 0 ? "Next one today" : next === 1 ? "Next one tomorrow" : `Next in ${next} days`}
+                {next === 0
+                  ? t("Next one today")
+                  : next === 1
+                    ? t("Next one tomorrow")
+                    : t("Next in {next} days", { next: next })}
               </span>
             )}
           </div>
@@ -460,7 +482,7 @@ function FriendCard({
               return (
                 <li key={e.date + e.course + i} className="flex items-center gap-2.5 py-1 text-sm">
                   <span className="w-12 shrink-0 text-xs tabular-nums text-muted">
-                    {d.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                    {d.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}
                   </span>
                   <span className="flex min-w-0 flex-1 items-center gap-1.5">
                     {icon && <Icon value={icon} size={13} className="shrink-0 text-muted" />}
@@ -474,11 +496,8 @@ function FriendCard({
             })}
           </ul>
           {exams.length > EXAMS_SHOWN && (
-            <button
-              className="mt-1 text-xs text-muted hover:text-text"
-              onClick={() => setAllExams((v) => !v)}
-            >
-              {allExams ? "Show fewer" : `+${exams.length - EXAMS_SHOWN} more`}
+            <button className="mt-1 text-xs text-muted hover:text-text" onClick={() => setAllExams((v) => !v)}>
+              {allExams ? t("Show fewer") : t("+{v} more", { v: exams.length - EXAMS_SHOWN })}
             </button>
           )}
         </div>
@@ -486,7 +505,7 @@ function FriendCard({
 
       {/* Courses */}
       <div className="flex flex-col gap-3 border-t border-line px-4 py-3.5">
-        {f.courses.length === 0 && <p className="text-sm text-muted">No courses yet.</p>}
+        {f.courses.length === 0 && <p className="text-sm text-muted">{t("No courses yet.")}</p>}
         {f.courses.map((c) => {
           const hasChapters = c.total > 0;
           const hasLessons = !!c.lessons && c.lessons.total > 0;
@@ -501,33 +520,41 @@ function FriendCard({
                 <span className="line-clamp-2 min-w-0 flex-1 leading-snug font-medium" title={c.name}>
                   {c.name}
                 </span>
-                {complete && <Check size={14} className="mt-[3px] shrink-0" color="var(--st-ready)" aria-label="Done" />}
+                {complete && (
+                  <Check size={14} className="mt-[3px] shrink-0" color="var(--st-ready)" aria-label={t("Done")} />
+                )}
               </div>
               {hasChapters || hasLessons ? (
                 <div className="flex flex-col gap-1 pl-[22px]">
                   {hasChapters && (
                     <Metric
-                      label="Chapters"
+                      label={t("Chapters")}
                       gold={c.mastered}
                       green={c.ready}
                       total={c.total}
-                      title={`${c.mastered} mastered, ${c.ready} ready, ${c.total - c.ready - c.mastered} to do`}
+                      title={t("{mastered} mastered, {ready} ready, {v} to do", {
+                        mastered: c.mastered,
+                        ready: c.ready,
+                        v: c.total - c.ready - c.mastered,
+                      })}
                     />
                   )}
                   {hasLessons && (
                     <Metric
-                      label="Lessons"
+                      label={t("Lessons")}
                       gold={c.lessons!.reviewed}
                       green={c.lessons!.done}
                       total={c.lessons!.total}
-                      title={`${c.lessons!.reviewed} reviewed, ${c.lessons!.done} done, ${
-                        c.lessons!.total - c.lessons!.done - c.lessons!.reviewed
-                      } to go`}
+                      title={t("{reviewed} reviewed, {done} done, {v} to go", {
+                        reviewed: c.lessons!.reviewed,
+                        done: c.lessons!.done,
+                        v: c.lessons!.total - c.lessons!.done - c.lessons!.reviewed,
+                      })}
                     />
                   )}
                 </div>
               ) : (
-                <p className="pl-[22px] text-[11px] text-muted">Nothing to track yet</p>
+                <p className="pl-[22px] text-[11px] text-muted">{t("Nothing to track yet")}</p>
               )}
             </div>
           );

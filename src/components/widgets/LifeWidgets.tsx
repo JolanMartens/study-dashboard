@@ -10,6 +10,7 @@ import { ColorPicker, Field, Popover } from "../ui";
 import { IconPicker } from "../IconPicker";
 import { Icon } from "../Icon";
 import { useWidgetConfig } from "./FocusWidgets";
+import { t } from "@/lib/i18n";
 
 const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
 
@@ -49,10 +50,10 @@ export function HabitsWidget({ widget, onEdit }: { widget: Widget; onEdit: () =>
 
   return (
     <div className="card p-4">
-      <h3 className="mb-2 text-sm font-semibold">{cfg.title || "Habits"}</h3>
+      <h3 className="mb-2 text-sm font-semibold">{cfg.title || t("Habits")}</h3>
       {habits.length === 0 ? (
         <button onClick={onEdit} className="w-full py-3 text-sm text-muted">
-          <Plus size={14} className="mr-1 inline" /> Add your first habit
+          <Plus size={14} className="mr-1 inline" /> {t("Add your first habit")}
         </button>
       ) : (
         <div className="overflow-x-auto">
@@ -65,7 +66,7 @@ export function HabitsWidget({ widget, onEdit }: { widget: Widget; onEdit: () =>
                     {days <= 7 ? WEEKDAY[new Date(d + "T12:00").getDay()] : Number(d.slice(8))}
                   </th>
                 ))}
-                <th className="w-8 font-normal" title="Streak">
+                <th className="w-8 font-normal" title={t("Streak")}>
                   🔥
                 </th>
               </tr>
@@ -124,15 +125,15 @@ export function HabitsEditor({ widget }: { widget: Widget }) {
   };
   return (
     <div>
-      <Field label="Title">
+      <Field label={t("Title")}>
         <input
           className="input"
-          placeholder="Habits"
+          placeholder={t("Habits")}
           value={cfg.title ?? ""}
           onChange={(e) => set({ title: e.target.value })}
         />
       </Field>
-      <Field label="Days shown">
+      <Field label={t("Days shown")}>
         <div className="flex gap-1">
           {[5, 7, 10, 14].map((n) => (
             <button
@@ -145,7 +146,7 @@ export function HabitsEditor({ widget }: { widget: Widget }) {
           ))}
         </div>
       </Field>
-      <Field label="Habits">
+      <Field label={t("Habits")}>
         <div className="flex flex-col gap-1">
           {habits.map((h) => (
             <div key={h.id} className="flex items-center gap-2">
@@ -165,7 +166,7 @@ export function HabitsEditor({ widget }: { widget: Widget }) {
               />
               <button
                 className="icon-btn"
-                title="Remove"
+                title={t("Remove")}
                 onClick={() => setHabits(habits.filter((x) => x.id !== h.id))}
               >
                 <Trash2 size={14} />
@@ -175,18 +176,18 @@ export function HabitsEditor({ widget }: { widget: Widget }) {
           <div className="flex gap-2">
             <input
               className="input flex-1"
-              placeholder="e.g. Drink water, Read 20 min, Gym"
+              placeholder={t("e.g. Drink water, Read 20 min, Gym")}
               value={name}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && add()}
             />
             <button className="btn" onClick={add}>
-              <Plus size={14} /> Add
+              <Plus size={14} /> {t("Add")}
             </button>
           </div>
         </div>
       </Field>
-      <p className="text-xs text-muted">Click a square to tick a day. Today has a thin outline.</p>
+      <p className="text-xs text-muted">{t("Click a square to tick a day. Today has a thin outline.")}</p>
     </div>
   );
 }
@@ -199,7 +200,7 @@ function ColorDot({ value, onChange }: { value: TagColor; onChange: (c: TagColor
       trigger={({ toggle }) => (
         <button
           onClick={toggle}
-          title="Color"
+          title={t("Color")}
           className="h-6 w-6 shrink-0 rounded-full border border-line"
           style={{ background: tagFg(value) }}
         />
@@ -238,10 +239,10 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
 
   return (
     <div className="card p-4">
-      <h3 className="mb-3 text-sm font-semibold">{cfg.title || "Reading"}</h3>
+      <h3 className="mb-3 text-sm font-semibold">{cfg.title || t("Reading")}</h3>
       {reading.length === 0 && (
         <button onClick={onEdit} className="w-full py-2 text-sm text-muted">
-          <BookOpen size={14} className="mr-1 inline" /> Add the book you&apos;re reading
+          <BookOpen size={14} className="mr-1 inline" /> {t("Add the book you're reading")}
         </button>
       )}
       <div className="flex flex-col gap-3">
@@ -275,23 +276,27 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
                   />
                 </div>
                 <div className="mt-1 flex items-center gap-1 text-xs text-muted">
-                  <button className="icon-btn h-5 w-5" title="Previous page" onClick={() => setPage(b, b.page - 1)}>
+                  <button
+                    className="icon-btn h-5 w-5"
+                    title={t("Previous page")}
+                    onClick={() => setPage(b, b.page - 1)}
+                  >
                     <Minus size={12} />
                   </button>
                   <span className="tabular-nums">
-                    p.{" "}
+                    {t("p.")}{" "}
                     <input
                       key={b.page}
                       className="w-10 rounded bg-transparent text-center tabular-nums outline-none hover:bg-hover focus:bg-hover"
                       defaultValue={b.page}
                       inputMode="numeric"
-                      aria-label="Current page"
+                      aria-label={t("Current page")}
                       onBlur={(e) => setPage(b, Number(e.target.value) || 0)}
                       onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
                     />
                     {b.total > 0 && ` / ${b.total}`}
                   </span>
-                  <button className="icon-btn h-5 w-5" title="Next page" onClick={() => setPage(b, b.page + 1)}>
+                  <button className="icon-btn h-5 w-5" title={t("Next page")} onClick={() => setPage(b, b.page + 1)}>
                     <Plus size={12} />
                   </button>
                   <span className="ml-auto">
@@ -305,7 +310,7 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
                           })
                         }
                       >
-                        Mark finished
+                        {t("Mark finished")}
                       </button>
                     ) : (
                       b.total > 0 && `${Math.round(pct)}%`
@@ -321,7 +326,7 @@ export function ReadingWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
         <div className="mt-3 border-t border-line pt-2">
           <button className="flex items-center gap-1 text-xs text-muted" onClick={() => setShowDone((s) => !s)}>
             {showDone ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-            {finished.length} finished
+            {t("{length} finished", { length: finished.length })}
           </button>
           {showDone && (
             <ul className="mt-1 flex flex-col gap-0.5 text-xs">
@@ -367,15 +372,15 @@ export function ReadingEditor({ widget }: { widget: Widget }) {
   };
   return (
     <div>
-      <Field label="Title">
+      <Field label={t("Title")}>
         <input
           className="input"
-          placeholder="Reading"
+          placeholder={t("Reading")}
           value={cfg.title ?? ""}
           onChange={(e) => set({ title: e.target.value })}
         />
       </Field>
-      <Field label="Books">
+      <Field label={t("Books")}>
         <div className="flex flex-col gap-1">
           {books.map((b) => (
             <div key={b.id} className="flex items-center gap-2">
@@ -389,7 +394,7 @@ export function ReadingEditor({ widget }: { widget: Widget }) {
                 className="input w-20 py-1"
                 type="number"
                 min={0}
-                title="Total pages"
+                title={t("Total pages")}
                 value={b.total || ""}
                 placeholder="pages"
                 onChange={(e) =>
@@ -403,10 +408,14 @@ export function ReadingEditor({ widget }: { widget: Widget }) {
                 value={b.status}
                 onChange={(e) => patch(b.id, { status: e.target.value as Book["status"] })}
               >
-                <option value="reading">Reading</option>
-                <option value="finished">Finished</option>
+                <option value="reading">{t("Reading")}</option>
+                <option value="finished">{t("Finished")}</option>
               </select>
-              <button className="icon-btn" title="Remove" onClick={() => setBooks(books.filter((x) => x.id !== b.id))}>
+              <button
+                className="icon-btn"
+                title={t("Remove")}
+                onClick={() => setBooks(books.filter((x) => x.id !== b.id))}
+              >
                 <Trash2 size={14} />
               </button>
             </div>
@@ -416,14 +425,14 @@ export function ReadingEditor({ widget }: { widget: Widget }) {
       <div className="mb-2 grid grid-cols-[1fr_1fr_90px_auto] gap-2">
         <input
           className="input"
-          placeholder="Book title"
+          placeholder={t("Book title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
         <input
           className="input"
-          placeholder="Author (optional)"
+          placeholder={t("Author (optional)")}
           value={author}
           onChange={(e) => setAuthor(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -432,16 +441,16 @@ export function ReadingEditor({ widget }: { widget: Widget }) {
           className="input"
           type="number"
           min={0}
-          placeholder="Pages"
+          placeholder={t("Pages")}
           value={total}
           onChange={(e) => setTotal(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
         />
         <button className="btn" onClick={add}>
-          <Plus size={14} /> Add
+          <Plus size={14} /> {t("Add")}
         </button>
       </div>
-      <p className="text-xs text-muted">Update your page with + and −, or click the page number and type it.</p>
+      <p className="text-xs text-muted">{t("Update your page with + and −, or click the page number and type it.")}</p>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { Icon } from "../Icon";
 import { useData } from "@/lib/data";
 import { advTime, progressInTime, shortHours, studiedByChapter, timeSplit } from "@/lib/chapterTime";
 import { formatMinutes } from "@/lib/stats";
+import { t } from "@/lib/i18n";
 
 export type ProgressShow = "chapters" | "lessons" | "both";
 
@@ -88,8 +89,8 @@ export function ProgressChart({
     <div className="flex rounded-md border border-line p-px">
       {(
         [
-          [false, "Chapters"],
-          [true, "Time"],
+          [false, t("Chapters")],
+          [true, t("Time")],
         ] as const
       ).map(([t, label]) => (
         <button
@@ -104,11 +105,12 @@ export function ProgressChart({
     </div>
   );
 
-  if (!rows.length) return <p className="py-6 text-center text-sm text-muted">No courses in this semester yet.</p>;
+  if (!rows.length)
+    return <p className="py-6 text-center text-sm text-muted">{t("No courses in this semester yet.")}</p>;
 
   const legend = (kind: Bar["kind"]) => (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      {both && <span className="font-medium text-text capitalize">{kind}</span>}
+      {both && <span className="font-medium text-text capitalize">{t(kind)}</span>}
       {[...segsOf(kind)].reverse().map((s) => (
         <span key={s.key} className="flex items-center gap-1">
           <span className="h-2.5 w-2.5 rounded-sm" style={{ background: s.color }} />
@@ -129,19 +131,22 @@ export function ProgressChart({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           {unitSwitch}
           <button className="underline-offset-2 hover:underline" onClick={() => setShowTable((t) => !t)}>
-            {showTable ? "Chart" : "Table"}
+            {showTable ? t("Chart") : t("Table")}
           </button>
         </div>
       </div>
       {inTime && (
         <p className="-mt-1 mb-2 text-[11px] text-muted">
           {missing
-            ? `Estimated hours per course. ${missing} ${missing === 1 ? "chapter has" : "chapters have"} no time estimate yet (the clock on a chapter).`
-            : "Estimated hours per course. Active counts the time you studied on a chapter."}
+            ? t("Estimated hours per course. {missing} {v} no time estimate yet (the clock on a chapter).", {
+                missing: missing,
+                v: missing === 1 ? t("chapter has") : t("chapters have"),
+              })
+            : t("Estimated hours per course. Active counts the time you studied on a chapter.")}
         </p>
       )}
       {both && !showTable && (
-        <p className="-mt-1 mb-2 text-[11px] text-muted">Left bar: chapters. Right bar (striped): lessons.</p>
+        <p className="-mt-1 mb-2 text-[11px] text-muted">{t("Left bar: chapters. Right bar (striped): lessons.")}</p>
       )}
 
       {showTable ? (
@@ -149,7 +154,7 @@ export function ProgressChart({
           <table key={kind} className="mb-3 w-full text-xs">
             <thead className="text-muted">
               <tr>
-                <th className="py-1 text-left font-normal capitalize">{both ? kind : "Course"}</th>
+                <th className="py-1 text-left font-normal capitalize">{both ? t(kind) : t("Course")}</th>
                 {[...segsOf(kind)].reverse().map((s) => (
                   <th key={s.key} className="py-1 text-right font-normal">
                     {s.label}

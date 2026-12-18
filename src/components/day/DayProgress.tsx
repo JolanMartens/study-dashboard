@@ -4,14 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import type { TagColor } from "@/lib/types";
 import { tagFg } from "@/lib/constants";
 import { Animal, Fish, type AnimalKind } from "./Bunny";
+import { t } from "@/lib/i18n";
 
 export type ProgressStyle = "simple" | "segments" | "liquid" | "stack" | "bunny";
 export const PROGRESS_STYLES: { id: ProgressStyle; label: string }[] = [
-  { id: "simple", label: "Simple bar" },
-  { id: "segments", label: "Segments" },
-  { id: "liquid", label: "Liquid" },
-  { id: "stack", label: "Course colors" },
-  { id: "bunny", label: "Animal" },
+  { id: "simple", label: t("Simple bar") },
+  { id: "segments", label: t("Segments") },
+  { id: "liquid", label: t("Liquid") },
+  { id: "stack", label: t("Course colors") },
+  { id: "bunny", label: t("Animal") },
 ];
 
 export interface ProgressItem {

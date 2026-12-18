@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useData } from "@/lib/data";
 import type { Widget } from "@/lib/types";
 import { Field } from "../ui";
+import { t } from "@/lib/i18n";
 
 /**
  * The title field of a widget editor. It saves as you type (saves are bundled, so that's still one write),
@@ -13,7 +14,7 @@ export function WidgetTitle({
   widget,
   placeholder,
   onEnter,
-  label = "Title",
+  label = t("Title"),
 }: {
   widget: Widget;
   placeholder?: string;

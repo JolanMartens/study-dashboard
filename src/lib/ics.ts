@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 /**
  * A small iCalendar (.ics) reader: enough for timetable exports such as TimeEdit,
  * Google Calendar and Outlook. It understands single events, all-day events,
@@ -184,7 +185,7 @@ export function parseICS(text: string, from: Date, to: Date): CalEvent[] {
           }
           const ev: CalEvent = {
             uid: get("UID")?.value ?? `${s.date.getTime()}-${events.length}`,
-            title: unescapeText(get("SUMMARY")?.value ?? "(no title)"),
+            title: unescapeText(get("SUMMARY")?.value ?? t("(no title)")),
             location: unescapeText(get("LOCATION")?.value ?? ""),
             description: unescapeText(get("DESCRIPTION")?.value ?? ""),
             start: s.date,

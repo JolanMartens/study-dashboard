@@ -6,6 +6,7 @@ import { getBackend, type StudyRoom } from "@/lib/backend";
 import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
 import { useSaveSession } from "@/components/focus/SessionReview";
 import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
+import { t } from "@/lib/i18n";
 
 /**
  * Study rooms: friends share one focus timer (Pomodoro) or one free timer that counts up. The room lives in the database
@@ -253,7 +254,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       code,
       (r) => {
         const prev = roomRef.current;
-        const t = Date.now();
+        const tk = Date.now();
         const a = acc.current;
         if (!prev && restore && r) {
           const s = restore;
@@ -264,7 +265,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           let ms = s.ms;
           if (counting) {
             // A focus block ends by itself; a free timer that someone stopped counts until you last had the page open.
-            const until = sameRun ? t : s.phase === "focus" ? Math.min(t, s.ends_at!) : s.at;
+            const until = sameRun ? tk : s.phase === "focus" ? Math.min(tk, s.ends_at!) : s.at;
             ms += Math.max(0, (s.phase === "focus" ? Math.min(until, s.ends_at!) : until) - s.since!);
           }
           a.ms = ms;
@@ -274,7 +275,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           if (!sameRun) flushFocus();
         }
         if (prev && (prev.phase === "focus" || prev.phase === "free") && prev.ends_at && a.since !== null) {
-          a.ms += Math.max(0, (prev.phase === "focus" ? Math.min(t, prev.ends_at) : t) - a.since);
+          a.ms += Math.max(0, (prev.phase === "focus" ? Math.min(tk, prev.ends_at) : tk) - a.since);
           a.since = null;
         }
         if (prev && r && prev.phase !== r.phase) {
@@ -284,11 +285,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           // Someone stopped the free timer: save what you studied.
           flushFocus();
         }
-        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) a.since = t;
+        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) a.since = tk;
         roomRef.current = r;
         persistAcc();
         setRoom(r);
-        setError(r ? null : "This room was closed.");
+        setError(r ? null : t("This room was closed."));
       },
       (e) => setError(e.message),
     );
@@ -303,11 +304,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     if (!code || !user) return;
     const ping = () =>
       getBackend()
-        .setRoomMember(code, user.uid, { name: user.name || "Friend", photoURL: user.photoURL, seen: Date.now() })
+        .setRoomMember(code, user.uid, { name: user.name || t("Friend"), photoURL: user.photoURL, seen: Date.now() })
         .catch(() => {});
     ping();
-    const t = setInterval(ping, HEARTBEAT_MS);
-    return () => clearInterval(t);
+    const tk = setInterval(ping, HEARTBEAT_MS);
+    return () => clearInterval(tk);
   }, [code, user]);
 
   // Tick, and move to the next phase when the time is up (only one person's write wins).
@@ -368,14 +369,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       if (!user) return;
       const c = await getBackend().createRoom({
         owner: user.uid,
-        name: (name.trim() || "Study room").slice(0, 60),
+        name: (name.trim() || t("Study room")).slice(0, 60),
         focus,
         brk,
         phase: mode === "free" ? "free" : "focus",
         ends_at: null,
         remaining: mode === "free" ? 0 : focus * 60,
         round: 0,
-        members: { [user.uid]: { name: user.name || "Friend", photoURL: user.photoURL, seen: Date.now() } },
+        members: { [user.uid]: { name: user.name || t("Friend"), photoURL: user.photoURL, seen: Date.now() } },
         created_at: new Date().toISOString(),
       });
       setError(null);
@@ -386,7 +387,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const c = raw.trim().toUpperCase();
       try {
         await getBackend().setRoomMember(c, user.uid, {
-          name: user.name || "Friend",
+          name: user.name || t("Friend"),
           photoURL: user.photoURL,
           seen: Date.now(),
         });
@@ -652,7 +653,7 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
       viewBox={`0 0 ${size} ${size}`}
       className="shrink-0"
       role="img"
-      aria-label={`${mm}:${ss} left`}
+      aria-label={t("{mm}:{ss} left", { mm: mm, ss: ss })}
     >
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
@@ -700,7 +701,7 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
       viewBox={`0 0 ${size} ${size}`}
       className="shrink-0"
       role="img"
-      aria-label={`${h} hours ${m} minutes`}
+      aria-label={t("{h} hours {m} minutes", { h: h, m: m })}
     >
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle

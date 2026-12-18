@@ -43,6 +43,7 @@ import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
 import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
 import { FIXED_TABS, NAV, SETTINGS, STATS } from "@/components/navItems";
+import { t, getLang, LANGUAGES, setLanguage } from "@/lib/i18n";
 
 /** What you typed in "Find a setting" (lowercase), and whether the section around a row already matches. */
 const SearchCtx = createContext<{ q: string; groupHit: boolean }>({ q: "", groupHit: false });
@@ -69,7 +70,7 @@ export default function SettingsPage() {
     // A list of sections on the left that follows you as you scroll (on phones: a row of chips at the top).
     <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-10">
       <aside className="hidden lg:block">
-        <nav className="sticky top-20 flex flex-col gap-0.5 pt-14 text-sm" aria-label="Settings sections">
+        <nav className="sticky top-20 flex flex-col gap-0.5 pt-14 text-sm" aria-label={t("Settings sections")}>
           {GROUPS.map(([id, label, GroupIcon]) => (
             <a
               key={id}
@@ -87,23 +88,23 @@ export default function SettingsPage() {
       </aside>
       <div className="min-w-0 max-w-3xl">
         <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="page-title text-3xl font-bold">Settings</h1>
+          <h1 className="page-title text-3xl font-bold">{t("Settings")}</h1>
           {/* Find a setting by name or by what it does ("snow", "rest days", "sound"). */}
           <label className="relative ml-auto w-full sm:w-64">
             <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
               className="input pl-8 pr-8"
-              placeholder="Find a setting…"
+              placeholder={t("Find a setting…")}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              aria-label="Find a setting"
+              aria-label={t("Find a setting")}
             />
             {query && (
               <button
                 className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
                 onClick={() => setQuery("")}
-                aria-label="Clear"
+                aria-label={t("Clear")}
               >
                 <X size={13} />
               </button>
@@ -112,7 +113,7 @@ export default function SettingsPage() {
         </div>
         <nav
           className="sticky top-12 z-20 -mx-4 mb-6 flex gap-1 overflow-x-auto bg-bg/90 px-4 py-2 text-sm backdrop-blur [scrollbar-width:none] lg:hidden"
-          aria-label="Settings sections"
+          aria-label={t("Settings sections")}
           data-settings-chips
         >
           {GROUPS.map(([id, label]) => (
@@ -135,21 +136,49 @@ export default function SettingsPage() {
           <div data-settings-search={q ? "" : undefined}>
             {q && (
               <p className="settings-empty mb-6 rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
-                No setting matches “{query.trim()}”. Widgets have their own settings: hover over one and click the gear.
+                {t("No setting matches “{trim}”. Widgets have their own settings: hover over one and click the gear.", {
+                  trim: query.trim(),
+                })}
               </p>
             )}
             <ProfileSection />
 
-            <Group id="appearance" title="Appearance">
+            <Group id="appearance" title={t("Appearance")}>
               <Row
-                title="Theme"
-                help="The colors of the whole app."
-                keywords="dark light mode colors christmas snow countdown days till christmas"
-                more="Your exam day color and the bunny's grass can follow the theme too."
+                title={t("Language")}
+                help={t("The language of the whole app on every device you use.")}
+                keywords="language taal dutch nederlands english engels"
+              >
+                <div className="flex flex-wrap gap-1">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.id}
+                      onClick={() => {
+                        if (l.id === getLang()) return;
+                        setProfile({ language: l.id });
+                        // Give the change a moment to save before the page reloads in the new language.
+                        setTimeout(() => setLanguage(l.id), 400);
+                      }}
+                      aria-pressed={getLang() === l.id}
+                      className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
+                        getLang() === l.id ? "border-accent bg-hover font-medium" : "border-line"
+                      }`}
+                    >
+                      <span aria-hidden>{l.flag}</span>
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </Row>
+              <Row
+                title={t("Theme")}
+                help={t("The colors of the whole app.")}
+                keywords={t("dark light mode colors christmas snow countdown days till christmas")}
+                more={t("Your exam day color and the bunny's grass can follow the theme too.")}
               >
                 {(["light", "dark"] as const).map((mode) => (
                   <div key={mode} className="mb-3 last:mb-0">
-                    <div className="mb-1.5 text-xs text-muted">{mode === "light" ? "Light" : "Dark"}</div>
+                    <div className="mb-1.5 text-xs text-muted">{mode === "light" ? t("Light") : t("Dark")}</div>
                     <div className="flex flex-wrap gap-3">
                       {THEMES.filter((t) => t.mode === mode).map((t) => (
                         <button
@@ -182,19 +211,21 @@ export default function SettingsPage() {
                     <Toggle
                       on={profile?.snow !== false}
                       onChange={(v) => setProfile({ snow: v })}
-                      label="Falling snow"
-                      hint="Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion."
+                      label={t("Falling snow")}
+                      hint={t(
+                        "Gentle snow over the app with the Christmas themes. It never gets in the way of clicks, and stays off if your device asks for less motion.",
+                      )}
                     />
                     <Toggle
                       on={profile?.xmas_countdown !== false}
                       onChange={(v) => setProfile({ xmas_countdown: v })}
-                      label="Days till Christmas in the top bar"
-                      hint="A small gift counting down the days, from 40 days before Christmas."
+                      label={t("Days till Christmas in the top bar")}
+                      hint={t("A small gift counting down the days, from 40 days before Christmas.")}
                     />
                   </div>
                 )}
               </Row>
-              <Row title="Font" keywords="serif mono typeface letters">
+              <Row title={t("Font")} keywords={t("serif mono typeface letters")}>
                 <div className="flex flex-wrap gap-3">
                   {FONTS.map((f) => {
                     const active = (profile?.font ?? "default") === f.id;
@@ -213,7 +244,11 @@ export default function SettingsPage() {
                   })}
                 </div>
               </Row>
-              <Row title="Icons" keywords="bold thick thin" help="Thin or thick lines for the icons across the app.">
+              <Row
+                title={t("Icons")}
+                keywords={t("bold thick thin")}
+                help={t("Thin or thick lines for the icons across the app.")}
+              >
                 <div className="flex gap-3">
                   {(["regular", "bold"] as const).map((w) => {
                     const active = (profile?.icon_weight ?? "regular") === w;
@@ -227,16 +262,16 @@ export default function SettingsPage() {
                           <GraduationCap size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
                           <FlaskConical size={22} strokeWidth={w === "bold" ? 2.75 : 2} />
                         </span>
-                        <span className="mt-1 text-xs capitalize text-muted">{w}</span>
+                        <span className="mt-1 text-xs capitalize text-muted">{t(w)}</span>
                       </button>
                     );
                   })}
                 </div>
               </Row>
               <Row
-                title="Density"
-                keywords="compact comfortable spacing"
-                help="Compact puts a bit less space between things, so more fits on screen."
+                title={t("Density")}
+                keywords={t("compact comfortable spacing")}
+                help={t("Compact puts a bit less space between things, so more fits on screen.")}
               >
                 <div className="flex gap-1">
                   {(["comfortable", "compact"] as const).map((d) => (
@@ -247,7 +282,7 @@ export default function SettingsPage() {
                         (profile?.density ?? "comfortable") === d ? "border-accent bg-hover font-medium" : "border-line"
                       }`}
                     >
-                      {d}
+                      {t(d)}
                     </button>
                   ))}
                 </div>
@@ -256,7 +291,7 @@ export default function SettingsPage() {
 
             <LayoutSection />
 
-            <Group id="courses" title="Courses & tasks">
+            <Group id="courses" title={t("Courses & tasks")}>
               <LessonsSection />
               <ContextsSection />
             </Group>
@@ -306,32 +341,32 @@ function ElsewhereSection() {
   const links: { href: string; title: string; text: string; keywords: string; icon: React.ElementType }[] = [
     {
       href: "/day#settings",
-      title: "My Day settings",
-      text: "Which tasks show, the progress bar style (animals too), the planner's day parts and sidebar.",
-      keywords: "bunny dachshund piggy fish reindeer grass rollover week planner progress",
+      title: t("My Day settings"),
+      text: t("Which tasks show, the progress bar style (animals too), the planner's day parts and sidebar."),
+      keywords: t("bunny dachshund piggy fish reindeer grass rollover week planner progress"),
       icon: Sun,
     },
     {
       href: "/exams#plan-settings",
-      title: "Exam plan settings",
-      text: "Parts of the day, rest days, what Auto-fill plans and the exam day color.",
-      keywords: "weekends review day morning afternoon evening chapters lessons",
+      title: t("Exam plan settings"),
+      text: t("Parts of the day, rest days, what Auto-fill plans and the exam day color."),
+      keywords: t("weekends review day morning afternoon evening chapters lessons"),
       icon: CalendarCheck,
     },
     {
       href: "/timetable#calendar-links",
-      title: "Calendar links",
-      text: "Keep your timetable in sync with TimeEdit, Google Calendar or Outlook.",
-      keywords: "ics ical feed subscribe classes",
+      title: t("Calendar links"),
+      text: t("Keep your timetable in sync with TimeEdit, Google Calendar or Outlook."),
+      keywords: t("ics ical feed subscribe classes"),
       icon: CalendarDays,
     },
   ];
   return (
     <Group
       id="elsewhere"
-      title="On other pages"
-      help="Some settings sit on the page they change."
-      more="Each widget also has its own settings: hover over it and click the gear."
+      title={t("On other pages")}
+      help={t("Some settings sit on the page they change.")}
+      more={t("Each widget also has its own settings: hover over it and click the gear.")}
     >
       {links.map(({ href, title, text, keywords, icon: LinkIcon }) => (
         <ElsewhereLink key={href} href={href} title={title} text={text} keywords={keywords} icon={LinkIcon} />
@@ -368,15 +403,15 @@ function ElsewhereLink({
 }
 
 const GROUPS = [
-  ["profile", "Profile", UserRound],
-  ["appearance", "Appearance", Palette],
-  ["dashboard", "Layout", LayoutDashboard],
-  ["courses", "Courses & tasks", BookOpen],
-  ["timer", "Timer", Timer],
-  ["plan", "Plan settings", CalendarClock],
-  ["elsewhere", "On other pages", ExternalLink],
-  ["start", "Getting started", Compass],
-  ["privacy", "Privacy", ShieldCheck],
+  ["profile", t("Profile"), UserRound],
+  ["appearance", t("Appearance"), Palette],
+  ["dashboard", t("Layout"), LayoutDashboard],
+  ["courses", t("Courses & tasks"), BookOpen],
+  ["timer", t("Timer"), Timer],
+  ["plan", t("Plan settings"), CalendarClock],
+  ["elsewhere", t("On other pages"), ExternalLink],
+  ["start", t("Getting started"), Compass],
+  ["privacy", t("Privacy"), ShieldCheck],
 ] as const;
 
 /** Your name and picture, as you and your friends see them. */
@@ -392,11 +427,11 @@ function ProfileSection() {
       // First a working copy for the crop window; the saved picture is small (stored with your settings).
       setCropping(await shrinkImage(file, 1200));
     } catch {
-      setErr("Could not read that image.");
+      setErr(t("Could not read that image."));
     }
   };
   return (
-    <Group id="profile" title="Profile">
+    <Group id="profile" title={t("Profile")}>
       {cropping && (
         <AvatarCrop
           src={cropping}
@@ -408,9 +443,9 @@ function ProfileSection() {
         />
       )}
       <Row
-        title="Name and picture"
-        keywords="profile photo avatar display name"
-        help="How you show up in the app, on the Friends tab and in study rooms."
+        title={t("Name and picture")}
+        keywords={t("profile photo avatar display name")}
+        help={t("How you show up in the app, on the Friends tab and in study rooms.")}
       >
         <div className="flex items-center gap-4">
           {user?.photoURL ? (
@@ -431,7 +466,7 @@ function ProfileSection() {
           <div className="min-w-0 flex-1">
             <input
               className="input mb-2"
-              placeholder="Your name"
+              placeholder={t("Your name")}
               defaultValue={profile?.display_name ?? user?.name ?? ""}
               maxLength={40}
               onBlur={(e) => {
@@ -442,7 +477,7 @@ function ProfileSection() {
             />
             <div className="flex flex-wrap items-center gap-2">
               <label className="btn cursor-pointer">
-                <Camera size={14} /> Change picture
+                <Camera size={14} /> {t("Change picture")}
                 <input
                   type="file"
                   accept="image/*"
@@ -455,7 +490,7 @@ function ProfileSection() {
               </label>
               {profile?.photo && (
                 <button className="btn text-muted" onClick={() => setProfile({ photo: null })}>
-                  Use my login picture
+                  {t("Use my login picture")}
                 </button>
               )}
             </div>
@@ -528,10 +563,10 @@ function LessonsSection() {
   const on = !!profile?.lessons_default;
   return (
     <Row
-      title="Lessons"
-      keywords="timetable track les"
-      help="Lessons help you keep up during the year. Chapters are what you plan for your exams."
-      more="Turn lessons on if you like to tick off each lesson after class."
+      title={t("Lessons")}
+      keywords={t("timetable track les")}
+      help={t("Lessons help you keep up during the year. Chapters are what you plan for your exams.")}
+      more={t("Turn lessons on if you like to tick off each lesson after class.")}
     >
       <Toggle
         on={on}
@@ -542,14 +577,18 @@ function LessonsSection() {
             .filter((c) => c.track_lessons != null)
             .forEach((c) => update("courses", c.id, { track_lessons: null }));
         }}
-        label="Track lessons in all my courses"
-        hint="Each course card gets a Chapters | Lessons switch. You can turn it off for one course when you edit it."
+        label={t("Track lessons in all my courses")}
+        hint={t(
+          "Each course card gets a Chapters | Lessons switch. You can turn it off for one course when you edit it.",
+        )}
       />
       <Toggle
         on={!!profile?.lessons_from_timetable}
         onChange={(v) => setProfile({ lessons_from_timetable: v })}
-        label="Fill in lessons from my timetable"
-        hint="Classes on your Timetable that belong to a course become lessons with their date, up to two weeks ahead. Lessons you delete don't come back."
+        label={t("Fill in lessons from my timetable")}
+        hint={t(
+          "Classes on your Timetable that belong to a course become lessons with their date, up to two weeks ahead. Lessons you delete don't come back.",
+        )}
       />
     </Row>
   );
@@ -574,10 +613,12 @@ function ContextsSection() {
 
   return (
     <Row
-      title="Contexts"
-      keywords="labels tags categories sport personal"
-      help="The labels you pick for a task, next to your courses. For example Personal, Chores or Lab prep."
-      more="Your courses show up automatically, so you don't need to add them here. Drag to reorder. Tasks in a Sport / exercise context can go in your planner but never count toward your study stats."
+      title={t("Contexts")}
+      keywords={t("labels tags categories sport personal")}
+      help={t("The labels you pick for a task, next to your courses. For example Personal, Chores or Lab prep.")}
+      more={t(
+        "Your courses show up automatically, so you don't need to add them here. Drag to reorder. Tasks in a Sport / exercise context can go in your planner but never count toward your study stats.",
+      )}
     >
       <SortableList
         items={contexts}
@@ -588,7 +629,7 @@ function ContextsSection() {
       <div className="flex flex-wrap gap-2 sm:flex-nowrap">
         <input
           className="input basis-full sm:basis-auto"
-          placeholder="New context name"
+          placeholder={t("New context name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && add()}
@@ -605,7 +646,7 @@ function ContextsSection() {
           ))}
         </select>
         <button className="btn btn-primary" onClick={add}>
-          <Plus size={14} /> Add
+          <Plus size={14} /> {t("Add")}
         </button>
       </div>
     </Row>
@@ -636,8 +677,8 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
         width={250}
         align="right"
         trigger={({ toggle }) => (
-          <button onClick={toggle} title="Color" className="flex h-8 items-center rounded-md px-1 hover:bg-hover">
-            <Tag color={ctx.color}>Aa</Tag>
+          <button onClick={toggle} title={t("Color")} className="flex h-8 items-center rounded-md px-1 hover:bg-hover">
+            <Tag color={ctx.color}>{t("Aa")}</Tag>
           </button>
         )}
       >
@@ -649,9 +690,9 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
       </Popover>
       <button
         className="icon-btn"
-        title="Delete"
+        title={t("Delete")}
         onClick={() =>
-          confirmDelete(`"${ctx.name}"`, "Tasks keep existing without a context.").then(
+          confirmDelete(`"${ctx.name}"`, t("Tasks keep existing without a context.")).then(
             (ok) => ok && remove("contexts", ctx.id),
           )
         }
@@ -669,31 +710,35 @@ function ContextRow({ ctx, handle }: { ctx: Context; handle: React.ReactNode }) 
 function PlanSection() {
   const { profile, setProfile } = useData();
   return (
-    <Group id="plan" title="Plan settings">
+    <Group id="plan" title={t("Plan settings")}>
       <Row
-        title="Estimated time"
-        keywords="estimate duration minutes hours planner exam plan my day how long"
-        help="Say how long a planned block will take, in My Day and the exam planner."
-        more="Turning it off hides the time picker, the little clock labels on blocks and the day totals. Times you already set are kept and come back when you turn it on again."
+        title={t("Estimated time")}
+        keywords={t("estimate duration minutes hours planner exam plan my day how long")}
+        help={t("Say how long a planned block will take, in My Day and the exam planner.")}
+        more={t(
+          "Turning it off hides the time picker, the little clock labels on blocks and the day totals. Times you already set are kept and come back when you turn it on again.",
+        )}
       >
         <Toggle
           on={profile?.plan_est !== false}
           onChange={(v) => setProfile({ plan_est: v })}
-          label="Show estimated time"
-          hint="When you add a block, and on the blocks in your plan."
+          label={t("Show estimated time")}
+          hint={t("When you add a block, and on the blocks in your plan.")}
         />
       </Row>
       <Row
-        title="Advanced time keeping"
-        keywords="advanced time keeping chapter estimate hours ready master progress time spent per chapter"
-        help="Say how long each chapter takes, and see your progress in hours instead of chapters."
-        more="Each chapter gets a small clock: set the time to get it ready and the extra time to master it. The time you study on a chapter is counted for you, from a timer started on a planned chapter or a study room session where you're working on it. Course cards and the progress widget can then switch between chapters and time, and Stats compares your estimates with the time you spent."
+        title={t("Advanced time keeping")}
+        keywords={t("advanced time keeping chapter estimate hours ready master progress time spent per chapter")}
+        help={t("Say how long each chapter takes, and see your progress in hours instead of chapters.")}
+        more={t(
+          "Each chapter gets a small clock: set the time to get it ready and the extra time to master it. The time you study on a chapter is counted for you, from a timer started on a planned chapter or a study room session where you're working on it. Course cards and the progress widget can then switch between chapters and time, and Stats compares your estimates with the time you spent.",
+        )}
       >
         <Toggle
           on={!!profile?.adv_time}
           onChange={(v) => setProfile({ adv_time: v })}
-          label="Time estimates per chapter"
-          hint="Time estimates per chapter, and progress in time."
+          label={t("Time estimates per chapter")}
+          hint={t("Time estimates per chapter, and progress in time.")}
         />
       </Row>
     </Group>
@@ -705,33 +750,39 @@ function TimerSection() {
   const { profile, setProfile } = useData();
   const review = profile?.session_review !== false;
   return (
-    <Group id="timer" title="Timer">
+    <Group id="timer" title={t("Timer")}>
       <Row
-        title="Focus timer"
-        keywords="pomodoro minutes break rounds sound"
-        help="How long a focus block and the breaks last."
-        more="The same as the settings of your focus timer widget: both change together, on the dashboard and in My Day. They also work without a focus timer widget, in focus mode (Z) and with F."
+        title={t("Focus timer")}
+        keywords={t("pomodoro minutes break rounds sound")}
+        help={t("How long a focus block and the breaks last.")}
+        more={t(
+          "The same as the settings of your focus timer widget: both change together, on the dashboard and in My Day. They also work without a focus timer widget, in focus mode (Z) and with F.",
+        )}
       >
         <PomodoroEditor compact />
       </Row>
       <Row
-        title="When a session ends"
-        keywords="efficiency rate review correct time stopwatch"
-        help="Works for the Pomodoro timer, the stopwatch and study rooms."
-        more="Forgot to pause while you ate or chatted? Take that time off before it's saved. Efficiency is your own rating of how well it went; Stats shows when you study best."
+        title={t("When a session ends")}
+        keywords={t("efficiency rate review correct time stopwatch")}
+        help={t("Works for the Pomodoro timer, the stopwatch and study rooms.")}
+        more={t(
+          "Forgot to pause while you ate or chatted? Take that time off before it's saved. Efficiency is your own rating of how well it went; Stats shows when you study best.",
+        )}
       >
         <Toggle
           on={review}
           onChange={(v) => setProfile({ session_review: v })}
-          label="Let me correct the time I studied"
-          hint="A small window shows the time the timer measured. Change it, or save it as it is. Off saves sessions straight away."
+          label={t("Let me correct the time I studied")}
+          hint={t(
+            "A small window shows the time the timer measured. Change it, or save it as it is. Off saves sessions straight away.",
+          )}
         />
         <div className={review ? "" : "pointer-events-none opacity-50"}>
           <Toggle
             on={review && profile?.session_efficiency !== false}
             onChange={(v) => setProfile({ session_efficiency: v })}
-            label="Rate my study efficiency (0-100%)"
-            hint="A red to green slider in the same window. Skip it whenever you like."
+            label={t("Rate my study efficiency (0-100%)")}
+            hint={t("A red to green slider in the same window. Skip it whenever you like.")}
           />
         </div>
       </Row>
@@ -775,43 +826,49 @@ function LayoutSection() {
   return (
     <Group
       id="dashboard"
-      title="Layout"
-      help="The top bar and how your dashboard is laid out."
-      more="Drag widgets by their grip to move them, also between sidebars and bars. Drag a widget's bottom-right corner to resize it, and a sidebar's inner edge to make it wider."
+      title={t("Layout")}
+      help={t("The top bar and how your dashboard is laid out.")}
+      more={t(
+        "Drag widgets by their grip to move them, also between sidebars and bars. Drag a widget's bottom-right corner to resize it, and a sidebar's inner edge to make it wider.",
+      )}
     >
       <TabsRow />
       <Row
-        title="Widget areas"
-        keywords="left sidebar top bar bottom bar"
-        help="Extra places for widgets, next to the right sidebar."
-        more="Turning an area off moves its widgets to the right sidebar until you turn it back on."
+        title={t("Widget areas")}
+        keywords={t("left sidebar top bar bottom bar")}
+        help={t("Extra places for widgets, next to the right sidebar.")}
+        more={t("Turning an area off moves its widgets to the right sidebar until you turn it back on.")}
       >
-        <Toggle on={!!profile?.left_bar} onChange={(v) => setProfile({ left_bar: v })} label="Left sidebar" />
+        <Toggle on={!!profile?.left_bar} onChange={(v) => setProfile({ left_bar: v })} label={t("Left sidebar")} />
         <Toggle
           on={!!profile?.top_bar}
           onChange={(v) => setProfile({ top_bar: v })}
-          label="Top bar"
-          hint="Widgets side by side above the dashboard."
+          label={t("Top bar")}
+          hint={t("Widgets side by side above the dashboard.")}
         />
         <Toggle
           on={!!profile?.bottom_bar}
           onChange={(v) => setProfile({ bottom_bar: v })}
-          label="Bottom bar"
-          hint="Widgets side by side below your courses."
+          label={t("Bottom bar")}
+          hint={t("Widgets side by side below your courses.")}
         />
       </Row>
       <Row
-        title="Layout presets"
-        keywords="save layout exam period"
-        help="Save your dashboard and My Day together, like “Exam period” and “Normal week”, and switch in one click."
-        more="A preset remembers every widget (on the dashboard and in My Day's own sidebar), where it sits and its size, plus the widget areas, course cards and My Day look. Your courses, tasks and other data stay the same. Switch from here or with Ctrl+K."
+        title={t("Layout presets")}
+        keywords={t("save layout exam period")}
+        help={t(
+          "Save your dashboard and My Day together, like “Exam period” and “Normal week”, and switch in one click.",
+        )}
+        more={t(
+          "A preset remembers every widget (on the dashboard and in My Day's own sidebar), where it sits and its size, plus the widget areas, course cards and My Day look. Your courses, tasks and other data stay the same. Switch from here or with Ctrl+K.",
+        )}
       >
         <LayoutPresetList />
       </Row>
       <Row
-        title="Course cards"
-        keywords="columns masonry list grid dashboard"
-        help="How your course cards are arranged on the dashboard."
+        title={t("Course cards")}
+        keywords={t("columns masonry list grid dashboard")}
+        help={t("How your course cards are arranged on the dashboard.")}
       >
         <div className="flex flex-wrap gap-1">
           {COURSE_LAYOUTS.map(({ id, label, icon: Icon }) => (
@@ -858,53 +915,54 @@ function PrivacySection() {
       const code = (e as { code?: string })?.code ?? "";
       setErr(
         code === "auth/invalid-credential" || code === "auth/wrong-password"
-          ? "That password isn't right."
+          ? t("That password isn't right.")
           : code === "auth/popup-closed-by-user"
-            ? "The Google window was closed. Try again to confirm it's you."
+            ? t("The Google window was closed. Try again to confirm it's you.")
             : e instanceof Error
               ? e.message
-              : "Something went wrong.",
+              : t("Something went wrong."),
       );
       setBusy(false);
     }
   };
 
   return (
-    <Group id="privacy" title="Privacy & your data">
+    <Group id="privacy" title={t("Privacy & your data")}>
       <Row
-        title="Your data"
-        keywords="download export delete account gdpr privacy"
-        help="Take all your data with you, or delete your account at any time."
-        more="Download gives you one file with everything in your account. Deleting can't be undone."
+        title={t("Your data")}
+        keywords={t("download export delete account gdpr privacy")}
+        help={t("Take all your data with you, or delete your account at any time.")}
+        more={t("Download gives you one file with everything in your account. Deleting can't be undone.")}
       >
         <p className="mb-3 text-sm text-muted">
-          Read how your data is handled in the{" "}
+          {t("Read how your data is handled in the")}{" "}
           <Link href="/privacypolicy" className="text-accent underline">
-            privacy policy
+            {t("privacy policy")}
           </Link>
           .
         </p>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={download}>
-            <Download size={14} /> Download my data
+            <Download size={14} /> {t("Download my data")}
           </button>
           <button className="btn text-danger" onClick={() => setConfirming(true)}>
-            <Trash2 size={14} /> Delete my account
+            <Trash2 size={14} /> {t("Delete my account")}
           </button>
         </div>
         {confirming && (
-          <Modal title="Delete your account?" onClose={() => !busy && setConfirming(false)} width={440}>
+          <Modal title={t("Delete your account?")} onClose={() => !busy && setConfirming(false)} width={440}>
             <p className="mb-3 text-sm">
-              This permanently deletes your account ({user?.email}) and everything in it: tasks, courses, chapters,
-              notes, exams, your plan, widgets, photos, study time, your Friends summary and courses you shared. It
-              can&apos;t be undone.
+              {t(
+                "This permanently deletes your account ({email}) and everything in it: tasks, courses, chapters, notes, exams, your plan, widgets, photos, study time, your Friends summary and courses you shared. It can't be undone.",
+                { email: user?.email },
+              )}
             </p>
-            <p className="mb-3 text-sm text-muted">Tip: download your data first if you want to keep a copy.</p>
-            <Field label='Type "delete" to confirm'>
+            <p className="mb-3 text-sm text-muted">{t("Tip: download your data first if you want to keep a copy.")}</p>
+            <Field label={t('Type "delete" to confirm')}>
               <input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} autoFocus />
             </Field>
             {kind === "password" && (
-              <Field label="Your password">
+              <Field label={t("Your password")}>
                 <input
                   className="input"
                   type="password"
@@ -915,19 +973,19 @@ function PrivacySection() {
               </Field>
             )}
             {kind === "google" && (
-              <p className="mb-3 text-xs text-muted">A Google window will ask you to confirm it&apos;s you.</p>
+              <p className="mb-3 text-xs text-muted">{t("A Google window will ask you to confirm it's you.")}</p>
             )}
             {err && <p className="mb-2 text-sm text-danger">{err}</p>}
             <div className="flex justify-end gap-2">
               <button className="btn" onClick={() => setConfirming(false)} disabled={busy}>
-                Cancel
+                {t("Cancel")}
               </button>
               <button
                 className="btn btn-primary !bg-[var(--danger)]"
                 disabled={busy || typed.trim().toLowerCase() !== "delete" || (kind === "password" && !password)}
                 onClick={remove}
               >
-                {busy ? "Deleting…" : "Delete everything"}
+                {busy ? t("Deleting…") : t("Delete everything")}
               </button>
             </div>
           </Modal>
@@ -942,46 +1000,46 @@ function StartSection() {
   const [pick, setPick] = useState("student");
   const [done, setDone] = useState(false);
   return (
-    <Group id="start" title="Getting started">
+    <Group id="start" title={t("Getting started")}>
       <Row
-        title="Tour"
-        keywords="help onboarding"
-        help="A short walk through the app, like the first time you signed in."
+        title={t("Tour")}
+        keywords={t("help onboarding")}
+        help={t("A short walk through the app, like the first time you signed in.")}
       >
         <button className="btn" onClick={() => window.dispatchEvent(new Event(START_TOUR_EVENT))}>
-          <Compass size={14} /> Show the tour
+          <Compass size={14} /> {t("Show the tour")}
         </button>
       </Row>
       <Row
-        title="Starter layouts"
-        keywords="templates widgets reset"
-        help="Start over with a ready-made set of dashboard widgets."
-        more="A layout only replaces the widgets on your dashboard. Your courses, tasks and other data stay."
+        title={t("Starter layouts")}
+        keywords={t("templates widgets reset")}
+        help={t("Start over with a ready-made set of dashboard widgets.")}
+        more={t("A layout only replaces the widgets on your dashboard. Your courses, tasks and other data stay.")}
       >
         <TemplatePicker value={pick} onChange={setPick} />
         <div className="mt-3 flex items-center gap-3">
           <button
             className="btn"
             onClick={async () => {
-              const t = TEMPLATES.find((x) => x.id === pick);
+              const tk = TEMPLATES.find((x) => x.id === pick);
               if (
-                !t ||
-                !(await askConfirm(`Use the “${t.name}” layout?`, {
-                  body: "This replaces the widgets on your dashboard.",
-                  ok: "Replace widgets",
+                !tk ||
+                !(await askConfirm(t("Use the “{name}” layout?", { name: tk.name }), {
+                  body: t("This replaces the widgets on your dashboard."),
+                  ok: t("Replace widgets"),
                 }))
               )
                 return;
-              applyTemplate(t);
+              applyTemplate(tk);
               setDone(true);
               setTimeout(() => setDone(false), 2500);
             }}
           >
-            Apply layout
+            {t("Apply layout")}
           </button>
           {done && (
             <span className="flex items-center gap-1 text-sm text-muted">
-              <Check size={14} /> Done. Have a look at your dashboard.
+              <Check size={14} /> {t("Done. Have a look at your dashboard.")}
             </span>
           )}
         </div>
@@ -997,10 +1055,12 @@ function TabsRow() {
   const tabs = [...NAV, STATS, SETTINGS];
   return (
     <Row
-      title="Tabs in the top bar"
-      keywords="navigation menu hide pages stats friends"
-      help="Turn off the tabs you don't use to keep the top bar simple."
-      more="Dashboard and Settings always stay. A hidden page still works: open it with Ctrl K, and anything on it (like your exams or friends) keeps working as before. On phones the bottom tab bar follows the same choice."
+      title={t("Tabs in the top bar")}
+      keywords={t("navigation menu hide pages stats friends")}
+      help={t("Turn off the tabs you don't use to keep the top bar simple.")}
+      more={t(
+        "Dashboard and Settings always stay. A hidden page still works: open it with Ctrl K, and anything on it (like your exams or friends) keeps working as before. On phones the bottom tab bar follows the same choice.",
+      )}
     >
       <div className="flex flex-wrap gap-2">
         {tabs.map(({ href, label, icon: TabIcon }) => {
@@ -1012,7 +1072,13 @@ function TabsRow() {
               type="button"
               aria-pressed={on}
               disabled={fixed}
-              title={fixed ? `${label} always stays` : on ? `Hide ${label}` : `Show ${label}`}
+              title={
+                fixed
+                  ? t("{label} always stays", { label: label })
+                  : on
+                    ? t("Hide {label}", { label: label })
+                    : t("Show {label}", { label: label })
+              }
               onClick={() => setProfile({ hidden_tabs: on ? [...hidden, href] : hidden.filter((h) => h !== href) })}
               className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm ${
                 on ? "border-accent bg-hover font-medium" : "border-line text-muted line-through decoration-1"

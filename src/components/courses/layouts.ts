@@ -1,17 +1,18 @@
 import { Columns3, LayoutGrid, LayoutList, LayoutPanelLeft } from "lucide-react";
 import type { CourseLayout } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 export const COURSE_LAYOUTS: {
   id: CourseLayout;
   label: string;
   icon: React.ElementType;
 }[] = [
-  { id: "list", label: "List", icon: LayoutList },
-  { id: "grid2", label: "2 columns", icon: LayoutGrid },
-  { id: "grid3", label: "3 columns", icon: Columns3 },
+  { id: "list", label: t("List"), icon: LayoutList },
+  { id: "grid2", label: t("2 columns"), icon: LayoutGrid },
+  { id: "grid3", label: t("3 columns"), icon: Columns3 },
   {
     id: "masonry",
-    label: "Masonry (cards pack together)",
+    label: t("Masonry (cards pack together)"),
     icon: LayoutPanelLeft,
   },
 ];

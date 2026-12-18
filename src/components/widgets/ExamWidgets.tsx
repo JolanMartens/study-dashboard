@@ -29,6 +29,7 @@ import { isItemDone, useDayItems, type DayItem } from "../day/useDayItems";
 import { blockLabel } from "../planner/PlanGrid";
 import { useWidgetConfig } from "./FocusWidgets";
 import { PlayButton } from "../focus/PlayButton";
+import { dateLocale, t, tx } from "@/lib/i18n";
 
 // =====================================================================
 // Today's plan: the same list as My Day (planned, exam plan and due soon)
@@ -41,15 +42,15 @@ export function TodayPlanWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{cfg.title || "Today's plan"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Today's plan")}</h3>
         <Link href="/day" className="text-xs text-muted hover:text-text">
-          Open My Day
+          {t("Open My Day")}
         </Link>
       </div>
-      <PlanDay date={today} heading={cfg.showTomorrow ? "Today" : null} restDay={isRestDay(today, profile)} />
+      <PlanDay date={today} heading={cfg.showTomorrow ? t("Today") : null} restDay={isRestDay(today, profile)} />
       {cfg.showTomorrow && (
         <div className="mt-3 border-t border-line pt-2">
-          <PlanDay date={addDays(today, 1)} heading="Tomorrow" restDay={isRestDay(addDays(today, 1), profile)} />
+          <PlanDay date={addDays(today, 1)} heading={t("Tomorrow")} restDay={isRestDay(addDays(today, 1), profile)} />
         </div>
       )}
     </div>
@@ -63,7 +64,7 @@ function PlanDay({ date, heading, restDay }: { date: string; heading: string | n
     <div>
       {(heading || all.length > 0) && (
         <div className="mb-1 flex items-center text-xs font-medium text-muted">
-          {heading ?? `${done} of ${all.length} done`}
+          {heading ?? t("{done} of {length} done", { done: done, length: all.length })}
           {heading && all.length > 0 && (
             <span className="ml-auto tabular-nums">
               {done}/{all.length}
@@ -72,7 +73,7 @@ function PlanDay({ date, heading, restDay }: { date: string; heading: string | n
         </div>
       )}
       {all.length === 0 ? (
-        <p className="py-1 text-sm text-muted">{restDay ? "Rest day. Enjoy it." : "Nothing planned."}</p>
+        <p className="py-1 text-sm text-muted">{restDay ? t("Rest day. Enjoy it.") : t("Nothing planned.")}</p>
       ) : (
         all.map((it) => (
           <PlanItem key={it.kind === "block" ? it.block.id : it.task.id} item={it} canStart={date === todayISO()} />
@@ -115,7 +116,7 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
     label = (
       <>
         {b.kind === "review" && <RotateCcw size={11} className="mr-1 inline align-[-1px] text-muted" />}
-        {b.kind === "review" ? "Review: " : ""}
+        {b.kind === "review" ? t("Review: ") : ""}
         {blockLabel(b, course, chapter, lesson)}
       </>
     );
@@ -134,7 +135,7 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
         className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-line"
         style={done ? { background: "var(--st-ready)", borderColor: "var(--st-ready)", color: "#fff" } : undefined}
         aria-pressed={done}
-        title={done ? "Mark as not done" : "Mark as done"}
+        title={done ? t("Mark as not done") : t("Mark as done")}
       >
         {done && <Check size={11} strokeWidth={3} />}
       </button>
@@ -156,11 +157,11 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
 }
 
 /** Title and "also show tomorrow" (used by Today's plan and Today's classes). */
-export function TodayPlanEditor({ widget, def = "Today's plan" }: { widget: Widget; def?: string }) {
+export function TodayPlanEditor({ widget, def = t("Today's plan") }: { widget: Widget; def?: string }) {
   const [cfg, set] = useWidgetConfig<"todayplan">(widget);
   return (
     <div>
-      <Field label="Title">
+      <Field label={t("Title")}>
         <input
           className="input"
           placeholder={def}
@@ -170,7 +171,7 @@ export function TodayPlanEditor({ widget, def = "Today's plan" }: { widget: Widg
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={!!cfg.showTomorrow} onChange={(e) => set({ showTomorrow: e.target.checked })} />
-        Also show tomorrow
+        {t("Also show tomorrow")}
       </label>
     </div>
   );
@@ -187,14 +188,14 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{cfg.title || "Next exams"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Next exams")}</h3>
         <Link href="/exams" className="text-xs text-muted hover:text-text">
-          All exams
+          {t("All exams")}
         </Link>
       </div>
       {next.length === 0 && (
         <Link href="/exams" className="block py-2 text-sm text-muted hover:text-text">
-          <CalendarClock size={14} className="mr-1 inline" /> Add your exams
+          <CalendarClock size={14} className="mr-1 inline" /> {t("Add your exams")}
         </Link>
       )}
       <div className="flex flex-col gap-3">
@@ -215,15 +216,15 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
                 }}
               >
                 <span className={`${i === 0 ? "text-xl" : "text-lg"} font-bold leading-none tabular-nums`}>{left}</span>
-                <span className="text-[10px] leading-tight opacity-80">{left === 1 ? "day" : "days"}</span>
+                <span className="text-[10px] leading-tight opacity-80">{left === 1 ? t("day") : t("days")}</span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1 truncate text-sm font-medium">
                   {course && <Icon value={course.icon} size={13} />}
-                  <span className="truncate">{e.title || course?.name || "Exam"}</span>
+                  <span className="truncate">{e.title || course?.name || t("Exam")}</span>
                 </div>
                 <div className="text-xs text-muted">
-                  {new Date(e.date + "T12:00").toLocaleDateString("en-GB", {
+                  {new Date(e.date + "T12:00").toLocaleDateString(dateLocale(), {
                     weekday: "short",
                     day: "numeric",
                     month: "short",
@@ -235,7 +236,12 @@ export function ExamsWidget({ widget }: { widget: Widget }) {
                   <>
                     <div
                       className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
-                      title={`${ready} of ${list.length} ${unit} ${unit === "lessons" ? "done" : "ready"}`}
+                      title={t("{ready} of {length} {unit} {v}", {
+                        ready: ready,
+                        length: list.length,
+                        unit: t(unit),
+                        v: unit === "lessons" ? t("done") : t("ready"),
+                      })}
                     >
                       <div
                         className="h-full rounded-full bg-[var(--st-ready)]"
@@ -286,15 +292,17 @@ function ExamPlanLine({
   return (
     <div className="mt-0.5 flex gap-2 text-[11px] text-muted tabular-nums">
       <span>
-        {ready}/{total} {unit === "lessons" ? "done" : "ready"}
+        {ready}/{total} {unit === "lessons" ? t("done") : t("ready")}
       </span>
       {!allReady && (
         <Link
           href="/exams"
           className={planned ? "hover:text-text" : "font-medium text-[var(--st-todo-fg)] hover:underline"}
-          title={planned ? "Study blocks still to do before the exam" : "Plan it on the Exams tab (or press Auto-fill)"}
+          title={
+            planned ? t("Study blocks still to do before the exam") : t("Plan it on the Exams tab (or press Auto-fill)")
+          }
         >
-          {planned ? `${planned} planned` : "nothing planned"}
+          {planned ? t("{planned} planned", { planned: planned }) : t("nothing planned")}
         </Link>
       )}
     </div>
@@ -316,7 +324,7 @@ export function CountEditor({
   const [cfg, set] = useWidgetConfig<"exams">(widget);
   return (
     <div>
-      <Field label="Title">
+      <Field label={t("Title")}>
         <input
           className="input"
           placeholder={def}
@@ -344,7 +352,7 @@ export function CountEditor({
             checked={cfg.showDetails !== false}
             onChange={(e) => set({ showDetails: e.target.checked })}
           />
-          Show the time, the room and how much is planned
+          {t("Show the time, the room and how much is planned")}
         </label>
       )}
     </div>
@@ -383,7 +391,7 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
   const studying = friends.filter((f) => f.studying && new Date(f.studying.until).getTime() > now);
   const me = {
     uid: user?.uid ?? "me",
-    name: "You",
+    name: t("You"),
     weekMinutes: weekMinutes(sessions),
     streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
     todayMinutes: minutesOn(sessions, todayISO()),
@@ -395,27 +403,29 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{cfg.title || "Friends"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Friends")}</h3>
         <Link href="/friends" className="text-xs text-muted hover:text-text">
-          Friends
+          {t("Friends")}
         </Link>
       </div>
       {!key ? (
         <Link href="/friends" className="block py-2 text-sm text-muted hover:text-text">
-          Add friends on the Friends tab to see them here.
+          {t("Add friends on the Friends tab to see them here.")}
         </Link>
       ) : (
         <>
           <div className="mb-2 text-xs text-muted">
             {studying.length
-              ? `Studying now: ${studying.map((f) => f.name + (f.studying?.course ? ` (${f.studying.course})` : "")).join(", ")}`
-              : "Nobody is studying right now."}
+              ? t("Studying now: {join}", {
+                  join: studying.map((f) => f.name + (f.studying?.course ? ` (${f.studying.course})` : "")).join(", "),
+                })
+              : t("Nobody is studying right now.")}
           </div>
           {board.map((p, i) => (
             <div key={p.uid} className="flex items-center gap-2 py-1 text-sm">
               <span className="w-4 text-center text-xs font-semibold tabular-nums text-muted">{i + 1}</span>
               <span className={`min-w-0 flex-1 truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
-              <span className="flex items-center gap-0.5 text-xs text-muted" title="Streak">
+              <span className="flex items-center gap-0.5 text-xs text-muted" title={t("Streak")}>
                 <Flame size={11} color="var(--st-mastered)" /> {p.streak}
               </span>
               <span className="w-14 text-right text-xs tabular-nums">{formatMinutes(p.weekMinutes)}</span>
@@ -434,12 +444,12 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
 type PanicLevel = { label: string; icon: LucideIcon; color: string };
 
 const PANIC_LEVELS: (PanicLevel & { max: number })[] = [
-  { max: 0, label: "All done", icon: PartyPopper, color: "var(--st-mastered)" },
-  { max: 0.35, label: "Chill", icon: Coffee, color: "var(--st-ready)" },
-  { max: 0.75, label: "On track", icon: CircleCheck, color: "var(--st-ready)" },
-  { max: 1.25, label: "Get going", icon: Hourglass, color: "var(--tag-yellow-fg)" },
-  { max: 2, label: "Worried", icon: TriangleAlert, color: "var(--tag-orange-fg)" },
-  { max: Infinity, label: "PANIC", icon: Siren, color: "var(--st-todo)" },
+  { max: 0, label: t("All done"), icon: PartyPopper, color: "var(--st-mastered)" },
+  { max: 0.35, label: t("Chill"), icon: Coffee, color: "var(--st-ready)" },
+  { max: 0.75, label: t("On track"), icon: CircleCheck, color: "var(--st-ready)" },
+  { max: 1.25, label: t("Get going"), icon: Hourglass, color: "var(--tag-yellow-fg)" },
+  { max: 2, label: t("Worried"), icon: TriangleAlert, color: "var(--tag-orange-fg)" },
+  { max: Infinity, label: t("PANIC"), icon: Siren, color: "var(--st-todo)" },
 ];
 /** The five steps of the mood scale (All done is off the scale). */
 const SCALE = PANIC_LEVELS.slice(1);
@@ -528,14 +538,14 @@ export function PanicWidget({ widget, onEdit }: { widget: Widget; onEdit: () => 
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{cfg.title || "Panic meter"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Panic meter")}</h3>
         <button onClick={onEdit} className="text-xs text-muted hover:text-text">
-          {cfg.examIds?.length ? "Change exams" : "Next exam"}
+          {cfg.examIds?.length ? t("Change exams") : t("Next exam")}
         </button>
       </div>
       {list.length === 0 && (
         <Link href="/exams" className="block py-2 text-sm text-muted hover:text-text">
-          <CalendarClock size={14} className="mr-1 inline" /> Add an exam to see how worried you should be
+          <CalendarClock size={14} className="mr-1 inline" /> {t("Add an exam to see how worried you should be")}
         </Link>
       )}
       {list.length === 1 &&
@@ -567,43 +577,54 @@ const panicAmount = (p: Panic, n: number) =>
   p.unit === "time" ? formatMinutes(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "");
 
 function panicRate(p: Panic) {
-  if (p.days === 0) return "exam is next";
-  return p.unit === "time" ? `${shortHours(p.perDay)} a day` : `${panicAmount(p, p.perDay)} a day`;
+  if (p.days === 0) return t("exam is next");
+  return p.unit === "time"
+    ? t("{shortHours} a day", { shortHours: shortHours(p.perDay) })
+    : t("{panicAmount} a day", { panicAmount: panicAmount(p, p.perDay) });
 }
 
 /** The sentence under the big label: what to do about it. */
 function panicAdvice(p: Panic) {
-  if (p.total === 0) return p.unit === "time" ? "Add time estimates to your chapters" : `No ${p.unit} added yet`;
-  if (p.left === 0) return p.missing ? "The chapters left have no time estimate yet" : "Everything is ready";
-  if (p.days === 0) return "The exam is next, no study days left";
-  const what = p.unit === "time" ? "" : ` ${p.unit === "lessons" ? "lessons" : "chapters"}`;
+  if (p.total === 0)
+    return p.unit === "time" ? t("Add time estimates to your chapters") : t("No {unit} added yet", { unit: t(p.unit) });
+  if (p.left === 0) return p.missing ? t("The chapters left have no time estimate yet") : t("Everything is ready");
+  if (p.days === 0) return t("The exam is next, no study days left");
+  const what = p.unit === "time" ? "" : " " + (p.unit === "lessons" ? t("lessons") : t("chapters"));
   return (
     <>
-      Learn{" "}
+      {t("Learn")}{" "}
       <b>
-        {p.unit === "time" ? shortHours(p.perDay) : panicAmount(p, p.perDay)}
-        {what} a day
+        {t("{v}{what} a day", { v: p.unit === "time" ? shortHours(p.perDay) : panicAmount(p, p.perDay), what: what })}
       </b>{" "}
-      to be ready
+      {t("to be ready")}
     </>
   );
 }
 
 function panicLine(p: Panic) {
   if (p.total === 0) return "";
-  const days = `${p.days} study ${p.days === 1 ? "day" : "days"}`;
+  const days = t("{days} study {v}", { days: p.days, v: p.days === 1 ? t("day") : t("days") });
   const left =
     p.unit === "time"
-      ? `${formatMinutes(Math.round(p.left))} of ${formatMinutes(p.total)} to go`
-      : `${p.left} of ${p.total} ${p.unit} to go`;
-  const missing = p.missing ? ` · ${p.missing} without estimate` : "";
+      ? t("{formatMinutes} of {formatMinutes2} to go", {
+          formatMinutes: formatMinutes(Math.round(p.left)),
+          formatMinutes2: formatMinutes(p.total),
+        })
+      : t("{left} of {total} {unit} to go", { left: p.left, total: p.total, unit: t(p.unit) });
+  const missing = p.missing ? t(" · {missing} without estimate", { missing: p.missing }) : "";
   return `${left} · ${days}${missing}`;
 }
 
 function panicShort(p: Panic) {
-  if (p.total === 0) return p.unit === "time" ? "No time estimates yet" : `No ${p.unit} added yet`;
-  if (p.left === 0) return p.missing ? `${p.missing} chapters without estimate` : "All ready";
-  return `${panicRate(p)} · ${p.days} study ${p.days === 1 ? "day" : "days"}`;
+  if (p.total === 0)
+    return p.unit === "time" ? t("No time estimates yet") : t("No {unit} added yet", { unit: t(p.unit) });
+  if (p.left === 0)
+    return p.missing ? t("{missing} chapters without estimate", { missing: p.missing }) : t("All ready");
+  return t("{panicRate} · {days} study {v}", {
+    panicRate: panicRate(p),
+    days: p.days,
+    v: p.days === 1 ? t("day") : t("days"),
+  });
 }
 
 function ExamName({ exam }: { exam: Exam }) {
@@ -612,7 +633,7 @@ function ExamName({ exam }: { exam: Exam }) {
   return (
     <>
       {course && <Icon value={course.icon} size={13} />}
-      <span className="min-w-0 flex-1 truncate font-medium">{exam.title || course?.name || "Exam"}</span>
+      <span className="min-w-0 flex-1 truncate font-medium">{exam.title || course?.name || t("Exam")}</span>
     </>
   );
 }
@@ -630,7 +651,7 @@ function LevelTag({ p }: { p: Panic }) {
 function PanicScale({ p, h = 10, labels }: { p: Panic; h?: number; labels?: boolean }) {
   const idx = SCALE.findIndex((l) => l.label === p.level.label);
   return (
-    <div role="img" aria-label={`Panic level: ${p.level.label}`}>
+    <div role="img" aria-label={t("Panic level: {label}", { label: p.level.label })}>
       <div className="flex items-end gap-1">
         {SCALE.map((l, i) => {
           const L = l.icon;
@@ -683,7 +704,7 @@ function PanicScaleOne({ exam, p }: { exam: Exam; p: Panic }) {
       </div>
       <div className="mt-1 flex items-center gap-1.5 text-sm">
         <ExamName exam={exam} />
-        <span className="shrink-0 text-xs text-muted">in {daysUntil(exam.date)}d</span>
+        <span className="shrink-0 text-xs text-muted">{t("in {daysUntil}d", { daysUntil: daysUntil(exam.date) })}</span>
       </div>
       <div className="mb-3 mt-0.5 text-sm text-muted">{panicAdvice(p)}</div>
       <PanicScale p={p} labels />
@@ -711,7 +732,12 @@ function PanicGauge({ exam, p }: { exam: Exam; p: Panic }) {
   return (
     <div className="flex flex-col items-center">
       <div className="relative w-full max-w-[230px]">
-        <svg viewBox="0 0 200 112" className="w-full" role="img" aria-label={`Panic level: ${p.level.label}`}>
+        <svg
+          viewBox="0 0 200 112"
+          className="w-full"
+          role="img"
+          aria-label={t("Panic level: {label}", { label: p.level.label })}
+        >
           <defs>
             <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={20} y1={0} x2={180} y2={0}>
               {PANIC_GRADIENT.map((c, i) => (
@@ -735,7 +761,9 @@ function PanicGauge({ exam, p }: { exam: Exam; p: Panic }) {
           <L size={22} strokeWidth={2.4} style={{ color: p.level.color }} />
           <span className="mt-1 text-3xl font-bold leading-none">{big}</span>
           <span className="text-[11px] text-muted">
-            {p.unit === "time" ? "a day" : `${p.unit === "lessons" ? "lessons" : "chapters"} a day`}
+            {p.unit === "time"
+              ? t("a day")
+              : t("{v} a day", { v: p.unit === "lessons" ? t("lessons") : t("chapters") })}
           </span>
         </div>
       </div>
@@ -744,7 +772,7 @@ function PanicGauge({ exam, p }: { exam: Exam; p: Panic }) {
       </div>
       <div className="flex max-w-full items-center gap-1.5 text-sm">
         <ExamName exam={exam} />
-        <span className="shrink-0 text-muted">· {daysUntil(exam.date)}d</span>
+        <span className="shrink-0 text-muted">{t("· {daysUntil}d", { daysUntil: daysUntil(exam.date) })}</span>
       </div>
       <div className="mt-0.5 text-center text-xs text-muted">
         {p.total === 0 || p.left === 0 ? panicShort(p) : panicLine(p)}
@@ -760,7 +788,7 @@ function PanicBar({ p }: { p: Panic }) {
     <div
       className="h-2.5 overflow-hidden rounded-full bg-hover"
       role="img"
-      aria-label={`Panic level: ${p.level.label}`}
+      aria-label={t("Panic level: {label}", { label: p.level.label })}
     >
       <div
         className="h-full rounded-full transition-[width] duration-500"
@@ -785,20 +813,20 @@ export function PanicEditor({ widget }: { widget: Widget }) {
     `h-8 rounded-md border text-xs ${on ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`;
   return (
     <div>
-      <Field label="Title">
+      <Field label={t("Title")}>
         <input
           className="input"
-          placeholder="Panic meter"
+          placeholder={t("Panic meter")}
           value={cfg.title ?? ""}
           onChange={(e) => set({ title: e.target.value })}
         />
       </Field>
-      <Field label="Design">
+      <Field label={t("Design")}>
         <div className="grid grid-cols-2 gap-1">
           {(
             [
-              ["scale", "Mood scale"],
-              ["gauge", "Gauge"],
+              ["scale", t("Mood scale")],
+              ["gauge", t("Gauge")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -814,12 +842,12 @@ export function PanicEditor({ widget }: { widget: Widget }) {
         </div>
       </Field>
       {advTime(profile) && (
-        <Field label="Count in">
+        <Field label={t("Count in")}>
           <div className="grid grid-cols-2 gap-1">
             {(
               [
-                ["chapters", "Chapters"],
-                ["time", "Time"],
+                ["chapters", t("Chapters")],
+                ["time", t("Time")],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -835,10 +863,10 @@ export function PanicEditor({ widget }: { widget: Widget }) {
           </div>
         </Field>
       )}
-      <span className="mb-1 block text-xs font-medium text-muted">Which exams</span>
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Which exams")}</span>
       <label className="flex items-center gap-2 py-1 text-sm">
         <input type="radio" checked={ids.length === 0} onChange={() => set({ examIds: [] })} />
-        Just the next exam
+        {t("Just the next exam")}
       </label>
       {upcoming.map((e) => {
         const course = courses.find((c) => c.id === e.course_id);
@@ -851,18 +879,24 @@ export function PanicEditor({ widget }: { widget: Widget }) {
               onChange={() => set({ examIds: on ? ids.filter((x) => x !== e.id) : [...ids, e.id] })}
             />
             {course && <Icon value={course.icon} size={13} />}
-            <span className="min-w-0 flex-1 truncate">{e.title || course?.name || "Exam"}</span>
+            <span className="min-w-0 flex-1 truncate">{e.title || course?.name || t("Exam")}</span>
             <span className="text-xs text-muted">
-              {new Date(e.date + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+              {new Date(e.date + "T12:00").toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}
             </span>
           </label>
         );
       })}
       <p className="mt-2 text-xs text-muted">
-        It compares the chapters that are still to-do or active (or the lessons still to do, if you plan lessons) with
-        the study days left before the exam. Rest days don&apos;t count. Two or more a day is full panic.
-        {advTime(profile) &&
-          " In time, it adds up what's left of each chapter's time-to-ready estimate (minus the time you already studied on it). Six hours or more a day is full panic."}
+        {tx(
+          "It compares the chapters that are still to-do or active (or the lessons still to do, if you plan lessons) with the study days left before the exam. Rest days don't count. Two or more a day is full panic.{v}",
+          {
+            v:
+              advTime(profile) &&
+              t(
+                " In time, it adds up what's left of each chapter's time-to-ready estimate (minus the time you already studied on it). Six hours or more a day is full panic.",
+              ),
+          },
+        )}
       </p>
     </div>
   );

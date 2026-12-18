@@ -10,6 +10,7 @@ import { MenuItem, Popover } from "../ui";
 import { isItemDone, useDayItems } from "../day/useDayItems";
 import { blockLabel } from "../planner/PlanGrid";
 import { useRoom, type RoomTask } from "./Room";
+import { dateLocale, t } from "@/lib/i18n";
 
 /**
  * "Working on": pick a chapter or task in a study room. Your room time counts for it; Complete saves the time
@@ -88,9 +89,9 @@ export function RoomTaskPicker() {
 
   const query = q.trim().toLowerCase();
   const groups = [
-    { label: "Today's plan", items: planned },
-    { label: "Tasks", items: openTasks },
-    { label: "Chapters", items: openChapters },
+    { label: t("Today's plan"), items: planned },
+    { label: t("Tasks"), items: openTasks },
+    { label: t("Chapters"), items: openChapters },
   ]
     .map((g) => ({ ...g, items: g.items.filter((i) => !query || i.label.toLowerCase().includes(query)) }))
     .filter((g) => g.items.length);
@@ -99,8 +100,8 @@ export function RoomTaskPicker() {
   return (
     <div className="mb-4 rounded-lg border border-line p-2.5">
       <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
-        <Target size={12} /> Working on
-        <span className="font-normal">· only you see this; your time counts for it</span>
+        <Target size={12} /> {t("Working on")}
+        <span className="font-normal">{t("· only you see this; your time counts for it")}</span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {/* min-w-0 + flex-1 on the wrapper too, or a long name pushes the button out of the room box */}
@@ -118,7 +119,7 @@ export function RoomTaskPicker() {
               <span className="flex min-w-0 items-center gap-1.5">
                 {task && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
                 <span className={`truncate ${task ? "" : "text-muted"}`}>
-                  {task ? task.label : "Pick a chapter or task…"}
+                  {task ? task.label : t("Pick a chapter or task…")}
                 </span>
               </span>
               <ChevronDown size={14} className="shrink-0 text-muted" />
@@ -131,14 +132,14 @@ export function RoomTaskPicker() {
                 <input
                   autoFocus
                   className="input"
-                  placeholder="Search…"
+                  placeholder={t("Search…")}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                 />
               </div>
               {groups.length === 0 && (
                 <p className="px-2 py-3 text-sm text-muted">
-                  {query ? `Nothing matches “${q}”.` : "No open tasks or chapters. Add some first."}
+                  {query ? t("Nothing matches “{q}”.", { q: q }) : t("No open tasks or chapters. Add some first.")}
                 </p>
               )}
               {groups.map((g) => (
@@ -169,14 +170,14 @@ export function RoomTaskPicker() {
             <button
               className="btn btn-primary py-1 text-sm"
               onClick={completeTask}
-              title="Save the time it took, tick it off and pick the next one. The room timer keeps going."
+              title={t("Save the time it took, tick it off and pick the next one. The room timer keeps going.")}
             >
-              <Check size={14} /> Complete
+              <Check size={14} /> {t("Complete")}
             </button>
             <button
               className="icon-btn"
               onClick={() => setTask(null)}
-              title="Stop working on this (time so far is saved)"
+              title={t("Stop working on this (time so far is saved)")}
             >
               <X size={14} />
             </button>
@@ -191,7 +192,7 @@ export function RoomTaskPicker() {
             aria-expanded={open}
           >
             <ChevronRight size={13} className={`transition-transform ${open ? "rotate-90" : ""}`} />
-            <span className="font-medium">Done in this room ({done.length})</span>
+            <span className="font-medium">{t("Done in this room ({length})", { length: done.length })}</span>
             <span className="ml-auto tabular-nums">{formatMinutes(done.reduce((a, d) => a + d.minutes, 0))}</span>
           </button>
           {open && (
@@ -213,26 +214,26 @@ export function RoomTaskPicker() {
                       <span className="truncate">{d.label}</span>
                     </span>
                     <span className="shrink-0 text-xs text-muted tabular-nums">
-                      {d.minutes ? formatMinutes(d.minutes) : "< 1 min"} ·{" "}
-                      {new Date(d.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}
+                      {d.minutes ? formatMinutes(d.minutes) : t("< 1 min")} ·{" "}
+                      {new Date(d.at).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}
                     </span>
                     {d.task && (
                       <button
                         className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
                         onClick={() => continueDone(d.at)}
-                        title="Work on it some more: it stays done, and the time adds to what it took so far"
+                        title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
                       >
                         <Play size={10} className="mr-0.5 inline align-[-1px]" />
-                        Continue
+                        {t("Continue")}
                       </button>
                     )}
                     <button
                       className="shrink-0 rounded px-1 text-xs text-muted hover:bg-hover hover:text-text"
                       onClick={() => undoDone(d.at)}
-                      title="Not done after all: put its status back and work on it again. The time stays saved."
+                      title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
                     >
                       <RotateCcw size={11} className="mr-0.5 inline align-[-1px]" />
-                      Undo
+                      {t("Undo")}
                     </button>
                   </div>
                 </li>

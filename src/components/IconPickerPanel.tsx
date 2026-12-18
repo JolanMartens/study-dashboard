@@ -8,10 +8,11 @@ import { TAG_COLORS, isCustomColor } from "@/lib/constants";
 import { iconColor, libIcon, toPascal, type IconColor, type IconSet } from "@/lib/icons";
 import type { TagColor } from "@/lib/types";
 import { Icon, TablerSvg, loadTablerChunk, useIconLibrary, useTablerIcon } from "./Icon";
+import { t } from "@/lib/i18n";
 
 const EMOJI_GROUPS: { name: string; list: string[] }[] = [
   {
-    name: "Study",
+    name: t("Study"),
     list: [
       "📘",
       "📗",
@@ -46,7 +47,7 @@ const EMOJI_GROUPS: { name: string; list: string[] }[] = [
     ],
   },
   {
-    name: "Science & tech",
+    name: t("Science & tech"),
     list: [
       "🧮",
       "🧪",
@@ -91,23 +92,23 @@ const EMOJI_GROUPS: { name: string; list: string[] }[] = [
     ],
   },
   {
-    name: "Body & health",
+    name: t("Body & health"),
     list: "🫁 🫀 🧠 🦷 🦴 👁️ 👂 👃 👅 🦵 🦶 💪 🩺 💊 💉 🩸 🩹 🩻 🩼 🧬 🦠 🏥 ⚕️ 🧑‍⚕️ 🧑‍🔬 😷 🤒 🧘 🥗 💤".split(" "),
   },
   {
-    name: "Math & money",
+    name: t("Math & money"),
     list: "➕ ➖ ✖️ ➗ 🟰 ♾️ 💯 🔢 📈 📉 📊 💰 💶 💵 💳 🏦 🪙 📐 📏 🧮 ⚖️ 🗳️ 🏛️ 📜 🧾".split(" "),
   },
   {
-    name: "Languages & arts",
+    name: t("Languages & arts"),
     list: "🗣️ 💬 🔤 🔠 🈯 🇧🇪 🇳🇱 🇫🇷 🇩🇪 🇬🇧 🇪🇸 🇮🇹 🇨🇳 🇯🇵 🎭 🎨 🖌️ 🎼 🎹 🎻 🎺 🥁 🎬 📸 📰 ✍️ 🖋️ 📯".split(" "),
   },
   {
-    name: "Nature & earth",
+    name: t("Nature & earth"),
     list: "🌍 🌎 🌏 🗺️ 🧭 🌋 🏔️ 🌊 🌦️ ☀️ 🌙 🪐 ☄️ 🌳 🌵 🍀 🌸 🐝 🦋 🐟 🐸 🦖 🪨 💎 🧊 🌪️".split(" "),
   },
   {
-    name: "Life",
+    name: t("Life"),
     list: [
       "🏠",
       "🧹",
@@ -148,61 +149,61 @@ const EMOJI_GROUPS: { name: string; list: string[] }[] = [
     ],
   },
   {
-    name: "Engineering & lab",
+    name: t("Engineering & lab"),
     list: "⚙️ 🔩 🔧 🪛 🔨 ⚒️ 🛠️ 🪚 🧰 🧲 🔌 🔋 🪫 💡 🔦 🕯️ 🧯 🛢️ ⛽ 🏗️ 🏭 🌉 🗼 🚧 🦺 ⛓️ 🪝 🧪 ⚗️ 🧫 🔬 🔭 📡 🛰️ 🚀 🛸 ☢️ ☣️ 🌡️ ⚡ 🔥 💧 🌀 🧱 🪜 ⚖️".split(
       " ",
     ),
   },
   {
-    name: "Computers & code",
+    name: t("Computers & code"),
     list: "💻 🖥️ 🖨️ ⌨️ 🖱️ 🖲️ 💽 💾 💿 📀 🧮 📱 📲 ☎️ 📟 📠 🔋 🔌 🕹️ 🤖 👾 🧑‍💻 👩‍💻 👨‍💻 🌐 🔐 🔏 🔑 🗝️ 🛡️ 🐛 🐞 🧩 🗄️ 📶 🛜 📳 🔍 🔎 ⏯️ 🔁 🔂 ♻️".split(
       " ",
     ),
   },
   {
-    name: "Food & drinks",
+    name: t("Food & drinks"),
     list: "🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🫐 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🥦 🥕 🌽 🌶️ 🫑 🥔 🧄 🧅 🍞 🥐 🥨 🧀 🥚 🍳 🥞 🧇 🥓 🍔 🍟 🌭 🌮 🌯 🥙 🍝 🍜 🍣 🍱 🥟 🍦 🍩 🍪 🎂 🍫 🍬 🍿 ☕ 🍵 🧋 🥤 🧃 🍺 🍷 🥂".split(
       " ",
     ),
   },
   {
-    name: "Animals",
+    name: t("Animals"),
     list: "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🪲 🐞 🦋 🐌 🐛 🐜 🦗 🕷️ 🦂 🐢 🐍 🦎 🦖 🦕 🐙 🦑 🦐 🦀 🐡 🐠 🐟 🐬 🐳 🦈 🐊 🦓 🦒 🐘 🦛 🦏 🐪 🦘 🦥 🦦 🦔 🐾".split(
       " ",
     ),
   },
   {
-    name: "Sports & hobbies",
+    name: t("Sports & hobbies"),
     list: "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🥏 🎱 🏓 🏸 🏒 🏑 🥍 🏏 🪃 🥅 ⛳ 🪁 🏹 🎣 🤿 🥊 🥋 🛹 🛼 ⛸️ 🎿 🏂 🏊 🚣 🧗 🚵 🤸 🤺 🏇 ♟️ 🎲 🧩 🎯 🎳 🎮 🃏 🀄 🎰 🧶 🧵 🪡 🪴 📷 🎤 🎧 🎷 🪕 🪗 🥁".split(
       " ",
     ),
   },
   {
-    name: "Travel & places",
+    name: t("Travel & places"),
     list: "🚗 🚕 🚌 🚎 🏎️ 🚓 🚑 🚒 🚚 🚜 🛵 🏍️ 🚲 🛴 🚂 🚆 🚇 🚊 🚝 ✈️ 🛫 🛬 🚁 ⛵ 🚤 🛳️ ⚓ 🗽 🗼 🏰 🏯 🏟️ 🎡 🎢 🏕️ ⛺ 🏝️ 🏜️ 🌋 🗻 🏙️ 🌃 🌉 🏡 🏢 🏬 🏛️ ⛪ 🕌 🛕 ⛩️ 🗿".split(
       " ",
     ),
   },
   {
-    name: "Faces & feelings",
+    name: t("Faces & feelings"),
     list: "😀 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 🤩 😎 🤓 🧐 🤔 🤨 😐 😑 😶 🙄 😏 😬 😮‍💨 😌 😔 😪 😴 🥱 😵 🤯 🥳 🥺 😢 😭 😤 😡 🤬 😱 😨 😰 🤗 🤫 🤭 🫡 🫠 💀 👻 🤡 💩 👍 👎 👏 🙌 🙏 ✌️ 🤞 💪".split(
       " ",
     ),
   },
   {
-    name: "Weather & sky",
+    name: t("Weather & sky"),
     list: "☀️ 🌤️ ⛅ 🌥️ ☁️ 🌦️ 🌧️ ⛈️ 🌩️ 🌨️ ❄️ ☃️ ⛄ 🌬️ 💨 🌪️ 🌫️ 🌈 ☔ ⚡ 🌙 🌛 🌜 🌝 🌚 🌕 🌗 🌑 ⭐ 🌟 🌠 🌌 ☄️ 🪐 🌍".split(
       " ",
     ),
   },
   {
-    name: "Flags",
+    name: t("Flags"),
     list: "🏳️ 🏴 🏁 🚩 🏳️‍🌈 🇪🇺 🇺🇳 🇧🇪 🇳🇱 🇱🇺 🇫🇷 🇩🇪 🇬🇧 🇮🇪 🇪🇸 🇵🇹 🇮🇹 🇨🇭 🇦🇹 🇩🇰 🇸🇪 🇳🇴 🇫🇮 🇮🇸 🇵🇱 🇨🇿 🇬🇷 🇹🇷 🇺🇦 🇺🇸 🇨🇦 🇲🇽 🇧🇷 🇦🇷 🇨🇳 🇯🇵 🇰🇷 🇮🇳 🇦🇺 🇿🇦 🇲🇦 🇪🇬".split(
       " ",
     ),
   },
   {
-    name: "Symbols",
+    name: t("Symbols"),
     list: [
       "⭐",
       "🌟",
@@ -270,7 +271,7 @@ function RecentRow({ onPick }: { onPick: (v: string) => void }) {
   if (!recent.length) return null;
   return (
     <div className="mb-2 px-1">
-      <div className="mb-1 text-xs font-medium text-muted">Recently used</div>
+      <div className="mb-1 text-xs font-medium text-muted">{t("Recently used")}</div>
       <div className="grid grid-cols-9 gap-0.5">
         {recent.map((v) => (
           <button
@@ -278,7 +279,7 @@ function RecentRow({ onPick }: { onPick: (v: string) => void }) {
             type="button"
             className="flex h-8 items-center justify-center rounded hover:bg-hover"
             onClick={() => onPick(v)}
-            title="Use again"
+            title={t("Use again")}
           >
             <Icon value={v} size={18} />
           </button>
@@ -307,16 +308,16 @@ export default function PickerPanel({
   return (
     <div>
       <div className="mb-2 flex gap-1 border-b border-line px-1">
-        {(["emoji", "icons", "upload"] as Tab[]).map((t) => (
+        {(["emoji", "icons", "upload"] as Tab[]).map((tk) => (
           <button
-            key={t}
+            key={tk}
             type="button"
-            onClick={() => setTab(t)}
+            onClick={() => setTab(tk)}
             className={`-mb-px border-b-2 px-2 py-1.5 text-sm capitalize ${
-              tab === t ? "border-text font-medium" : "border-transparent text-muted hover:text-text"
+              tab === tk ? "border-text font-medium" : "border-transparent text-muted hover:text-text"
             }`}
           >
-            {t === "emoji" ? "Emoji" : t === "icons" ? "Icons" : "Upload"}
+            {tk === "emoji" ? t("Emoji") : tk === "icons" ? t("Icons") : t("Upload")}
           </button>
         ))}
       </div>
@@ -359,7 +360,7 @@ function SectionChips({ names, active, onPick }: { names: string[]; active: stri
       {edges.left && (
         <button
           type="button"
-          aria-label="More sections to the left"
+          aria-label={t("More sections to the left")}
           onClick={() => nudge(-1)}
           className="absolute left-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
         >
@@ -387,7 +388,7 @@ function SectionChips({ names, active, onPick }: { names: string[]; active: stri
       {edges.right && (
         <button
           type="button"
-          aria-label="More sections to the right"
+          aria-label={t("More sections to the right")}
           onClick={() => nudge(1)}
           className="absolute right-0 z-10 flex h-6 w-6 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-sm hover:text-text"
         >
@@ -431,7 +432,7 @@ function EmojiTab({ onPick }: { onPick: (v: string) => void }) {
       </div>
       <input
         className="input mt-2"
-        placeholder="Or paste any emoji and press Enter"
+        placeholder={t("Or paste any emoji and press Enter")}
         maxLength={12}
         onKeyDown={(ev) => {
           if (ev.key === "Enter") {
@@ -516,7 +517,7 @@ const STUDY_PICKS: [IconSet, string][] = [
   ["lucide", "users"],
   ["tabler", "ear"],
 ];
-const PICKS = "Study picks";
+const PICKS = t("Study picks");
 
 /** More specific icons: engineering, circuits, computer science, maths, nature and hobbies. */
 const NICHE_PICKS: [IconSet, string][] = [
@@ -692,7 +693,7 @@ const NICHE_PICKS: [IconSet, string][] = [
   ["tabler", "world-pin"],
   ["tabler", "map-2"],
 ];
-const NICHE = "Niche picks";
+const NICHE = t("Niche picks");
 
 function IconsTab({
   initialColor,
@@ -781,13 +782,13 @@ function IconsTab({
         <input
           autoFocus
           className="input pl-8"
-          placeholder="Search 6,000+ icons, e.g. lungs, network, flask"
+          placeholder={t("Search 6,000+ icons, e.g. lungs, network, flask")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
       {fixedColor ? (
-        <p className="mb-2 px-0.5 text-xs text-muted">Icons take the course color. Change it under Color.</p>
+        <p className="mb-2 px-0.5 text-xs text-muted">{t("Icons take the course color. Change it under Color.")}</p>
       ) : (
         <div className="mb-2 px-0.5">
           <IconColorRow value={color} onChange={setColor} />
@@ -796,9 +797,9 @@ function IconsTab({
       {!query.trim() && <SectionChips names={sections} active={section} onPick={setSection} />}
       <div className="grid max-h-56 grid-cols-9 gap-0.5 overflow-y-auto">
         {!lib || !tags || !tabler ? (
-          <p className="col-span-9 py-6 text-center text-sm text-muted">Loading icons…</p>
+          <p className="col-span-9 py-6 text-center text-sm text-muted">{t("Loading icons…")}</p>
         ) : results.length === 0 ? (
-          <p className="col-span-9 py-6 text-center text-sm text-muted">No icons found.</p>
+          <p className="col-span-9 py-6 text-center text-sm text-muted">{t("No icons found.")}</p>
         ) : (
           results.map(([set, name]) => (
             <IconCell
@@ -852,7 +853,7 @@ function IconColorRow({ value, onChange }: { value: IconColor; onChange: (c: Ico
         />
       ))}
       <label
-        title="Pick your own color"
+        title={t("Pick your own color")}
         className={`relative flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-2 ${
           custom ? "border-text" : "border-dashed border-line"
         }`}
@@ -864,7 +865,7 @@ function IconColorRow({ value, onChange }: { value: IconColor; onChange: (c: Ico
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           value={custom ?? "#888888"}
           onChange={(e) => onChange(e.target.value as TagColor)}
-          aria-label="Pick your own icon color"
+          aria-label={t("Pick your own icon color")}
         />
       </label>
     </div>
@@ -888,8 +889,8 @@ function UploadTab({ onPick }: { onPick: (v: string) => void }) {
     <div className="p-2 text-center">
       <label className="flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-dashed border-line p-6 text-sm text-muted hover:bg-hover">
         <Upload size={20} />
-        Choose an image
-        <span className="text-xs">PNG with a transparent background works best</span>
+        {t("Choose an image")}
+        <span className="text-xs">{t("PNG with a transparent background works best")}</span>
         <input
           type="file"
           accept="image/*"
@@ -900,7 +901,7 @@ function UploadTab({ onPick }: { onPick: (v: string) => void }) {
             try {
               onPick("img:" + (await toIconDataUrl(f)));
             } catch {
-              setErr("Could not read that image.");
+              setErr(t("Could not read that image."));
             }
           }}
         />

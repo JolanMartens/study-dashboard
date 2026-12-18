@@ -34,6 +34,7 @@ import { clickHashTarget } from "@/lib/useHashOpen";
 import { todayISO } from "@/lib/dates";
 import { isItemDone, useDayItems } from "./day/useDayItems";
 import { blockLabel } from "./planner/PlanGrid";
+import { t } from "@/lib/i18n";
 
 export const OPEN_PALETTE_EVENT = "palette:open";
 export const SHOW_SHORTCUTS_EVENT = "shortcuts:open";
@@ -97,63 +98,63 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "nav-/",
         group: "Go to",
-        label: "Dashboard",
+        label: t("Dashboard"),
         icon: <LayoutDashboard size={15} />,
         run: () => go("/"),
       },
       {
         id: "nav-/courses",
         group: "Go to",
-        label: "Courses",
+        label: t("Courses"),
         icon: <BookOpen size={15} />,
         run: () => go("/courses"),
       },
       {
         id: "nav-/timetable",
         group: "Go to",
-        label: "Timetable",
+        label: t("Timetable"),
         icon: <CalendarDays size={15} />,
         run: () => go("/timetable"),
       },
       {
         id: "nav-/day",
         group: "Go to",
-        label: "My Day",
+        label: t("My Day"),
         icon: <Sun size={15} />,
         run: () => go("/day"),
       },
       {
         id: "nav-/exams",
         group: "Go to",
-        label: "Exams",
+        label: t("Exams"),
         icon: <CalendarCheck size={15} />,
         run: () => go("/exams"),
       },
       {
         id: "nav-/stats",
         group: "Go to",
-        label: "Stats",
+        label: t("Stats"),
         icon: <BarChart3 size={15} />,
         run: () => go("/stats"),
       },
       {
         id: "nav-/friends",
         group: "Go to",
-        label: "Friends",
+        label: t("Friends"),
         icon: <Users size={15} />,
         run: () => go("/friends"),
       },
       {
         id: "nav-/settings",
         group: "Go to",
-        label: "Settings",
+        label: t("Settings"),
         icon: <Settings size={15} />,
         run: () => go("/settings"),
       },
       {
         id: "timer",
         group: "Actions",
-        label: "Start or pause the focus timer",
+        label: t("Start or pause the focus timer"),
         hint: "F",
         icon: <Timer size={15} />,
         run: () => window.dispatchEvent(new Event(TOGGLE_TIMER_EVENT)),
@@ -163,17 +164,18 @@ function Palette_({ onClose }: { onClose: () => void }) {
             {
               id: "start-next",
               group: "Actions",
-              label: `Start the timer on: ${
-                nextUp.kind === "task"
-                  ? nextUp.task.title
-                  : blockLabel(
-                      nextUp.block,
-                      courses.find((c) => c.id === nextUp.block.course_id),
-                      data.chapters.find((c) => c.id === nextUp.block.chapter_id),
-                      data.lessons.find((l) => l.id === nextUp.block.lesson_id),
-                    )
-              }`,
-              hint: "Next on today's plan",
+              label: t("Start the timer on: {v}", {
+                v:
+                  nextUp.kind === "task"
+                    ? nextUp.task.title
+                    : blockLabel(
+                        nextUp.block,
+                        courses.find((c) => c.id === nextUp.block.course_id),
+                        data.chapters.find((c) => c.id === nextUp.block.chapter_id),
+                        data.lessons.find((l) => l.id === nextUp.block.lesson_id),
+                      ),
+              }),
+              hint: t("Next on today's plan"),
               icon: <Play size={15} />,
               run: () => {
                 if (nextUp.kind === "task") {
@@ -208,35 +210,35 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "add-exam",
         group: "Actions",
-        label: "Add an exam",
+        label: t("Add an exam"),
         icon: <CalendarCheck size={15} />,
         run: () => goOpen("/exams", "add-exam"),
       },
       {
         id: "day-settings",
         group: "Settings",
-        label: "My Day settings",
+        label: t("My Day settings"),
         icon: <Settings size={15} />,
         run: () => goOpen("/day", "settings"),
       },
       {
         id: "plan-settings",
         group: "Settings",
-        label: "Exam plan settings",
+        label: t("Exam plan settings"),
         icon: <Settings size={15} />,
         run: () => goOpen("/exams", "plan-settings"),
       },
       {
         id: "calendar-links",
         group: "Settings",
-        label: "Calendar links (timetable)",
+        label: t("Calendar links (timetable)"),
         icon: <Settings size={15} />,
         run: () => goOpen("/timetable", "calendar-links"),
       },
       {
         id: "focus",
         group: "Actions",
-        label: "Focus mode",
+        label: t("Focus mode"),
         hint: "Z",
         icon: <Maximize2 size={15} />,
         run: () => window.dispatchEvent(new Event(FOCUS_MODE_EVENT)),
@@ -244,7 +246,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "done",
         group: "Actions",
-        label: "Show or hide done tasks",
+        label: t("Show or hide done tasks"),
         hint: "H",
         icon: <Eye size={15} />,
         run: () => {
@@ -255,7 +257,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "dark",
         group: "Actions",
-        label: mode === "dark" ? "Switch to light mode" : "Switch to dark mode",
+        label: mode === "dark" ? t("Switch to light mode") : t("Switch to dark mode"),
         hint: "D",
         icon: <Moon size={15} />,
         run: () => setProfile({ theme: mode === "dark" ? "light" : "dark" }),
@@ -263,7 +265,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "density",
         group: "Actions",
-        label: profile?.density === "compact" ? "Comfortable density" : "Compact density",
+        label: profile?.density === "compact" ? t("Comfortable density") : t("Compact density"),
         icon: <Rows3 size={15} />,
         run: () =>
           setProfile({
@@ -273,7 +275,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
       {
         id: "shortcuts",
         group: "Actions",
-        label: "Keyboard shortcuts",
+        label: t("Keyboard shortcuts"),
         hint: "?",
         icon: <Keyboard size={15} />,
         run: () => window.dispatchEvent(new Event(SHOW_SHORTCUTS_EVENT)),
@@ -281,24 +283,27 @@ function Palette_({ onClose }: { onClose: () => void }) {
       ...(["left_bar", "top_bar", "bottom_bar"] as const).map((k) => ({
         id: k,
         group: "Layout",
-        label: `${profile?.[k] ? "Hide" : "Show"} the ${k === "left_bar" ? "left sidebar" : k === "top_bar" ? "top bar" : "bottom bar"}`,
+        label: t("{v} the {v2}", {
+          v: profile?.[k] ? t("Hide") : t("Show"),
+          v2: k === "left_bar" ? t("left sidebar") : k === "top_bar" ? t("top bar") : t("bottom bar"),
+        }),
         icon: <LayoutGrid size={15} />,
         run: () => setProfile({ [k]: !profile?.[k] }),
       })),
       ...presets.map((p) => ({
         id: `preset-${p.id}`,
         group: "Layout",
-        label: `Layout: ${p.name}`,
+        label: t("Layout: {name}", { name: p.name }),
         hint: p.id === activePreset ? "✓" : undefined,
         icon: <LayoutGrid size={15} />,
         run: () => applyPreset(p.id),
       })),
-      ...THEMES.map((t) => ({
-        id: `theme-${t.id}`,
+      ...THEMES.map((tk) => ({
+        id: `theme-${tk.id}`,
         group: "Theme",
-        label: `Theme: ${t.name}`,
+        label: t("Theme: {name}", { name: tk.name }),
         icon: <Palette size={15} />,
-        run: () => setProfile({ theme: t.id }),
+        run: () => setProfile({ theme: tk.id }),
       })),
       ...terms.map((t) => ({
         id: `term-${t.id}`,
@@ -347,7 +352,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
     const words = q.split(/\s+/).filter(Boolean);
     const matched = words.length
       ? commands.filter((c) => {
-          const hay = `${c.group} ${c.label}`.toLowerCase();
+          const hay = `${c.group} ${t(c.group)} ${c.label}`.toLowerCase();
           return words.every((w) => hay.includes(w));
         })
       : commands.filter((c) => c.group !== "Mark done" && c.group !== "Course");
@@ -356,7 +361,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
           {
             id: "new-task",
             group: "Create",
-            label: `New task: ${query.trim()}`,
+            label: t("New task: {v}", { v: query.trim() }),
             icon: <Plus size={15} />,
             run: () =>
               insert("tasks", {
@@ -397,7 +402,7 @@ function Palette_({ onClose }: { onClose: () => void }) {
           <input
             autoFocus
             className="h-12 w-full bg-transparent text-[15px] outline-none placeholder:text-muted"
-            placeholder="Type a command, a course, a task… or a new task"
+            placeholder={t("Type a command, a course, a task… or a new task")}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -422,13 +427,15 @@ function Palette_({ onClose }: { onClose: () => void }) {
           <kbd className="rounded border border-line px-1.5 text-[11px] text-muted">Esc</kbd>
         </div>
         <div ref={listRef} className="max-h-[50vh] overflow-y-auto p-1.5">
-          {results.length === 0 && <div className="px-3 py-6 text-center text-sm text-muted">Nothing found.</div>}
+          {results.length === 0 && (
+            <div className="px-3 py-6 text-center text-sm text-muted">{t("Nothing found.")}</div>
+          )}
           {results.map((c, i) => {
             const header = c.group !== lastGroup;
             lastGroup = c.group;
             return (
               <div key={c.id}>
-                {header && <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted">{c.group}</div>}
+                {header && <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-muted">{t(c.group)}</div>}
                 <button
                   data-index={i}
                   onMouseMove={() => i !== sel && setIndex(i)}
@@ -448,9 +455,9 @@ function Palette_({ onClose }: { onClose: () => void }) {
           })}
         </div>
         <div className="hidden gap-3 border-t border-line px-4 py-2 text-[11px] text-muted sm:flex">
-          <span>↑↓ to choose</span>
-          <span>Enter to run</span>
-          <span className="ml-auto">Ctrl K to open anywhere</span>
+          <span>{t("↑↓ to choose")}</span>
+          <span>{t("Enter to run")}</span>
+          <span className="ml-auto">{t("Ctrl K to open anywhere")}</span>
         </div>
       </div>
     </div>

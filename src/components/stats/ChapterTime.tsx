@@ -7,6 +7,7 @@ import { formatMinutes } from "@/lib/stats";
 import { tracksLessons } from "@/lib/lessons";
 import { advTime, chapterEst } from "@/lib/chapterTime";
 import type { Chapter, Course, Session } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 interface Row {
   id: string;
@@ -60,7 +61,7 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
     return { rows, loose };
   }, [lessonMode, withEst, lessons, chapters, sessions, blocks, course.id, from]);
 
-  const word = lessonMode ? "lesson" : "chapter";
+  const word = lessonMode ? t("lesson") : t("chapter");
   const max = Math.max(1, ...rows.map((r) => Math.max(r.studied, r.planned, r.est)));
   const sorted = [...rows].sort((a, b) => b.studied - a.studied || b.planned - a.planned);
   const strong = tagFg(course.color);
@@ -69,13 +70,13 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
   return (
     <div className="card mb-6 p-5">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Time per {word}</h2>
+        <h2 className="font-semibold">{t("Time per {word}", { word: word })}</h2>
         <div className="ml-auto flex items-center gap-2">
           {hasLessons && (
             <Toggle
               options={[
-                [false, "Chapters"],
-                [true, "Lessons"],
+                [false, t("Chapters")],
+                [true, t("Lessons")],
               ]}
               value={byLesson}
               onChange={setByLesson}
@@ -83,8 +84,8 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
           )}
           <Toggle
             options={[
-              ["bars", "Bars"],
-              ["list", "List"],
+              ["bars", t("Bars")],
+              ["list", t("List")],
             ]}
             value={view}
             onChange={setView}
@@ -92,27 +93,31 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
         </div>
       </div>
       <p className="mb-4 text-sm text-muted">
-        Studied time counts when you start the timer with the play button on a planned {word} in My Day, or work on it
-        in a study room. Planned is the estimated time of your planner blocks
-        {withEst ? ", and the line is your own estimate for the chapter" : ""}.
+        {t(
+          "Studied time counts when you start the timer with the play button on a planned {word} in My Day, or work on it in a study room. Planned is the estimated time of your planner blocks{v}.",
+          { word: word, v: withEst ? t(", and the line is your own estimate for the chapter") : "" },
+        )}
       </p>
 
       {rows.length === 0 ? (
         <p className="rounded-md bg-hover px-3 py-4 text-center text-sm text-muted">
-          No time per {word} yet. Plan a {word} in My Day and press its play button to start counting.
+          {t("No time per {word} yet. Plan a {word2} in My Day and press its play button to start counting.", {
+            word: word,
+            word2: word,
+          })}
         </p>
       ) : view === "bars" ? (
         <>
           <div className="mb-3 flex gap-4 text-xs text-muted">
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: strong }} /> Studied
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: strong }} /> {t("Studied")}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: soft }} /> Planned
+              <span className="h-2.5 w-2.5 rounded-sm" style={{ background: soft }} /> {t("Planned")}
             </span>
             {withEst && (
               <span className="flex items-center gap-1.5">
-                <span className="h-3 w-0.5 rounded-sm bg-text" /> Estimate
+                <span className="h-3 w-0.5 rounded-sm bg-text" /> {t("Estimate")}
               </span>
             )}
           </div>
@@ -121,7 +126,12 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
               <div
                 key={r.id}
                 className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 rounded-md text-sm hover:bg-hover sm:grid-cols-[minmax(0,14rem)_1fr_auto]"
-                title={`${r.title}: ${formatMinutes(r.studied)} studied${r.planned ? `, ${formatMinutes(r.planned)} planned` : ""}${r.est ? `, estimate ${formatMinutes(r.est)}` : ""}`}
+                title={t("{title}: {formatMinutes} studied{v}{v2}", {
+                  title: r.title,
+                  formatMinutes: formatMinutes(r.studied),
+                  v: r.planned ? t(", {formatMinutes} planned", { formatMinutes: formatMinutes(r.planned) }) : "",
+                  v2: r.est ? t(", estimate {formatMinutes}", { formatMinutes: formatMinutes(r.est) }) : "",
+                })}
               >
                 <span className="truncate">{r.title}</span>
                 <div className="relative h-4">
@@ -147,7 +157,9 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
                 <span className="w-16 text-right tabular-nums">
                   {r.studied ? formatMinutes(r.studied) : "–"}
                   {r.est > 0 && (
-                    <span className="block text-[11px] leading-3 text-muted">of {formatMinutes(r.est)}</span>
+                    <span className="block text-[11px] leading-3 text-muted">
+                      {t("of {formatMinutes}", { formatMinutes: formatMinutes(r.est) })}
+                    </span>
                   )}
                 </span>
               </div>
@@ -159,10 +171,12 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
           <thead>
             <tr className="border-b border-line text-left text-xs text-muted">
               <th className="w-1/2 py-1.5 font-medium capitalize">{word}</th>
-              <th className="py-1.5 text-right font-medium">Studied</th>
-              <th className="py-1.5 text-right font-medium">Planned</th>
-              {withEst && <th className="py-1.5 text-right font-medium">Estimate</th>}
-              <th className="hidden py-1.5 text-right font-medium sm:table-cell">{withEst ? "Left" : "Difference"}</th>
+              <th className="py-1.5 text-right font-medium">{t("Studied")}</th>
+              <th className="py-1.5 text-right font-medium">{t("Planned")}</th>
+              {withEst && <th className="py-1.5 text-right font-medium">{t("Estimate")}</th>}
+              <th className="hidden py-1.5 text-right font-medium sm:table-cell">
+                {withEst ? t("Left") : t("Difference")}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -185,7 +199,7 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
                         ? "–"
                         : left > 0
                           ? formatMinutes(left)
-                          : `${formatMinutes(-left)} over`
+                          : t("{formatMinutes} over", { formatMinutes: formatMinutes(-left) })
                       : diff == null || !r.studied
                         ? "–"
                         : `${diff > 0 ? "+" : diff < 0 ? "−" : ""}${formatMinutes(Math.abs(diff))}`}
@@ -198,8 +212,10 @@ export function ChapterTime({ course, sessions, from }: { course: Course; sessio
       )}
       {loose > 0 && (
         <p className="mt-3 text-xs text-muted">
-          {formatMinutes(loose)} of study time for this course isn&apos;t linked to a {word} (from before, or a timer
-          started without the plan).
+          {t(
+            "{formatMinutes} of study time for this course isn't linked to a {word} (from before, or a timer started without the plan).",
+            { formatMinutes: formatMinutes(loose), word: word },
+          )}
         </p>
       )}
     </div>

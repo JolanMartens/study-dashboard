@@ -52,6 +52,7 @@ import {
   type TableName,
 } from "./types";
 import { clearSnapshot, laterMark, readSnapshot, writeSnapshot, type SyncMark, type SyncSnapshot } from "./syncCache";
+import { t } from "@/lib/i18n";
 
 /** Download everything again at least this often (picks up anything the quick sync could miss). */
 const FULL_LOAD_EVERY_MS = 3 * 24 * 3600 * 1000;
@@ -302,7 +303,7 @@ export function createFirebaseBackend(): Backend {
         }
       });
       if (missing.length === TABLES.length) {
-        throw new Error("Missing or insufficient permissions.");
+        throw new Error(t("Missing or insufficient permissions."));
       }
       if (missing.length) console.warn("Tables not loaded:", missing.join(", "));
       const complete = !missing.length && snaps.every((s) => s && !s.metadata.fromCache);
@@ -348,7 +349,7 @@ export function createFirebaseBackend(): Backend {
         await setDoc(ref, course);
         return code;
       }
-      throw new Error("Could not create a share code. Try again.");
+      throw new Error(t("Could not create a share code. Try again."));
     },
     async getSharedCourse(code: string) {
       const snap = await getDoc(doc(db, "shared", code.trim().toUpperCase()));
@@ -399,7 +400,7 @@ export function createFirebaseBackend(): Backend {
         await setDoc(ref, room);
         return code;
       }
-      throw new Error("Could not create a room. Try again.");
+      throw new Error(t("Could not create a room. Try again."));
     },
     watchRoom(code, cb, onError) {
       return onSnapshot(
@@ -434,12 +435,12 @@ export function createFirebaseBackend(): Backend {
 
     async deleteAccount(uid, { password, sharedCodes }) {
       const u = auth.currentUser;
-      if (!u || u.uid !== uid) throw new Error("Not signed in.");
+      if (!u || u.uid !== uid) throw new Error(t("Not signed in."));
       // Firebase only deletes a login that signed in recently, so confirm it's you first.
       if (u.providerData.some((p) => p.providerId === "google.com")) {
         await reauthenticateWithPopup(u, new GoogleAuthProvider());
       } else {
-        if (!password) throw new Error("Enter your password to confirm.");
+        if (!password) throw new Error(t("Enter your password to confirm."));
         await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email ?? "", password));
       }
       // Then remove the data (while the rules still let you), and finally the login.

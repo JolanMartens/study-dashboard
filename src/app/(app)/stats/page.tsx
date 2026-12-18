@@ -8,15 +8,24 @@ import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { dayISO, formatMinutes, streak, studyTasks } from "@/lib/stats";
 import type { Session } from "@/lib/types";
+import { dateLocale, t } from "@/lib/i18n";
 
 const RANGES = [
-  { id: 30, label: "30 days" },
-  { id: 90, label: "3 months" },
-  { id: 365, label: "Year" },
-  { id: 0, label: "All time" },
+  { id: 30, label: t("30 days") },
+  { id: 90, label: t("3 months") },
+  { id: 365, label: t("Year") },
+  { id: 0, label: t("All time") },
 ] as const;
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAYS = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
+const WEEKDAYS_LONG = [
+  t("Monday"),
+  t("Tuesday"),
+  t("Wednesday"),
+  t("Thursday"),
+  t("Friday"),
+  t("Saturday"),
+  t("Sunday"),
+];
 
 /** Spreads each session's minutes over the clock hours it covered. */
 function byHour(sessions: Session[]) {
@@ -67,10 +76,10 @@ export default function StatsPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-3xl font-bold">Stats</h1>
+        <h1 className="page-title text-3xl font-bold">{t("Stats")}</h1>
         <div className="ml-auto flex flex-wrap gap-2">
           <select className="input w-auto py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-            <option value="">All courses</option>
+            <option value="">{t("All courses")}</option>
             {usedCourses.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -93,17 +102,25 @@ export default function StatsPage() {
 
       {sessions.length === 0 ? (
         <div className="card p-10 text-center text-muted">
-          No study time yet. Add a focus timer widget to the dashboard and press Start: every finished block shows up
-          here.
+          {t(
+            "No study time yet. Add a focus timer widget to the dashboard and press Start: every finished block shows up here.",
+          )}
         </div>
       ) : (
         <>
           <WeekRecap />
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-            <StatTile label="Study time" value={formatMinutes(total)} />
-            <StatTile label="Study days" value={String(studyDays)} sub={`${filtered.length} focus sessions`} />
-            <StatTile label="Per study day" value={studyDays ? formatMinutes(total / studyDays) : "–"} />
-            <StatTile label="Current streak" value={`${st.days} ${st.days === 1 ? "day" : "days"}`} />
+            <StatTile label={t("Study time")} value={formatMinutes(total)} />
+            <StatTile
+              label={t("Study days")}
+              value={String(studyDays)}
+              sub={t("{length} focus sessions", { length: filtered.length })}
+            />
+            <StatTile label={t("Per study day")} value={studyDays ? formatMinutes(total / studyDays) : "–"} />
+            <StatTile
+              label={t("Current streak")}
+              value={st.days === 1 ? t("1 day") : t("{days} days", { days: st.days })}
+            />
           </div>
 
           {selectedCourse && (
@@ -115,8 +132,8 @@ export default function StatsPage() {
           <EfficiencyCard sessions={filtered} allMinutes={hours} />
 
           <div className="card mt-6 p-5">
-            <h2 className="mb-1 font-semibold">Study days</h2>
-            <p className="mb-4 text-sm text-muted">The last 12 months. Darker means more study time that day.</p>
+            <h2 className="mb-1 font-semibold">{t("Study days")}</h2>
+            <p className="mb-4 text-sm text-muted">{t("The last 12 months. Darker means more study time that day.")}</p>
             <Heatmap sessions={forCourse} />
           </div>
         </>
@@ -174,7 +191,7 @@ function WhenChart({
   return (
     <div className="card p-5">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">When you study</h2>
+        <h2 className="font-semibold">{t("When you study")}</h2>
         <div className="ml-auto flex items-center gap-2">
           <div className="flex rounded-md border border-line p-0.5">
             {(["hour", "day"] as const).map((m) => (
@@ -183,31 +200,31 @@ function WhenChart({
                 onClick={() => setMode(m)}
                 className={`rounded px-2.5 py-1 text-sm ${mode === m ? "bg-hover font-medium" : "text-muted"}`}
               >
-                {m === "hour" ? "By hour" : "By weekday"}
+                {m === "hour" ? t("By hour") : t("By weekday")}
               </button>
             ))}
           </div>
           <button className="text-sm text-muted underline-offset-2 hover:underline" onClick={() => setTable((t) => !t)}>
-            {table ? "Chart" : "Table"}
+            {table ? t("Chart") : t("Table")}
           </button>
         </div>
       </div>
       <p className="mb-4 text-sm text-muted">
         {mode === "hour"
           ? bestHour !== null
-            ? `You study most between ${bestHour}:00 and ${bestHour + 1}:00.`
-            : "Total study time per hour of the day."
+            ? t("You study most between {bestHour}:00 and {v}:00.", { bestHour: bestHour, v: bestHour + 1 })
+            : t("Total study time per hour of the day.")
           : bestDay !== null
-            ? `${WEEKDAYS_LONG[bestDay]} is your biggest study day.`
-            : "Total study time per day of the week."}
+            ? t("{v} is your biggest study day.", { v: WEEKDAYS_LONG[bestDay] })
+            : t("Total study time per day of the week.")}
       </p>
 
       {table ? (
         <table className="w-full text-sm">
           <thead className="text-xs text-muted">
             <tr>
-              <th className="py-1 text-left font-normal">{mode === "hour" ? "Hour" : "Day"}</th>
-              <th className="py-1 text-right font-normal">Study time</th>
+              <th className="py-1 text-left font-normal">{mode === "hour" ? t("Hour") : t("Day")}</th>
+              <th className="py-1 text-right font-normal">{t("Study time")}</th>
             </tr>
           </thead>
           <tbody>
@@ -221,7 +238,7 @@ function WhenChart({
         </table>
       ) : (
         <div className="relative">
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Study time chart">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={t("Study time chart")}>
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={padL} x2={W - 8} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth={t === 0 ? 1 : 0.6} />
@@ -305,7 +322,7 @@ function levelOf(min: number) {
   if (min < 120) return 3;
   return 4;
 }
-const LEVEL_HINT = ["None", "Under 30 min", "30–60 min", "1–2 hours", "2+ hours"];
+const LEVEL_HINT = [t("None"), t("Under 30 min"), "30–60 min", "1–2 hours", "2+ hours"];
 const cellColor = (level: number) =>
   level === 0 ? "var(--hover)" : `color-mix(in oklab, var(--accent) ${LEVELS[level]}%, var(--surface))`;
 
@@ -340,7 +357,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
     const first = col.find((c) => c.date.endsWith("-01"));
     if (first && i < 52)
       months.push({
-        label: new Date(first.date + "T12:00").toLocaleDateString(undefined, {
+        label: new Date(first.date + "T12:00").toLocaleDateString(dateLocale(), {
           month: "short",
         }),
         col: i,
@@ -399,7 +416,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
         </div>
       </div>
       <div className="mt-3 flex items-center justify-end gap-1 text-[11px] text-muted">
-        Less
+        {t("Less")}
         {LEVELS.map((_, l) => (
           <span
             key={l}
@@ -408,7 +425,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
             style={{ background: cellColor(l) }}
           />
         ))}
-        More
+        {t("More")}
       </div>
       {hover && (
         <div
@@ -416,14 +433,14 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
           style={{ left: hover.x, top: hover.y - 6 }}
         >
           <div className="font-medium">
-            {new Date(hover.date + "T12:00").toLocaleDateString(undefined, {
+            {new Date(hover.date + "T12:00").toLocaleDateString(dateLocale(), {
               weekday: "short",
               day: "numeric",
               month: "short",
               year: "numeric",
             })}
           </div>
-          <div className="text-muted">{hover.min ? formatMinutes(hover.min) : "No study time"}</div>
+          <div className="text-muted">{hover.min ? formatMinutes(hover.min) : t("No study time")}</div>
         </div>
       )}
     </div>
