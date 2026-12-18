@@ -59,6 +59,7 @@ import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
 import { addDays } from "@/lib/plan";
 import { shrinkImage } from "@/lib/image";
+import { dropImage, storeImage } from "@/lib/imageStore";
 import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
@@ -1211,7 +1212,9 @@ function ImageEditor({ widget }: { widget: Widget }) {
     setBusy(true);
     setErr(null);
     try {
-      set({ dataUrl: await shrinkImage(file), url: undefined });
+      const old = cfg.dataUrl;
+      set({ dataUrl: await storeImage(await shrinkImage(file)), url: undefined });
+      void dropImage(old);
     } catch (e) {
       setErr(e instanceof Error ? e.message : t("Could not read that image."));
     }
@@ -1236,7 +1239,8 @@ function ImageEditor({ widget }: { widget: Widget }) {
           placeholder="https://…"
           defaultValue={cfg.url ?? ""}
           onBlur={(e) =>
-            e.target.value !== (cfg.url ?? "") && set({ url: e.target.value || undefined, dataUrl: undefined })
+            e.target.value !== (cfg.url ?? "") &&
+            (void dropImage(cfg.dataUrl), set({ url: e.target.value || undefined, dataUrl: undefined }))
           }
         />
       </Field>

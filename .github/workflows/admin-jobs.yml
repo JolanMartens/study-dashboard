@@ -1,0 +1,42 @@
+# Daily numbers to Firestore (stats/<date>) and a weekly clean-up of unused pictures.
+# Needs repository secrets (GitHub > Settings > Secrets and variables > Actions):
+#   FIREBASE_SERVICE_ACCOUNT   the whole contents of the service account key (JSON)
+#   R2_ENDPOINT, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, IMAGE_BASE_URL   (for the picture clean-up)
+name: Admin jobs
+
+on:
+  schedule:
+    - cron: "15 3 * * *" # every day, 04:15 Belgian time (winter)
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Save today's numbers to Firestore
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "FIREBASE_SERVICE_ACCOUNT secret not set, skipping"; exit 0; fi
+          node scripts/admin.mjs snapshot
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: Clean up unused pictures (Sundays, or when started by hand)
+        run: |
+          if [ -z "$R2_BUCKET" ] || [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "R2 not set up, skipping"; exit 0; fi
+          if [ "$(date +%u)" != "7" ] && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then echo "Not Sunday"; exit 0; fi
+          node scripts/admin.mjs cleanup-images
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          NEXT_PUBLIC_IMAGE_BASE_URL: ${{ secrets.IMAGE_BASE_URL }}

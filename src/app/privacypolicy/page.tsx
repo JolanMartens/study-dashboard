@@ -7,8 +7,7 @@ export const metadata: Metadata = {
 };
 
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
-const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
-const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
+import { CONTACT, OWNER } from "@/lib/site";
 const UPDATED = "19 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
@@ -54,7 +53,10 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>What you put in the app:</strong> tasks, courses, chapters and their progress, course notes, exams
             and your study plan, widgets and their settings (for example checklists, quick notes, links, habits, books,
-            countdown dates), pictures you upload, and focus timer sessions (date, length and course).
+            countdown dates), pictures you upload, and focus timer sessions (date, length and course). Pictures you
+            upload (profile picture, image and slideshow widgets) are stored as files at Cloudflare R2, in the European
+            Union, under an address that can&apos;t be guessed; anyone who has that exact address can open the picture.
+            Replaced pictures are deleted, and all of them are deleted with your account.
           </li>
           <li>
             <strong>Settings:</strong> theme, font, layout and similar choices.
@@ -144,6 +146,18 @@ export default function PrivacyPolicyPage() {
               rel="noopener noreferrer"
             >
               Firebase privacy
+            </a>
+          </li>
+          <li>
+            <strong>Cloudflare, Inc.</strong>: stores the pictures you upload (Cloudflare R2, data kept in the
+            European Union).{" "}
+            <a
+              className="text-accent underline"
+              href="https://www.cloudflare.com/privacypolicy/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Cloudflare privacy policy
             </a>
           </li>
           <li>

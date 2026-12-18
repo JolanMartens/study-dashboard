@@ -1857,4 +1857,6 @@ export const NL: Record<string, string> = {
   "Copy invite link": "Uitnodigingslink kopiëren",
   "Copy an invite link to this room": "Kopieer een uitnodigingslink voor deze kamer",
   "Made with studydough": "Gemaakt met studydough",
+  "Could not upload that picture.": "Kon die afbeelding niet uploaden.",
+  "Could not delete your pictures. Try again.": "Kon je afbeeldingen niet verwijderen. Probeer opnieuw.",
 };

@@ -30,6 +30,7 @@ import {
 import { PomodoroEditor } from "@/components/widgets/FocusWidgets";
 import { getBackend } from "@/lib/backend";
 import { shrinkImage } from "@/lib/image";
+import { dropImage, storeImage } from "@/lib/imageStore";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
@@ -436,9 +437,15 @@ function ProfileSection() {
         <AvatarCrop
           src={cropping}
           onCancel={() => setCropping(null)}
-          onDone={(photo) => {
-            setProfile({ photo });
+          onDone={async (photo) => {
             setCropping(null);
+            try {
+              const old = profile?.photo;
+              setProfile({ photo: await storeImage(photo) });
+              void dropImage(old);
+            } catch (e) {
+              setErr(e instanceof Error ? e.message : t("Could not upload that picture."));
+            }
           }}
         />
       )}
@@ -489,7 +496,13 @@ function ProfileSection() {
                 />
               </label>
               {profile?.photo && (
-                <button className="btn text-muted" onClick={() => setProfile({ photo: null })}>
+                <button
+                  className="btn text-muted"
+                  onClick={() => {
+                    void dropImage(profile.photo);
+                    setProfile({ photo: null });
+                  }}
+                >
                   {t("Use my login picture")}
                 </button>
               )}

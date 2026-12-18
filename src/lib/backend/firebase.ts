@@ -558,7 +558,7 @@ export function createFirebaseBackend(): Backend {
       return u.providerData.some((p) => p.providerId === "google.com") ? "google" : "password";
     },
 
-    async deleteAccount(uid, { password, sharedCodes }) {
+    async deleteAccount(uid, { password, sharedCodes, afterReauth }) {
       const u = auth.currentUser;
       if (!u || u.uid !== uid) throw new Error(t("Not signed in."));
       // Firebase only deletes a login that signed in recently, so confirm it's you first.
@@ -568,6 +568,8 @@ export function createFirebaseBackend(): Backend {
         if (!password) throw new Error(t("Enter your password to confirm."));
         await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email ?? "", password));
       }
+      // Your pictures (stored outside the database) first: this needs your login, which is deleted last.
+      await afterReauth?.();
       // Then remove the data (while the rules still let you), and finally the login.
       for (const t of TABLES) {
         const snap = await getDocs(collection(db, "users", uid, t)).catch(() => null);

@@ -34,6 +34,7 @@ import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
 import { compactSessions } from "./compactSessions";
+import { dropAllImages, isDataUrl, storeImage, uploadsOn } from "./imageStore";
 
 /** Ordinary public-profile updates (study minutes, chapter counts) are written at most this often. */
 const PUBLIC_PROFILE_EVERY_MS = 2 * 60_000;
@@ -1137,12 +1138,55 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       await getBackend().deleteAccount(user.uid, {
         password,
         sharedCodes: profileRef.current?.shared_codes ?? [],
+        afterReauth: dropAllImages,
       });
       setState(EMPTY);
       setProfileState(null);
     },
     [user, discardQueue],
   );
+
+  // Pictures used to be stored inside the database. Once picture storage is set up, move them over (once per
+  // browser; anything that fails is tried again next time).
+  useEffect(() => {
+    if (loading || !user || !uploadsOn()) return;
+    const key = `sd-img-moved:${user.uid}`;
+    try {
+      if (localStorage.getItem(key)) return;
+    } catch {
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      let ok = true;
+      const move = async (src: string, apply: (url: string) => void) => {
+        if (cancelled) return;
+        try {
+          apply(await storeImage(src));
+        } catch {
+          ok = false;
+        }
+      };
+      const photo = profileRef.current?.photo;
+      if (isDataUrl(photo)) await move(photo, (url) => setProfile({ photo: url }));
+      for (const w of stateRef.current.widgets) {
+        const cfg = w.config as { dataUrl?: string };
+        if (w.type === "image" && isDataUrl(cfg.dataUrl))
+          await move(cfg.dataUrl, (url) =>
+            update("widgets", w.id, { config: { ...(w.config as object), dataUrl: url } } as Partial<Widget>),
+          );
+      }
+      for (const img of stateRef.current.images)
+        if (isDataUrl(img.dataUrl)) await move(img.dataUrl, (url) => update("images", img.id, { dataUrl: url }));
+      if (ok && !cancelled)
+        try {
+          localStorage.setItem(key, "1");
+        } catch {}
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [loading, user, setProfile, update]);
 
   const importSharedCourse = useCallback(
     async (code: string, yearId: string, period: Course["period"]) => {

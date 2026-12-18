@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight, ImagePlus, LocateFixed, Search, Shuffle, Tra
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { shrinkImage } from "@/lib/image";
+import { dropImage, storeImage } from "@/lib/imageStore";
 import { PRIORITIES, PRIORITY_RANK, tagFg } from "@/lib/constants";
 import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
@@ -407,7 +408,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
     const next = [...ids];
     try {
       for (const f of Array.from(files).slice(0, MAX_SLIDES - ids.length)) {
-        const img = insert("images", { dataUrl: await shrinkImage(f, 900) });
+        const img = insert("images", { dataUrl: await storeImage(await shrinkImage(f, 900)) });
         next.push(img.id);
       }
       set({ imageIds: next });
@@ -417,6 +418,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
     setBusy(false);
   };
   const drop = (id: string) => {
+    void dropImage(images.find((i) => i.id === id)?.dataUrl);
     set({ imageIds: ids.filter((x) => x !== id) });
     remove("images", id, { silent: true });
   };

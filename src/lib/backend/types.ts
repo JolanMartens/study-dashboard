@@ -186,5 +186,9 @@ export interface Backend {
    * Deletes everything: all your data, your public profile, courses you shared, and the login itself.
    * `password` is needed for email accounts (Firebase asks you to sign in again before deleting).
    */
-  deleteAccount(uid: string, opts: { password?: string; sharedCodes: string[] }): Promise<void>;
+  /** afterReauth runs once you've proven it's you, before anything is deleted (used to delete your pictures). */
+  deleteAccount(
+    uid: string,
+    opts: { password?: string; sharedCodes: string[]; afterReauth?: () => Promise<void> },
+  ): Promise<void>;
 }

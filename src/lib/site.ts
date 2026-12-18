@@ -15,11 +15,11 @@ export const SITE_URL = (
 export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 
 /** Your name, shown on the about section and the privacy policy. */
-export const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "";
+export const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "Jolan Martens";
 /** Support and privacy email. */
 export const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
 /** "Buy me a coffee" / Ko-fi page. Hidden when empty. */
-export const DONATE_URL = process.env.NEXT_PUBLIC_DONATE_URL || "";
+export const DONATE_URL = process.env.NEXT_PUBLIC_DONATE_URL || "https://buymeacoffee.com/jolanmartens";
 /** Feedback form (for example a Google Form). Falls back to email when empty. */
 export const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL || (CONTACT ? `mailto:${CONTACT}?subject=studydough%20feedback` : "");
 
