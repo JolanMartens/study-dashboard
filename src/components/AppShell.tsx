@@ -8,6 +8,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, Coffee, FileText, LogOut, MessageSquare, Search, Settings, ShieldCheck, Sparkles } from "lucide-react";
 import { DONATE_URL, FEEDBACK_URL } from "@/lib/site";
+import { Landing } from "./landing/Landing";
 import { NAV, SETTINGS, STATS, tabShown } from "./navItems";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider, formatClock, formatHM, useTimer } from "./focus/TimerProvider";
@@ -37,9 +38,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // Signed-out visitors of the main address see what studydough is first; deeper links go to sign-in.
     // An invite link (friend, room, course) comes back after signing in.
-    if (authReady && !user) {
+    // The main address shows the front page to signed-out visitors (below); other pages go to sign-in.
+    if (authReady && !user && path !== "/") {
       const back = path + window.location.search;
-      router.replace(path === "/" && !window.location.search ? "/home" : `/login?next=${encodeURIComponent(back)}`);
+      router.replace(`/login?next=${encodeURIComponent(back)}`);
     }
   }, [authReady, user, router, path]);
 
@@ -48,6 +50,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (language && language !== getLang()) setLanguage(language);
   }, [language]);
+
+  if (authReady && !user && path === "/") return <Landing />;
 
   if (!authReady || loading || !user) {
     return (

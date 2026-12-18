@@ -19,7 +19,7 @@ export default function LoginPage() {
         <LoginForm />
         <p className="mt-6 text-center text-xs text-muted">{t("Your data is private to your account.")}</p>
         <p className="mt-2 text-center text-xs">
-          <Link href="/home" className="text-accent underline">
+          <Link href="/" className="text-accent underline">
             {t("What is studydough?")}
           </Link>
         </p>

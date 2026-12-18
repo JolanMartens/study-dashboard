@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     siteName: "studydough",
     title: "studydough: free study planner for students",
     description: SITE_DESCRIPTION,
-    url: "/home",
+    url: "/",
   },
   twitter: { card: "summary_large_image" },
   // "Add to Home Screen" on iPhone opens it like an app, without the Safari bars

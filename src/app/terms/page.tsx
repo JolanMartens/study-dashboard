@@ -27,7 +27,7 @@ export default function TermsPage() {
   return (
     <div className="min-h-screen bg-bg">
       <div className="mx-auto max-w-2xl px-5 py-10 leading-relaxed [&_li]:mb-1 [&_p]:mb-3 [&_ul]:mb-3 [&_ul]:list-disc [&_ul]:pl-5">
-        <Link href="/home" className="mb-8 inline-flex" aria-label="studydough home">
+        <Link href="/" className="mb-8 inline-flex" aria-label="studydough home">
           <StackedLogo width={150} />
         </Link>
         <h1 className="page-title mb-1 text-3xl font-bold">Terms of use</h1>

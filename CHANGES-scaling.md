@@ -52,7 +52,7 @@ Tombstones (the "this was deleted" markers) are still cleaned up by the monthly 
 
 ## 5. Front page, search engines and sharing
 
-- **`/home`**: the landing page (hero, feature tabs with fresh screenshots, FAQ, "about me" with your name and coffee link, footer). Signed-out visitors of `/` land here; signed-in people go straight to the dashboard like before.
+- **Front page on the main address**: signed-out visitors of `/` see the landing page (hero, feature tabs with fresh screenshots, FAQ, "about me" with your name and coffee link, footer); signed-in people get their dashboard there like before. The same page is also at `/home` as a fully static copy that search engines can read without running the app, and it points Google to `/` as the main address.
 - **Link previews** (`src/app/opengraph-image.png`): WhatsApp, Instagram, Discord etc. show a card with the logo and a screenshot.
 - **`/sitemap.xml`, `/robots.txt`**, page titles and descriptions for Google.
 - **Invite links**: `/f/<code>` adds a friend, `/r/<code>` joins a study room, `/c/<code>` opens the course import with the code filled in. "Copy invite link" buttons on the Friends page, the study room card and a course's Share button. Not signed in yet? After signing in you come back to the link.

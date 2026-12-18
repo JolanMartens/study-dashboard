@@ -46,7 +46,7 @@ export default function ChangelogPage() {
   return (
     <div className="min-h-screen bg-bg">
       <div className="mx-auto max-w-2xl px-5 py-10 leading-relaxed">
-        <Link href="/home" className="mb-8 inline-flex" aria-label="studydough home">
+        <Link href="/" className="mb-8 inline-flex" aria-label="studydough home">
           <StackedLogo width={150} />
         </Link>
         <h1 className="page-title mb-6 text-3xl font-bold">What&apos;s new</h1>
