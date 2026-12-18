@@ -1837,4 +1837,16 @@ export const NL: Record<string, string> = {
   "Too fast. Wait a few seconds and try again.": "Te snel. Wacht een paar seconden en probeer opnieuw.",
   "Pick a password of at least 8 characters, with a letter and a number.":
     "Kies een wachtwoord van minstens 8 tekens, met een letter en een cijfer.",
+  "I'm 13 or older and agree to the": "Ik ben 13 of ouder en ga akkoord met de",
+  "terms of use": "gebruiksvoorwaarden",
+  "and the": "en het",
+  "Please accept the terms of use and privacy policy to create an account.": "Aanvaard de gebruiksvoorwaarden en het privacybeleid om een account aan te maken.",
+  "What is studydough?": "Wat is studydough?",
+  "studydough now has": "studydough heeft nu",
+  "and an updated": "en een bijgewerkt",
+  ". Please read them.": ". Lees ze even.",
+  "Send feedback": "Feedback sturen",
+  "What's new": "Wat is er nieuw",
+  "Buy me a coffee": "Trakteer me op een koffie",
+  "Terms of use": "Gebruiksvoorwaarden",
 };

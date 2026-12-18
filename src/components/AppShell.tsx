@@ -6,7 +6,8 @@ import { LessonSync } from "./courses/LessonSync";
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, LogOut, Search, Settings, ShieldCheck } from "lucide-react";
+import { BarChart3, Coffee, FileText, LogOut, MessageSquare, Search, Settings, ShieldCheck, Sparkles } from "lucide-react";
+import { DONATE_URL, FEEDBACK_URL } from "@/lib/site";
 import { NAV, SETTINGS, STATS, tabShown } from "./navItems";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
 import { TimerProvider, formatClock, formatHM, useTimer } from "./focus/TimerProvider";
@@ -23,6 +24,9 @@ import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
 import { getLang, setLanguage, t } from "@/lib/i18n";
 import { useT } from "@/lib/useT";
+
+/** When the terms or privacy policy last changed in a way people should see again (YYYY-MM-DD). */
+const POLICY_UPDATED = "2026-12-19";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
@@ -150,8 +154,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     {() => (
                       <>
                         <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
+                        {FEEDBACK_URL && (
+                          <MenuItem onClick={() => window.open(FEEDBACK_URL, "_blank", "noopener")}>
+                            <MessageSquare size={14} /> {t("Send feedback")}
+                          </MenuItem>
+                        )}
+                        <MenuItem onClick={() => router.push("/changelog")}>
+                          <Sparkles size={14} /> {t("What's new")}
+                        </MenuItem>
+                        {DONATE_URL && (
+                          <MenuItem onClick={() => window.open(DONATE_URL, "_blank", "noopener")}>
+                            <Coffee size={14} /> {t("Buy me a coffee")}
+                          </MenuItem>
+                        )}
                         <MenuItem onClick={() => router.push("/privacypolicy")}>
                           <ShieldCheck size={14} /> {t("Privacy policy")}
+                        </MenuItem>
+                        <MenuItem onClick={() => router.push("/terms")}>
+                          <FileText size={14} /> {t("Terms of use")}
                         </MenuItem>
                         <MenuItem onClick={signOut}>
                           <LogOut size={14} /> {t("Sign out")}
@@ -162,15 +182,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             </header>
-            {profile && !profile.privacy_accepted_at && (
+            {profile && (!profile.privacy_accepted_at || profile.privacy_accepted_at < POLICY_UPDATED) && (
               <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
                 <ShieldCheck size={16} className="text-accent" />
                 <span className="flex-1">
-                  {t("studydough now has a")}{" "}
+                  {t("studydough now has")}{" "}
+                  <Link href="/terms" className="text-accent underline">
+                    {t("terms of use")}
+                  </Link>{" "}
+                  {t("and an updated")}{" "}
                   <Link href="/privacypolicy" className="text-accent underline">
                     {t("privacy policy")}
-                  </Link>{" "}
-                  {t("explaining what is stored and your rights. Please read it.")}
+                  </Link>
+                  {t(". Please read them.")}
                 </span>
                 <button
                   className="btn btn-primary py-1"

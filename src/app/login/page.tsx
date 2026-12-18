@@ -2,6 +2,7 @@
 
 import { StackedLogo } from "@/components/Logo";
 import { LoginForm } from "./LoginForm";
+import Link from "next/link";
 import { useT } from "@/lib/useT";
 
 export default function LoginPage() {
@@ -17,6 +18,11 @@ export default function LoginPage() {
         </div>
         <LoginForm />
         <p className="mt-6 text-center text-xs text-muted">{t("Your data is private to your account.")}</p>
+        <p className="mt-2 text-center text-xs">
+          <Link href="/home" className="text-accent underline">
+            {t("What is studydough?")}
+          </Link>
+        </p>
       </div>
     </main>
   );

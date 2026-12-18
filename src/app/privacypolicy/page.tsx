@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
-const UPDATED = "15 December 2026";
+const UPDATED = "19 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 mt-8 text-lg font-semibold">{children}</h2>;
@@ -34,10 +34,10 @@ export default function PrivacyPolicyPage() {
         <p className="text-sm text-muted">Last updated: {UPDATED}</p>
 
         <p>
-          studydough is a small, non-commercial study planner used by a group of friends. This page explains what
-          personal data it stores, why, who helps process it, and what your rights are under the General Data Protection
-          Regulation (GDPR). In short: your data is only used to run the app for you. There are no ads, no analytics and
-          no selling of data.
+          studydough is a free study planner, run by one student. This page explains what personal data it stores, why,
+          who helps process it, and what your rights are under the General Data Protection Regulation (GDPR). In short:
+          your data is only used to run the app for you. There are no ads, no tracking cookies and no selling of data.
+          See also the <Link href="/terms" className="text-accent underline">terms of use</Link>.
         </p>
 
         <H>1. Who is responsible</H>
@@ -92,6 +92,18 @@ export default function PrivacyPolicyPage() {
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
             details to deliver the site and keep it secure.
           </li>
+          <li>
+            <strong>Protection against abuse:</strong> to check that requests come from this website and not from an
+            automated script, your browser runs Google reCAPTCHA (through Firebase App Check), invisibly, in the
+            background. reCAPTCHA looks at technical details of your browser and how the page is used and sends them to
+            Google. We also keep a few timestamps per account (for example when you last created a share code) so the
+            shared parts of the app can&apos;t be flooded, and count how often an account uses the calendar-link
+            service.
+          </li>
+          <li>
+            <strong>Visit statistics:</strong> Vercel Web Analytics counts page views and visitors without cookies and
+            without storing your IP address, so we can see how many people use the site.
+          </li>
         </ul>
 
         <H>3. Why, and on what legal basis</H>
@@ -114,14 +126,17 @@ export default function PrivacyPolicyPage() {
             Improving Auto-fill from anonymous plans (article 6(1)(f), legitimate interest: better study plans for
             everyone). You can untick &quot;Help the planner learn&quot; under any plan it shows you.
           </li>
-          <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
+          <li>
+            Keeping the service secure and working, including reCAPTCHA, rate limits and visit statistics (article
+            6(1)(f), legitimate interest: protecting the app and its users from abuse and keeping it running).
+          </li>
         </ul>
 
         <H>4. Who helps us (processors)</H>
         <ul>
           <li>
             <strong>Google Firebase</strong> (Google Ireland Ltd. / Google LLC): sign-in (Firebase Authentication) and
-            the database (Cloud Firestore), with data stored in Europe where the project is set up that way.{" "}
+            the database (Cloud Firestore), with the database stored in the European Union.{" "}
             <a
               className="text-accent underline"
               href="https://firebase.google.com/support/privacy"
@@ -132,7 +147,19 @@ export default function PrivacyPolicyPage() {
             </a>
           </li>
           <li>
-            <strong>Vercel Inc.</strong>: hosts the website.{" "}
+            <strong>Google reCAPTCHA</strong> (Google Ireland Ltd. / Google LLC): checks that requests come from this
+            website (see above).{" "}
+            <a
+              className="text-accent underline"
+              href="https://policies.google.com/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Google privacy policy
+            </a>
+          </li>
+          <li>
+            <strong>Vercel Inc.</strong>: hosts the website and counts visits (Web Analytics, no cookies).{" "}
             <a
               className="text-accent underline"
               href="https://vercel.com/legal/privacy-policy"
@@ -201,7 +228,9 @@ export default function PrivacyPolicyPage() {
 
         <H>7. Cookies and local storage</H>
         <p>
-          studydough uses no advertising, analytics or tracking cookies, so there is no cookie banner. It only stores
+          studydough uses no advertising or tracking cookies, so there is no cookie banner. Visit statistics are counted
+          without cookies. reCAPTCHA may store technical data in your browser that is needed to tell people and
+          automated scripts apart (strictly necessary for security). Otherwise studydough only stores
           what is strictly needed for the app to work, in your browser&apos;s local storage: your sign-in session (kept
           by Firebase), an offline copy of your data so the app loads fast, and preferences such as your theme and focus
           timer state. Embedded content you add yourself may set its own cookies.
@@ -211,11 +240,15 @@ export default function PrivacyPolicyPage() {
         <p>
           All traffic is encrypted (HTTPS). Database rules make sure each account can only read and write its own data;
           the only exceptions are the Friends summary and shared courses you choose to publish, which can only be read
-          by signed-in people who know the code.
+          by signed-in people who know the code. Requests have to come from this website (App Check), shared areas are
+          rate limited, and accounts that abuse the service can be blocked.
         </p>
 
         <H>9. Children</H>
-        <p>studydough is meant for students and isn&apos;t intended for children under 13.</p>
+        <p>
+          studydough is meant for students. You must be 13 or older to make an account (in Belgium, 13 is the age from
+          which you can consent to this yourself). See the <Link href="/terms" className="text-accent underline">terms of use</Link>.
+        </p>
 
         <H>10. Changes</H>
         <p>

@@ -67,7 +67,7 @@ export function LoginForm() {
     const b = getBackend();
     if (mode === "signin") run(() => b.signInWithEmail(email.trim(), password));
     if (mode === "signup") {
-      if (!agreed) return setError(t("Please accept the privacy policy to create an account."));
+      if (!agreed) return setError(t("Please accept the terms of use and privacy policy to create an account."));
       // Same rule as the password policy in Firebase (Authentication > Settings > Password policy).
       if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password))
         return setError(t("Pick a password of at least 8 characters, with a letter and a number."));
@@ -152,7 +152,11 @@ export function LoginForm() {
               required
             />
             <span>
-              {t("I agree to the")}{" "}
+              {t("I'm 13 or older and agree to the")}{" "}
+              <Link href="/terms" target="_blank" className="text-accent underline">
+                {t("terms of use")}
+              </Link>{" "}
+              {t("and the")}{" "}
               <Link href="/privacypolicy" target="_blank" className="text-accent underline">
                 {t("privacy policy")}
               </Link>
