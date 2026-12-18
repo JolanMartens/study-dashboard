@@ -19,7 +19,8 @@ function friendly(e: unknown) {
     "auth/user-not-found": t("There's no account with that email."),
     "auth/wrong-password": t("That email and password don't match."),
     "auth/email-already-in-use": t("There's already an account with that email. Try signing in."),
-    "auth/weak-password": t("Pick a password of at least 6 characters."),
+    "auth/weak-password": t("Pick a password of at least 8 characters, with a letter and a number."),
+    "auth/password-does-not-meet-requirements": t("Pick a password of at least 8 characters, with a letter and a number."),
     "auth/too-many-requests": t("Too many tries. Wait a minute and try again."),
     "auth/popup-closed-by-user": "",
     "auth/cancelled-popup-request": "",
@@ -67,6 +68,9 @@ export function LoginForm() {
     if (mode === "signin") run(() => b.signInWithEmail(email.trim(), password));
     if (mode === "signup") {
       if (!agreed) return setError(t("Please accept the privacy policy to create an account."));
+      // Same rule as the password policy in Firebase (Authentication > Settings > Password policy).
+      if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password))
+        return setError(t("Pick a password of at least 8 characters, with a letter and a number."));
       run(() => b.signUpWithEmail(name.trim(), email.trim(), password));
     }
     if (mode === "reset")
@@ -133,7 +137,7 @@ export function LoginForm() {
             placeholder={t("Password")}
             autoComplete={mode === "signup" ? "new-password" : "current-password"}
             required
-            minLength={6}
+            minLength={mode === "signup" ? 8 : 6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

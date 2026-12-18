@@ -1835,4 +1835,6 @@ export const NL: Record<string, string> = {
     "🔗 Plak een link om in te sluiten (Spotify, Google Agenda, YouTube…)",
   // Scaling and security update
   "Too fast. Wait a few seconds and try again.": "Te snel. Wacht een paar seconden en probeer opnieuw.",
+  "Pick a password of at least 8 characters, with a letter and a number.":
+    "Kies een wachtwoord van minstens 8 tekens, met een letter en een cijfer.",
 };
