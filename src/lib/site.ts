@@ -25,3 +25,24 @@ export const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL || (CONTACT ? `
 
 export const SITE_DESCRIPTION =
   "A free study planner for students: courses and chapters, an exam planner that fills your days, a focus timer, study stats and study rooms with friends.";
+
+/**
+ * Short links people can send each other: /f/<friend code>, /r/<room code>, /c/<course share code>.
+ * next.config.ts turns them into the right page (friends or courses) with the code filled in. Built from the
+ * address you're on, so links made on a preview deployment point to that preview.
+ */
+export function inviteLink(kind: "f" | "r" | "c", code: string) {
+  const origin = typeof window !== "undefined" ? window.location.origin : SITE_URL;
+  return `${origin}/${kind}/${encodeURIComponent(code)}`;
+}
+
+/** Reads (and removes from the address bar) a ?key=value an invite link brought along. */
+export function takeParam(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  const url = new URL(window.location.href);
+  const v = url.searchParams.get(key);
+  if (v === null) return null;
+  url.searchParams.delete(key);
+  window.history.replaceState(null, "", url.pathname + (url.search || "") + url.hash);
+  return v;
+}

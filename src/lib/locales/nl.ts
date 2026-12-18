@@ -1849,4 +1849,11 @@ export const NL: Record<string, string> = {
   "What's new": "Wat is er nieuw",
   "Buy me a coffee": "Trakteer me op een koffie",
   "Terms of use": "Gebruiksvoorwaarden",
+  "Copy a link: friends who open it can add this course right away": "Kopieer een link: vrienden die hem openen kunnen dit vak meteen toevoegen",
+  "Copy link": "Link kopiëren",
+  "That room doesn't exist anymore. Ask for a new link.": "Die kamer bestaat niet meer. Vraag een nieuwe link.",
+  "Friends who open this link add you right away (after signing in)": "Vrienden die deze link openen voegen je meteen toe (na het aanmelden)",
+  "Link copied": "Link gekopieerd",
+  "Copy invite link": "Uitnodigingslink kopiëren",
+  "Copy an invite link to this room": "Kopieer een uitnodigingslink voor deze kamer",
 };

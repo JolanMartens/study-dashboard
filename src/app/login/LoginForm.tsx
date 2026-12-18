@@ -46,7 +46,11 @@ export function LoginForm() {
   const [agreed, setAgreed] = useState(false);
 
   useEffect(() => {
-    if (authReady && user) router.replace("/");
+    if (authReady && user) {
+      // Back to where an invite link pointed (only paths on this site).
+      const next = new URLSearchParams(window.location.search).get("next") ?? "/";
+      router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+    }
   }, [authReady, user, router]);
 
   const run = async (fn: () => Promise<void>) => {

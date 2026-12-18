@@ -16,8 +16,10 @@ import {
   Square,
   Users,
   X,
+  Link2,
 } from "lucide-react";
 import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
+import { inviteLink } from "@/lib/site";
 import { RoomTaskPicker } from "./RoomTask";
 import { Popover } from "../ui";
 import { useData } from "@/lib/data";
@@ -225,6 +227,17 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
             }}
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
+          </button>
+          <button
+            className="icon-btn"
+            title={t("Copy an invite link to this room")}
+            onClick={() => {
+              navigator.clipboard?.writeText(inviteLink("r", r.code!));
+              setCopied(true);
+              setTimeout(() => setCopied(false), 1500);
+            }}
+          >
+            <Link2 size={14} />
           </button>
           {!free && (
             <Popover

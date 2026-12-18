@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CalendarClock,
   Check,
   ChevronDown,
   Copy,
   Flame,
+  Link2,
   MoreHorizontal,
   RefreshCw,
   Trophy,
@@ -22,6 +23,8 @@ import { todayISO } from "@/lib/dates";
 import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
+import { useRoom } from "@/components/social/Room";
+import { inviteLink, takeParam } from "@/lib/site";
 import { dateLocale, t } from "@/lib/i18n";
 
 function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }; size?: number }) {
@@ -49,7 +52,28 @@ export default function FriendsPage() {
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<false | "code" | "link">(false);
+  const room = useRoom();
+  // Invite links: /f/<code> adds a friend, /r/<code> joins their study room (see inviteLink).
+  const linkHandled = useRef(false);
+  useEffect(() => {
+    if (linkHandled.current || !user) return;
+    linkHandled.current = true;
+    const friend = takeParam("add");
+    const roomCode = takeParam("room");
+    if (friend && friend !== user.uid)
+      addFriend(friend).then((found) =>
+        setMsg(
+          found
+            ? t("Added {name}. You show up on their Friends tab too, the next time they open the app.", {
+                name: found.name,
+              })
+            : t("No one found with that code. Ask them to turn on sharing on their Friends page first."),
+        ),
+      );
+    if (roomCode)
+      room.join(roomCode).then((ok) => !ok && setMsg(t("That room doesn't exist anymore. Ask for a new link.")));
+  }, [user, addFriend, room]);
   const [now, setNow] = useState(() => Date.now());
   const friendKey = (profile?.friends ?? []).join(",");
   const sharing = isSharing(profile);
@@ -157,13 +181,26 @@ export default function FriendsPage() {
                       className="btn py-0.5 text-xs"
                       onClick={() => {
                         navigator.clipboard?.writeText(user.uid);
-                        setCopied(true);
+                        setCopied("code");
                         setTimeout(() => setCopied(false), 1500);
                       }}
                     >
-                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("Copied") : t("Copy")}
+                      {copied === "code" ? <Check size={13} /> : <Copy size={13} />}{" "}
+                      {copied === "code" ? t("Copied") : t("Copy")}
                     </button>
                   </div>
+                  <button
+                    className="btn mt-1.5 w-full justify-center py-1 text-xs"
+                    title={t("Friends who open this link add you right away (after signing in)")}
+                    onClick={() => {
+                      navigator.clipboard?.writeText(inviteLink("f", user.uid));
+                      setCopied("link");
+                      setTimeout(() => setCopied(false), 1500);
+                    }}
+                  >
+                    {copied === "link" ? <Check size={13} /> : <Link2 size={13} />}{" "}
+                    {copied === "link" ? t("Link copied") : t("Copy invite link")}
+                  </button>
                   {!sharing && (
                     <p className="mt-1 text-xs text-muted">
                       {t("Turn on sharing above so friends who add you can see you.")}

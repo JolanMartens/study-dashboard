@@ -36,7 +36,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Signed-out visitors of the main address see what studydough is first; deeper links go to sign-in.
-    if (authReady && !user) router.replace(path === "/" ? "/home" : "/login");
+    // An invite link (friend, room, course) comes back after signing in.
+    if (authReady && !user) {
+      const back = path + window.location.search;
+      router.replace(path === "/" && !window.location.search ? "/home" : `/login?next=${encodeURIComponent(back)}`);
+    }
   }, [authReady, user, router, path]);
 
   // Your language follows you to other devices: switch when your profile says another one than this device.

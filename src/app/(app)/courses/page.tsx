@@ -2,7 +2,7 @@
 
 import { askConfirm, askText, askTyped, confirmDelete } from "@/components/Dialogs";
 import { tracksLessons } from "@/lib/lessons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarRange,
   Check,
@@ -14,8 +14,10 @@ import {
   Plus,
   Share2,
   Trash2,
+  Link2,
 } from "lucide-react";
 import { useData, nextSort } from "@/lib/data";
+import { inviteLink, takeParam } from "@/lib/site";
 import { PERIODS, tagStyle } from "@/lib/constants";
 import { parseCourseText } from "@/lib/importText";
 import type { Course, Period, TagColor, Term, Year } from "@/lib/types";
@@ -31,7 +33,14 @@ export default function CoursesPage() {
   const { years, activeTerm, addYear } = useData();
   const [yearId, setYearId] = useState<string | null>(activeTerm?.year_id ?? years[years.length - 1]?.id ?? null);
   const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
-  const [importing, setImporting] = useState(false);
+  /** false, true (empty), or a share code an invite link brought along (/c/<code>). */
+  const [importing, setImporting] = useState<boolean | string>(false);
+  useEffect(() => {
+    const code = takeParam("import");
+    if (!code) return;
+    const tk = setTimeout(() => setImporting(code), 0);
+    return () => clearTimeout(tk);
+  }, []);
 
   const newYear = async () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
@@ -70,7 +79,13 @@ export default function CoursesPage() {
         </div>
       </div>
       {year ? <YearView year={year} /> : <p className="text-muted">{t("Add a year to get started.")}</p>}
-      {importing && year && <ImportModal yearId={year.id} onClose={() => setImporting(false)} />}
+      {importing && year && (
+        <ImportModal
+          yearId={year.id}
+          initialCode={typeof importing === "string" ? importing : ""}
+          onClose={() => setImporting(false)}
+        />
+      )}
     </div>
   );
 }
@@ -504,16 +519,30 @@ function ShareButton({ courseId }: { courseId: string }) {
 
   if (code) {
     return (
-      <button
-        className="btn font-mono"
-        title={t("Copy code. Friends get a copy of the course as it was when you first shared it, not later changes.")}
-        onClick={() => {
-          navigator.clipboard?.writeText(code);
-          setCopied(true);
-        }}
-      >
-        {copied ? <Check size={14} /> : <Copy size={14} />} {code}
-      </button>
+      <>
+        <button
+          className="btn"
+          title={t("Copy a link: friends who open it can add this course right away")}
+          onClick={() => {
+            navigator.clipboard?.writeText(inviteLink("c", code));
+            setCopied(true);
+          }}
+        >
+          <Link2 size={14} /> {t("Copy link")}
+        </button>
+        <button
+          className="btn font-mono"
+          title={t(
+            "Copy code. Friends get a copy of the course as it was when you first shared it, not later changes.",
+          )}
+          onClick={() => {
+            navigator.clipboard?.writeText(code);
+            setCopied(true);
+          }}
+        >
+          {copied ? <Check size={14} /> : <Copy size={14} />} {code}
+        </button>
+      </>
     );
   }
   return (
@@ -545,10 +574,10 @@ const EXAMPLE = t(
   "Complex Digitaal Ontwerp | cpu | blue\n- Topic 1: Complex digitaal ontwerp concepten\n- [active] Topic 2: Design flow en intro tot VHDL\n- [ready] Topic 3: Platformen",
 );
 
-function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void }) {
+function ImportModal({ yearId, initialCode, onClose }: { yearId: string; initialCode: string; onClose: () => void }) {
   const { importSharedCourse, importCourses } = useData();
   const [tab, setTab] = useState<"code" | "list">("code");
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(initialCode);
   const [text, setText] = useState("");
   const [period, setPeriod] = useState<Period>("s1");
   const [busy, setBusy] = useState(false);

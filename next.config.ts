@@ -15,7 +15,13 @@ const nextConfig: NextConfig = {
   },
   // The Social tab is now called Friends.
   async redirects() {
-    return [{ source: "/social", destination: "/friends", permanent: true }];
+    return [
+      { source: "/social", destination: "/friends", permanent: true },
+      // Invite links (see inviteLink in src/lib/site.ts).
+      { source: "/f/:code", destination: "/friends?add=:code", permanent: false },
+      { source: "/r/:code", destination: "/friends?room=:code", permanent: false },
+      { source: "/c/:code", destination: "/courses?import=:code", permanent: false },
+    ];
   },
   partialPrefetching: true,
   turbopack: {
