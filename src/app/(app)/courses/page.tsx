@@ -36,10 +36,9 @@ export default function CoursesPage() {
   /** false, true (empty), or a share code an invite link brought along (/c/<code>). */
   const [importing, setImporting] = useState<boolean | string>(false);
   useEffect(() => {
+    // Read once: the link's code is removed from the address bar as it's taken.
     const code = takeParam("import");
-    if (!code) return;
-    const tk = setTimeout(() => setImporting(code), 0);
-    return () => clearTimeout(tk);
+    if (code) setTimeout(() => setImporting(code), 0);
   }, []);
 
   const newYear = async () => {
