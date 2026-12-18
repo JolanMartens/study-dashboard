@@ -22,6 +22,7 @@ import {
   getDoc,
   getDocs,
   getDocsFromServer,
+  getCountFromServer,
   initializeFirestore,
   query,
   serverTimestamp,
@@ -57,8 +58,14 @@ import {
 import { clearSnapshot, laterMark, readSnapshot, writeSnapshot, type SyncMark, type SyncSnapshot } from "./syncCache";
 import { t } from "@/lib/i18n";
 
-/** Download everything again at least this often (picks up anything the quick sync could miss). */
-const FULL_LOAD_EVERY_MS = 3 * 24 * 3600 * 1000;
+/**
+ * Every few days the copy in this browser is checked against the database: per table we ask only for the
+ * number of rows (an aggregation, about 1 read per 1,000 rows), and download a table again only when the
+ * numbers differ. That replaces the old "download everything every 3 days".
+ */
+const CHECK_EVERY_MS = 3 * 24 * 3600 * 1000;
+/** Still download everything once a month, which also clears out old tombstones. */
+const FULL_LOAD_EVERY_MS = 30 * 24 * 3600 * 1000;
 /** Deleted rows stay behind as tombstones this long, so every device sees the delete. */
 const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
 
@@ -264,6 +271,38 @@ export function createFirebaseBackend(): Backend {
     },
 
     async loadAll(uid) {
+      /**
+       * Compares each table in this browser's copy with the database by counting rows (live rows = all rows
+       * minus tombstones). Tables that differ are downloaded again. Returns the replaced tables.
+       */
+      const verifyCounts = async (uid: string, tables: Record<TableName, Row[]>) => {
+        const counts = await Promise.all(
+          TABLES.map(async (tbl) => {
+            const col = collection(db, "users", uid, tbl);
+            const [all, dead] = await Promise.all([
+              getCountFromServer(col),
+              getCountFromServer(query(col, where("_del", "==", true))),
+            ]);
+            return all.data().count - dead.data().count;
+          }),
+        );
+        const wrong = TABLES.filter((tbl, i) => counts[i] !== (tables[tbl]?.length ?? 0));
+        if (wrong.length) console.info("Re-downloading tables that drifted:", wrong.join(", "));
+        return Promise.all(
+          wrong.map(async (tbl) => {
+            const snap = await getDocsFromServer(collection(db, "users", uid, tbl));
+            let mark: SyncMark | null = null;
+            const rows: Row[] = [];
+            for (const d of snap.docs) {
+              const { _u, _del, ...data } = d.data();
+              mark = laterMark(mark, markOf(_u));
+              if (!_del) rows.push({ ...data, id: d.id } as Row);
+            }
+            return [tbl, rows, mark] as const;
+          }),
+        );
+      };
+
       const now = Date.now();
       // The profile, this browser's copy and the rows changed since that copy are asked for side by side,
       // so opening the app waits for the network once instead of twice. What's used is the same as
@@ -311,7 +350,21 @@ export function createFirebaseBackend(): Backend {
               }
               tables[t] = [...byId.values()];
             });
-            void writeSnapshot(uid, { ...cached, marks, tables });
+            let checkedAt = cached.checkedAt ?? cached.fullAt;
+            if (now - checkedAt >= CHECK_EVERY_MS) {
+              const fixed = await verifyCounts(uid, tables).catch((e) => {
+                console.warn("Row count check failed:", e);
+                return null;
+              });
+              if (fixed) {
+                for (const [tbl, rows, mark] of fixed) {
+                  tables[tbl] = rows;
+                  marks[tbl] = laterMark(marks[tbl], mark);
+                }
+                checkedAt = now;
+              }
+            }
+            void writeSnapshot(uid, { ...cached, marks, tables, checkedAt });
             return { profile, tables };
           }
         } catch (e) {

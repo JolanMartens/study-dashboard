@@ -16,6 +16,8 @@ export interface SyncSnapshot {
   v: 1;
   /** When this browser last downloaded everything (ms, this computer's clock). */
   fullAt: number;
+  /** When the copy was last checked against the row counts in the database (see loadAll). */
+  checkedAt?: number;
   marks: Partial<Record<TableName, SyncMark | null>>;
   tables: Record<TableName, Row[]>;
 }
