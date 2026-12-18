@@ -187,15 +187,30 @@ export function createFirebaseBackend(): Backend {
    * each write there must stamp limits/{uid}.<kind> with the server time in the same batch, and the rules
    * refuse the stamp if the previous one is too recent. See firestore.rules.
    */
-  const stamp = (kind: "share" | "room" | "friend" | "planner") => {
-    const uid = auth.currentUser?.uid;
-    if (!uid) throw new Error(t("Not signed in."));
-    return [doc(db, "limits", uid), { [kind]: serverTimestamp() }] as const;
-  };
   const slowDown = (e: unknown): never => {
     if ((e as { code?: string })?.code === "permission-denied")
       throw new Error(t("Too fast. Wait a few seconds and try again."));
     throw e;
+  };
+  /**
+   * Writes to a shared area together with its rate-limit stamp. If that's refused, it tries once without the
+   * stamp, so this code also works while the database still has the older rules (they don't know limits/).
+   * With the new rules that second try is refused too, and you get "Too fast".
+   */
+  const withTicket = async (kind: "share" | "room" | "friend", write: (b: ReturnType<typeof writeBatch>) => void) => {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error(t("Not signed in."));
+    const b = writeBatch(db);
+    write(b);
+    b.set(doc(db, "limits", uid), { [kind]: serverTimestamp() }, { merge: true });
+    try {
+      await b.commit();
+    } catch (e) {
+      if ((e as { code?: string })?.code !== "permission-denied") throw e;
+      const legacy = writeBatch(db);
+      write(legacy);
+      await legacy.commit().catch(slowDown);
+    }
   };
   const rowDoc = (uid: string, table: TableName, id: string) => doc(db, "users", uid, table, id);
 
@@ -363,11 +378,7 @@ export function createFirebaseBackend(): Backend {
         const code = makeCode();
         const ref = doc(db, "shared", code);
         if ((await getDoc(ref)).exists()) continue;
-        const [limRef, lim] = stamp("share");
-        const batch = writeBatch(db);
-        batch.set(ref, course);
-        batch.set(limRef, lim, { merge: true });
-        await batch.commit().catch(slowDown);
+        await withTicket("share", (b) => b.set(ref, course));
         return code;
       }
       throw new Error(t("Could not create a share code. Try again."));
@@ -400,11 +411,9 @@ export function createFirebaseBackend(): Backend {
 
     async sendFriendRequest(from, to) {
       // One small note per pair (to_from), so adding someone twice doesn't pile up notes.
-      const [limRef, lim] = stamp("friend");
-      const batch = writeBatch(db);
-      batch.set(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() });
-      batch.set(limRef, lim, { merge: true });
-      await batch.commit().catch(slowDown);
+      await withTicket("friend", (b) =>
+        b.set(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() }),
+      );
     },
     async takeFriendRequests(uid) {
       const snap = await getDocs(query(collection(db, "friend_requests"), where("to", "==", uid)));
@@ -422,11 +431,7 @@ export function createFirebaseBackend(): Backend {
         const code = makeCode();
         const ref = doc(db, "rooms", code);
         if ((await getDoc(ref).catch(() => null))?.exists()) continue;
-        const [limRef, lim] = stamp("room");
-        const batch = writeBatch(db);
-        batch.set(ref, room);
-        batch.set(limRef, lim, { merge: true });
-        await batch.commit().catch(slowDown);
+        await withTicket("room", (b) => b.set(ref, room));
         return code;
       }
       throw new Error(t("Could not create a room. Try again."));
@@ -462,18 +467,21 @@ export function createFirebaseBackend(): Backend {
     },
     async contributePlanner(sample, delta) {
       // At most one contribution a minute (the rules check the limits stamp); a skipped one is harmless.
-      if (!sample && !delta) return;
-      const [limRef, lim] = stamp("planner");
+      const uid = auth.currentUser?.uid;
+      if ((!sample && !delta) || !uid) return;
       const ref = doc(db, "planner_model", "global");
-      await runTransaction(db, async (tx) => {
-        const snap = delta ? await tx.get(ref) : null;
-        if (sample) tx.set(doc(collection(db, "planner_samples")), sample);
-        if (delta) {
-          const prev = snap?.exists() ? (snap.data() as PlannerModel) : null;
-          tx.set(ref, nextModel(prev, delta));
-        }
-        tx.set(limRef, lim, { merge: true });
-      }).catch(() => {});
+      const run = (withStamp: boolean) =>
+        runTransaction(db, async (tx) => {
+          const snap = delta ? await tx.get(ref) : null;
+          if (sample) tx.set(doc(collection(db, "planner_samples")), sample);
+          if (delta) {
+            const prev = snap?.exists() ? (snap.data() as PlannerModel) : null;
+            tx.set(ref, nextModel(prev, delta));
+          }
+          if (withStamp) tx.set(doc(db, "limits", uid), { planner: serverTimestamp() }, { merge: true });
+        });
+      // Without the stamp only works on the older rules (see withTicket).
+      await run(true).catch(() => run(false).catch(() => {}));
     },
 
     reauthKind() {
