@@ -49,12 +49,15 @@ body {
   color: var(--text);
 }
 [data-theme="arcade"] .page-title,
-[data-theme="neon"] .page-title,
-[data-theme^="christmas"] .page-title {
+[data-theme="neon"] .page-title {
   background: var(--title-fill);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+/* Christmas themes: titles in the theme's own red, one solid color (no fade). */
+[data-theme^="christmas"] .page-title {
+  color: var(--accent);
 }
 
 /* Settings > Icons > Bold: thicker lines on the icons you pick for courses, contexts and links */

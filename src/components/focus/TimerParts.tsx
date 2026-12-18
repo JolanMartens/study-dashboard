@@ -5,6 +5,7 @@ import { askConfirm } from "../Dialogs";
 import { Check, Link2, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import type { Course } from "@/lib/types";
 import { formatHM, useTimer, type TimerMode } from "./TimerProvider";
+import { t } from "@/lib/i18n";
 
 /** Pomodoro / Stopwatch switch. The other one can't be picked while one is running. */
 export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
@@ -24,11 +25,11 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
             role="tab"
             aria-selected={mode === m}
             disabled={locked}
-            title={locked ? `Pause the ${other} first` : undefined}
+            title={locked ? t("Pause the {other} first", { other: other }) : undefined}
             onClick={() => setMode(m)}
             className={`rounded px-2 py-0.5 disabled:opacity-40 ${mode === m ? "bg-hover font-medium" : "text-muted"}`}
           >
-            {m === "pomodoro" ? "Pomodoro" : "Stopwatch"}
+            {m === "pomodoro" ? t("Pomodoro") : t("Stopwatch")}
           </button>
         );
       })}
@@ -41,27 +42,31 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
   const { mode, running, toggle, skip, reset, stop, stopwatch, state, room } = useTimer();
   const icon = big ? 18 : 14;
   const isRunning = mode === "stopwatch" ? stopwatch.running : running;
-  const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? "Resume" : "Start";
+  const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? t("Resume") : t("Start");
   return (
     <div className={`flex ${big ? "gap-2" : "gap-1"}`}>
       <button className={`btn btn-primary flex-1 justify-center ${big ? "py-2.5 text-base" : ""}`} onClick={toggle}>
         {isRunning ? <Pause size={icon} /> : <Play size={icon} />}
-        {isRunning ? "Pause" : startLabel}
+        {isRunning ? t("Pause") : startLabel}
       </button>
       {mode === "pomodoro" ? (
         <>
-          <button className={`btn ${big ? "px-3" : "px-2"}`} title="Skip to next phase" onClick={skip}>
+          <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Skip to next phase")} onClick={skip}>
             <SkipForward size={icon} />
           </button>
           {state.link ? (
-            <button className={`btn ${big ? "px-3" : "px-2"}`} title="Stop and save the time so far" onClick={stop}>
+            <button
+              className={`btn ${big ? "px-3" : "px-2"}`}
+              title={t("Stop and save the time so far")}
+              onClick={stop}
+            >
               <Square size={icon} />
-              {big && " Stop"}
+              {big && t(" Stop")}
             </button>
           ) : (
             !compact &&
             !room && (
-              <button className={`btn ${big ? "px-3" : "px-2"}`} title="Reset" onClick={reset}>
+              <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Reset")} onClick={reset}>
                 <RotateCcw size={icon} />
               </button>
             )
@@ -73,29 +78,29 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
             className={`btn ${big ? "px-3" : "px-2"}`}
             title={
               room
-                ? "Stop the room's free timer and save everyone's time"
+                ? t("Stop the room's free timer and save everyone's time")
                 : stopwatch.elapsed >= 60
-                  ? `Stop and save ${formatHM(stopwatch.elapsed)} as study time`
-                  : "Stop (less than a minute isn't saved)"
+                  ? t("Stop and save {formatHM} as study time", { formatHM: formatHM(stopwatch.elapsed) })
+                  : t("Stop (less than a minute isn't saved)")
             }
             disabled={stopwatch.elapsed === 0}
             onClick={stopwatch.finish}
           >
             <Check size={icon} />
-            {big && " Save"}
+            {big && t(" Save")}
           </button>
           {/* In a study room the time is everyone's: it can only be saved, not thrown away. */}
           {!compact && !room && (
             <button
               className={`btn ${big ? "px-3" : "px-2"}`}
-              title="Throw this time away"
+              title={t("Throw this time away")}
               disabled={stopwatch.elapsed === 0}
               onClick={async () => {
                 if (
                   stopwatch.elapsed < 300 ||
-                  (await askConfirm(`Throw away ${formatHM(stopwatch.elapsed)}?`, {
-                    body: "This time won't be saved to your stats.",
-                    ok: "Throw away",
+                  (await askConfirm(t("Throw away {formatHM}?", { formatHM: formatHM(stopwatch.elapsed) }), {
+                    body: t("This time won't be saved to your stats."),
+                    ok: t("Throw away"),
                     danger: true,
                   }))
                 )
@@ -122,9 +127,9 @@ export function TimerCourse({ courses, className = "" }: { courses: Course[]; cl
       <Link
         href="/friends"
         className={`flex min-w-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted hover:bg-hover ${className}`}
-        title="You're in a study room: pick what you work on there"
+        title={t("You're in a study room: pick what you work on there")}
       >
-        <span className="min-w-0 truncate">Study room: pick a task…</span>
+        <span className="min-w-0 truncate">{t("Study room: pick a task…")}</span>
       </Link>
     );
   if (state.link)
@@ -132,7 +137,9 @@ export function TimerCourse({ courses, className = "" }: { courses: Course[]; cl
       <div
         className={`flex min-w-0 items-center gap-1.5 rounded-md border border-accent bg-hover px-2 py-1 text-sm ${className}`}
         title={
-          room ? "What you work on in the study room" : "Started from your plan. Stop the timer to pick something else."
+          room
+            ? t("What you work on in the study room")
+            : t("Started from your plan. Stop the timer to pick something else.")
         }
       >
         <Link2 size={13} className="shrink-0 text-accent" />
@@ -145,7 +152,7 @@ export function TimerCourse({ courses, className = "" }: { courses: Course[]; cl
       value={state.courseId ?? ""}
       onChange={(e) => setCourse(e.target.value || null)}
     >
-      <option value="">No course</option>
+      <option value="">{t("No course")}</option>
       {courses.map((c) => (
         <option key={c.id} value={c.id}>
           {c.name}

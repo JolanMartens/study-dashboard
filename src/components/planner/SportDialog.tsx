@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { Icon } from "@/components/Icon";
 import { parseIcon } from "@/lib/icons";
+import { dateLocale, t } from "@/lib/i18n";
 
 /**
  * Sport and exercise in the week planner. These blocks sit in your day like anything else,
@@ -17,22 +18,22 @@ import { parseIcon } from "@/lib/icons";
 
 /** Ready-made sports: an icon with a color that suits it (you can still pick any icon, emoji or picture). */
 export const SPORT_PRESETS: { icon: string; label: string; title: string }[] = [
-  { icon: "tabler:run:orange", label: "Running", title: "Running" },
-  { icon: "tabler:bike:green", label: "Cycling", title: "Cycling" },
-  { icon: "tabler:swimming:blue", label: "Swimming", title: "Swimming" },
-  { icon: "tabler:barbell:red", label: "Gym", title: "Gym" },
-  { icon: "tabler:ball-football:green", label: "Football", title: "Football" },
-  { icon: "tabler:ball-basketball:orange", label: "Basketball", title: "Basketball" },
-  { icon: "tabler:ball-tennis:yellow", label: "Tennis", title: "Tennis" },
-  { icon: "tabler:ball-volleyball:yellow", label: "Volleyball", title: "Volleyball" },
-  { icon: "tabler:yoga:purple", label: "Yoga", title: "Yoga" },
-  { icon: "tabler:stretching:pink", label: "Stretching", title: "Stretching" },
-  { icon: "tabler:karate:red", label: "Martial arts", title: "Martial arts" },
-  { icon: "tabler:trekking:brown", label: "Hiking", title: "Hiking" },
-  { icon: "tabler:walk:brown", label: "Walk", title: "Walk" },
-  { icon: "tabler:kayak:blue", label: "Rowing", title: "Rowing" },
-  { icon: "tabler:ping-pong:red", label: "Table tennis", title: "Table tennis" },
-  { icon: "tabler:skateboarding:gray", label: "Skating", title: "Skating" },
+  { icon: "tabler:run:orange", label: t("Running"), title: t("Running") },
+  { icon: "tabler:bike:green", label: t("Cycling"), title: t("Cycling") },
+  { icon: "tabler:swimming:blue", label: t("Swimming"), title: t("Swimming") },
+  { icon: "tabler:barbell:red", label: t("Gym"), title: t("Gym") },
+  { icon: "tabler:ball-football:green", label: t("Football"), title: t("Football") },
+  { icon: "tabler:ball-basketball:orange", label: t("Basketball"), title: t("Basketball") },
+  { icon: "tabler:ball-tennis:yellow", label: t("Tennis"), title: t("Tennis") },
+  { icon: "tabler:ball-volleyball:yellow", label: t("Volleyball"), title: t("Volleyball") },
+  { icon: "tabler:yoga:purple", label: t("Yoga"), title: t("Yoga") },
+  { icon: "tabler:stretching:pink", label: t("Stretching"), title: t("Stretching") },
+  { icon: "tabler:karate:red", label: t("Martial arts"), title: t("Martial arts") },
+  { icon: "tabler:trekking:brown", label: t("Hiking"), title: t("Hiking") },
+  { icon: "tabler:walk:brown", label: t("Walk"), title: t("Walk") },
+  { icon: "tabler:kayak:blue", label: t("Rowing"), title: t("Rowing") },
+  { icon: "tabler:ping-pong:red", label: t("Table tennis"), title: t("Table tennis") },
+  { icon: "tabler:skateboarding:gray", label: t("Skating"), title: t("Skating") },
 ];
 export const DEFAULT_SPORT_ICON = "tabler:run:orange";
 /** Sport blocks take the color of their icon (green for emoji and pictures). */
@@ -107,9 +108,9 @@ export function EstPicker({
             className="w-full min-w-0 bg-transparent py-1 text-center tabular-nums outline-none"
             value={h}
             onChange={(e) => setCustom(e.target.value, m)}
-            aria-label="Hours"
+            aria-label={t("Hours")}
           />
-          h
+          {t("h")}
         </label>
         <label className={field(custom)}>
           <input
@@ -120,16 +121,16 @@ export function EstPicker({
             className="w-full min-w-0 bg-transparent py-1 text-center tabular-nums outline-none"
             value={m}
             onChange={(e) => setCustom(h, e.target.value)}
-            aria-label="Minutes"
+            aria-label={t("Minutes")}
           />
-          min
+          {t("min")}
         </label>
         <button
           type="button"
           className={`icon-btn h-7 w-7 ${value == null ? "invisible" : ""}`}
           onClick={() => setCustom("", "")}
-          title="No estimate"
-          aria-label="Clear the estimate"
+          title={t("No estimate")}
+          aria-label={t("Clear the estimate")}
         >
           <X size={13} />
         </button>
@@ -147,7 +148,7 @@ export function useShowEst() {
 /** The little "⏱ 45m" label for a block with an estimate. */
 export function EstBadge({ minutes, className = "" }: { minutes: number; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-0.5 tabular-nums ${className}`} title="Estimated time">
+    <span className={`inline-flex shrink-0 items-center gap-0.5 tabular-nums ${className}`} title={t("Estimated time")}>
       <Clock size={11} className="shrink-0" />
       {formatEst(minutes)}
     </span>
@@ -173,10 +174,14 @@ export function SportDialog({
   const [note, setNote] = useState(block?.note ?? "");
   const [icon, setIcon] = useState(block?.icon ?? DEFAULT_SPORT_ICON);
   const [est, setEst] = useState<number | null>(block?.est ?? (showEst ? 60 : null));
-  const day = new Date(date + "T12:00").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const day = new Date(date + "T12:00").toLocaleDateString(dateLocale(), {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
 
   const save = () => {
-    const text = title.trim() || "Sport";
+    const text = title.trim() || t("Sport");
     if (block) update("blocks", block.id, { text, note: note.trim(), icon, est });
     else
       insert("blocks", {
@@ -196,16 +201,16 @@ export function SportDialog({
   };
 
   return (
-    <Modal title={block ? "Edit sport" : "Add sport or exercise"} onClose={onClose} width={440}>
+    <Modal title={block ? t("Edit sport") : t("Add sport or exercise")} onClose={onClose} width={440}>
       <p className="-mt-2 mb-4 text-sm text-muted">
-        {day}. Sport shows up in your day but never counts toward your study stats.
+        {t("{day}. Sport shows up in your day but never counts toward your study stats.", { day: day })}
       </p>
       <div className="mb-3 flex items-center gap-2">
         <IconPicker value={icon} onChange={setIcon} />
         <input
           autoFocus
           className="input"
-          placeholder="Title, e.g. Running, Gym, Football practice"
+          placeholder={t("Title, e.g. Running, Gym, Football practice")}
           value={title}
           maxLength={80}
           onChange={(e) => setTitle(e.target.value)}
@@ -233,14 +238,14 @@ export function SportDialog({
       </div>
       <textarea
         className="input mb-3 min-h-20 resize-y"
-        placeholder="What will you do? e.g. 5 km easy pace, legs day, 30 min stretching"
+        placeholder={t("What will you do? e.g. 5 km easy pace, legs day, 30 min stretching")}
         value={note}
         maxLength={500}
         onChange={(e) => setNote(e.target.value)}
       />
       {showEst ? (
         <div className="mb-5">
-          <div className="mb-1 text-sm font-medium">Estimated time</div>
+          <div className="mb-1 text-sm font-medium">{t("Estimated time")}</div>
           <EstPicker value={est} onChange={setEst} />
         </div>
       ) : (
@@ -248,10 +253,10 @@ export function SportDialog({
       )}
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button className="btn btn-primary" onClick={save}>
-          {block ? "Save" : "Add to planner"}
+          {block ? t("Save") : t("Add to planner")}
         </button>
       </div>
     </Modal>

@@ -8,6 +8,7 @@ import { PRIORITIES } from "@/lib/constants";
 import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer } from "./TimerProvider";
 import { ModeSwitch, TimerButtons, TimerCourse } from "./TimerParts";
 import { AmbientMixer } from "./Ambient";
+import { t } from "@/lib/i18n";
 
 declare global {
   interface Window {
@@ -65,7 +66,7 @@ export function FocusLayer() {
       height: 300,
     });
     copyLook(win);
-    win.document.title = "Focus timer";
+    win.document.title = t("Focus timer");
     win.addEventListener("pagehide", () => setPip(null));
     setPip(win);
   };
@@ -111,21 +112,21 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
     .slice(0, 4);
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-label="Focus mode">
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-bg" role="dialog" aria-label={t("Focus mode")}>
       <div className="absolute right-4 top-4 flex gap-1">
         <button
           className={`btn ${pipSupported ? "" : "hidden sm:inline-flex"}`}
-          title={pipSupported ? "Keep a small timer on top of other windows" : "Works in Chrome and Edge"}
+          title={pipSupported ? t("Keep a small timer on top of other windows") : t("Works in Chrome and Edge")}
           disabled={!pipSupported}
           onClick={onPip}
         >
-          <PictureInPicture2 size={15} /> {pipOpen ? "Timer popped out" : "Pop out timer"}
+          <PictureInPicture2 size={15} /> {pipOpen ? t("Timer popped out") : t("Pop out timer")}
         </button>
         {/* iPhones have no full screen for web pages */}
         {fullscreenSupported && (
           <button
             className="btn"
-            title="Full screen"
+            title={t("Full screen")}
             onClick={() =>
               document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
             }
@@ -133,8 +134,8 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
             <Expand size={15} />
           </button>
         )}
-        <button className="btn" onClick={onClose} title="Leave focus mode (Esc)">
-          <X size={15} /> Exit
+        <button className="btn" onClick={onClose} title={t("Leave focus mode (Esc)")}>
+          <X size={15} /> {t("Exit")}
         </button>
       </div>
 
@@ -143,10 +144,17 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
           <ModeSwitch size="lg" />
           <div className="text-sm font-medium uppercase tracking-wider text-muted">
             {room
-              ? `Study room · ${room.name} · ${mode === "stopwatch" ? "Free timer" : state.phase === "focus" ? "Focus" : "Break"}`
+              ? t("Study room · {name} · {v}", {
+                  name: room.name,
+                  v: mode === "stopwatch" ? t("Free timer") : state.phase === "focus" ? t("Focus") : t("Break"),
+                })
               : mode === "stopwatch"
-                ? "Free study"
-                : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
+                ? t("Free study")
+                : t("{v} · round {v2}/{rounds}", {
+                    v: PHASE_LABEL[state.phase],
+                    v2: (state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds,
+                    rounds: rounds,
+                  })}
           </div>
         </div>
         {mode === "stopwatch" ? <StopwatchRing size={300} stroke={14} /> : <TimerRing size={300} stroke={14} />}
@@ -157,13 +165,15 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
 
         <div className="grid w-full gap-4 sm:grid-cols-2">
           <div className="card p-4">
-            <h3 className="mb-3 text-sm font-semibold">Sounds</h3>
+            <h3 className="mb-3 text-sm font-semibold">{t("Sounds")}</h3>
             <AmbientMixer />
           </div>
           <div className="card p-4">
-            <h3 className="mb-3 text-sm font-semibold">Up next</h3>
+            <h3 className="mb-3 text-sm font-semibold">{t("Up next")}</h3>
             {upNext.length === 0 ? (
-              <p className="text-sm text-muted">Nothing open{state.courseId ? " for this course" : ""}. 🎉</p>
+              <p className="text-sm text-muted">
+                {t("Nothing open{v}. 🎉", { v: state.courseId ? t(" for this course") : "" })}
+              </p>
             ) : (
               <ul className="flex flex-col gap-1.5 text-sm">
                 {upNext.map((t) => (
@@ -199,8 +209,12 @@ function PipTimer() {
   return (
     <div className="flex h-screen flex-col items-center justify-center gap-3 bg-bg p-3 text-text">
       <div className="text-xs font-medium uppercase tracking-wider text-muted">
-        {room ? "Study room · " : ""}
-        {mode === "stopwatch" ? "Free study" : room && state.phase !== "focus" ? "Break" : PHASE_LABEL[state.phase]}
+        {room ? t("Study room · ") : ""}
+        {mode === "stopwatch"
+          ? t("Free study")
+          : room && state.phase !== "focus"
+            ? t("Break")
+            : PHASE_LABEL[state.phase]}
         {course ? ` · ${course.name}` : ""}
       </div>
       {mode === "stopwatch" ? <StopwatchRing size={170} stroke={11} /> : <TimerRing size={170} stroke={11} />}
@@ -211,9 +225,9 @@ function PipTimer() {
           <>
             <button className="btn btn-primary px-4" onClick={toggle} title={formatClock(left)}>
               {running ? <Pause size={16} /> : <Play size={16} />}
-              {running ? "Pause" : "Start"}
+              {running ? t("Pause") : t("Start")}
             </button>
-            <button className="btn px-2.5" title="Skip" onClick={skip}>
+            <button className="btn px-2.5" title={t("Skip")} onClick={skip}>
               <SkipForward size={15} />
             </button>
           </>

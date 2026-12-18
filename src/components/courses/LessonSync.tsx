@@ -5,6 +5,7 @@ import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { tracksLessons, toMMDD } from "@/lib/lessons";
 import { addDaysDate, useTimetable } from "@/lib/timetable";
+import { t } from "@/lib/i18n";
 
 /**
  * Turns classes on your timetable into lessons (only with "Fill in lessons from my timetable" on).
@@ -65,7 +66,7 @@ function Sync() {
         n++;
         insert("lessons", {
           course_id: c.id,
-          title: `Lesson ${n}`,
+          title: t("Lesson {n}", { n: n }),
           date: toMMDD(d),
           status: "todo",
           auto: true,

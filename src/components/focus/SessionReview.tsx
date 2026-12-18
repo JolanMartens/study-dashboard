@@ -5,6 +5,7 @@ import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { SessionLink } from "@/lib/types";
+import { dateLocale, t, tx } from "@/lib/i18n";
 
 /**
  * When a focus block, the stopwatch or a study room session ends, a small window asks for the
@@ -35,11 +36,11 @@ export function useSaveSession() {
 }
 
 export const EFFICIENCY_WORDS = [
-  { min: 0, label: "Barely focused" },
-  { min: 20, label: "Lots of distractions" },
-  { min: 40, label: "So-so" },
-  { min: 60, label: "Pretty good" },
-  { min: 80, label: "In the zone" },
+  { min: 0, label: t("Barely focused") },
+  { min: 20, label: t("Lots of distractions") },
+  { min: 40, label: t("So-so") },
+  { min: 60, label: t("Pretty good") },
+  { min: 80, label: t("In the zone") },
 ];
 export const efficiencyWord = (pct: number) => [...EFFICIENCY_WORDS].reverse().find((w) => pct >= w.min)!;
 
@@ -139,8 +140,9 @@ function ReviewDialog({
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
-  const what = pending.source === "stopwatch" ? "Stopwatch" : pending.source === "room" ? "Study room" : "Focus block";
-  const ended = new Date(pending.endedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  const what =
+    pending.source === "stopwatch" ? t("Stopwatch") : pending.source === "room" ? t("Study room") : t("Focus block");
+  const ended = new Date(pending.endedAt).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
   const word = eff != null ? efficiencyWord(eff) : null;
 
   return (
@@ -156,15 +158,19 @@ function ReviewDialog({
       >
         <div className="mb-1 flex items-center justify-between">
           <h2 id="session-review-title" className="text-lg font-semibold">
-            How long did you really study?
+            {t("How long did you really study?")}
           </h2>
-          <button className="icon-btn" onClick={() => saveRef.current()} aria-label="Close and save">
+          <button className="icon-btn" onClick={() => saveRef.current()} aria-label={t("Close and save")}>
             <X size={18} />
           </button>
         </div>
         <p className="mb-4 text-sm text-muted">
-          {what} ended at {ended} after {formatMinutes(pending.minutes)}. Take off the time you were away.
-          {left > 0 && ` ${left} more after this one.`}
+          {tx("{what} ended at {ended} after {formatMinutes}. Take off the time you were away.{v}", {
+            what: what,
+            ended: ended,
+            formatMinutes: formatMinutes(pending.minutes),
+            v: left > 0 && t(" {left} more after this one.", { left: left }),
+          })}
         </p>
 
         <div className="mb-2 flex items-center gap-3">
@@ -176,9 +182,9 @@ function ReviewDialog({
               max={24 * 60}
               value={minutes}
               onChange={(e) => setMinutes(Math.max(0, Math.min(24 * 60, Math.round(Number(e.target.value) || 0))))}
-              aria-label="Minutes studied"
+              aria-label={t("Minutes studied")}
             />
-            min
+            {t("min")}
           </label>
           <span className="text-sm font-medium tabular-nums">= {formatMinutes(minutes)}</span>
           {minutes !== pending.minutes && (
@@ -186,7 +192,7 @@ function ReviewDialog({
               className="ml-auto flex items-center gap-1 text-xs text-muted hover:text-text"
               onClick={() => setMinutes(pending.minutes)}
             >
-              <RotateCcw size={12} /> Timer&apos;s time
+              <RotateCcw size={12} /> {t("Timer's time")}
             </button>
           )}
         </div>
@@ -198,7 +204,7 @@ function ReviewDialog({
           step={1}
           value={minutes}
           onChange={(e) => setMinutes(Number(e.target.value))}
-          aria-label="Minutes studied"
+          aria-label={t("Minutes studied")}
         />
         <div className="mb-4 flex flex-wrap gap-1">
           {CUTS.filter((c) => c < pending.minutes).map((c) => (
@@ -214,21 +220,21 @@ function ReviewDialog({
 
         {pending.link ? (
           <div className="mb-4 flex items-center gap-2 text-sm">
-            <span className="w-16 shrink-0 text-muted">For</span>
-            <span className="min-w-0 truncate font-medium" title="Started from your plan, so it counts for this">
+            <span className="w-16 shrink-0 text-muted">{t("For")}</span>
+            <span className="min-w-0 truncate font-medium" title={t("Started from your plan, so it counts for this")}>
               {pending.link.label}
             </span>
           </div>
         ) : (
           courses.length > 0 && (
             <label className="mb-4 flex items-center gap-2 text-sm">
-              <span className="w-16 shrink-0 text-muted">Course</span>
+              <span className="w-16 shrink-0 text-muted">{t("Course")}</span>
               <select
                 className="input py-1 text-sm"
                 value={courseId ?? ""}
                 onChange={(e) => setCourseId(e.target.value || null)}
               >
-                <option value="">No course</option>
+                <option value="">{t("No course")}</option>
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -242,13 +248,13 @@ function ReviewDialog({
         {rate && (
           <div className="mb-5">
             <div className="mb-1 flex items-baseline justify-between text-sm">
-              <span className="font-medium">How efficient was it?</span>
+              <span className="font-medium">{t("How efficient was it?")}</span>
               {eff != null ? (
                 <span className="font-semibold tabular-nums" style={{ color: efficiencyColor(eff) }}>
                   {eff}% · {word!.label}
                 </span>
               ) : (
-                <span className="text-xs text-muted">Drag to rate</span>
+                <span className="text-xs text-muted">{t("Drag to rate")}</span>
               )}
             </div>
             <input
@@ -260,7 +266,7 @@ function ReviewDialog({
               value={eff ?? 50}
               onChange={(e) => setEff(Number(e.target.value))}
               onClick={(e) => eff == null && setEff(Number((e.target as HTMLInputElement).value))}
-              aria-label="Study efficiency in percent"
+              aria-label={t("Study efficiency in percent")}
             />
             <div className="mt-0.5 flex justify-between text-[11px] text-muted">
               <span>0%</span>
@@ -271,11 +277,11 @@ function ReviewDialog({
         )}
 
         <div className="flex items-center gap-2">
-          <button className="btn text-muted" onClick={onDiscard} title="Throw this session away">
-            <Trash2 size={14} /> Don&apos;t save
+          <button className="btn text-muted" onClick={onDiscard} title={t("Throw this session away")}>
+            <Trash2 size={14} /> {t("Don't save")}
           </button>
           <button className="btn btn-primary ml-auto" onClick={() => saveRef.current()} disabled={minutes < 1}>
-            <Check size={14} /> Save {formatMinutes(minutes)}
+            <Check size={14} /> {t("Save {formatMinutes}", { formatMinutes: formatMinutes(minutes) })}
           </button>
         </div>
       </div>

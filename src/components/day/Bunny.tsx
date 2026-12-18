@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/lib/i18n";
+
 /**
  * The little bunny for the "Bunny" progress style.
  *
@@ -21,11 +23,11 @@ export const SPRITE: null | {
 export type BunnyState = "idle" | "pull" | "hop";
 export type AnimalKind = "bunny" | "dachshund" | "piggy" | "reindeer" | "fish";
 export const ANIMALS: { id: AnimalKind; label: string }[] = [
-  { id: "bunny", label: "Bunny" },
-  { id: "dachshund", label: "Dachshund" },
-  { id: "piggy", label: "Piggy" },
-  { id: "reindeer", label: "Reindeer" },
-  { id: "fish", label: "Fish (swims in water)" },
+  { id: "bunny", label: t("Bunny") },
+  { id: "dachshund", label: t("Dachshund") },
+  { id: "piggy", label: t("Piggy") },
+  { id: "reindeer", label: t("Reindeer") },
+  { id: "fish", label: t("Fish (swims in water)") },
 ];
 
 /** The animal for the "Animal" progress style. All face right and share the same animations. */

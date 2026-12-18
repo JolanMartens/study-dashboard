@@ -12,6 +12,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
+import { t } from "@/lib/i18n";
 
 /** A vertical list (or a grid, with `grid`) you can reorder by dragging the grip handle. */
 export function SortableList<T extends { id: string }>({
@@ -61,7 +62,7 @@ function SortableRow({ id, children }: { id: string; children: (handle: React.Re
     <button
       type="button"
       className="cursor-grab touch-none text-muted opacity-40 hover:opacity-100"
-      aria-label="Drag to reorder"
+      aria-label={t("Drag to reorder")}
       {...attributes}
       {...listeners}
     >

@@ -21,15 +21,24 @@ import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
+import { getLang, setLanguage, t } from "@/lib/i18n";
+import { useT } from "@/lib/useT";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
   const path = usePathname();
   const router = useRouter();
+  const tl = useT(); // the loading screen is rendered on the server too
 
   useEffect(() => {
     if (authReady && !user) router.replace("/login");
   }, [authReady, user, router]);
+
+  // Your language follows you to other devices: switch when your profile says another one than this device.
+  const language = profile?.language;
+  useEffect(() => {
+    if (language && language !== getLang()) setLanguage(language);
+  }, [language]);
 
   if (!authReady || loading || !user) {
     return (
@@ -37,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <span className="loading-bob">
           <Logo size={44} />
         </span>
-        <span>{authReady && user ? "Getting your dashboard ready…" : "Loading…"}</span>
+        <span>{authReady && user ? tl("Getting your dashboard ready…") : tl("Loading…")}</span>
       </div>
     );
   }
@@ -96,16 +105,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     data-tour="search"
                     onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
                     className={`flex ${iconLink(false)}`}
-                    title="Search or run (Ctrl K)"
-                    aria-label="Search or run (Ctrl K)"
+                    title={t("Search or run (Ctrl K)")}
+                    aria-label={t("Search or run (Ctrl K)")}
                   >
                     <Search size={15} />
                   </button>
                   {showStats && (
                     <Link
                       href="/stats"
-                      title="Stats"
-                      aria-label="Stats"
+                      title={t("Stats")}
+                      aria-label={t("Stats")}
                       aria-current={path.startsWith("/stats") ? "page" : undefined}
                       className={`hidden md:flex ${iconLink(path.startsWith("/stats"))}`}
                     >
@@ -115,8 +124,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   <Link
                     href="/settings"
                     data-tour="nav-/settings"
-                    title="Settings"
-                    aria-label="Settings"
+                    title={t("Settings")}
+                    aria-label={t("Settings")}
                     aria-current={path.startsWith("/settings") ? "page" : undefined}
                     className={`hidden md:flex ${iconLink(path.startsWith("/settings"))}`}
                   >
@@ -141,10 +150,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <>
                         <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
                         <MenuItem onClick={() => router.push("/privacypolicy")}>
-                          <ShieldCheck size={14} /> Privacy policy
+                          <ShieldCheck size={14} /> {t("Privacy policy")}
                         </MenuItem>
                         <MenuItem onClick={signOut}>
-                          <LogOut size={14} /> Sign out
+                          <LogOut size={14} /> {t("Sign out")}
                         </MenuItem>
                       </>
                     )}
@@ -156,17 +165,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
                 <ShieldCheck size={16} className="text-accent" />
                 <span className="flex-1">
-                  studydough now has a{" "}
+                  {t("studydough now has a")}{" "}
                   <Link href="/privacypolicy" className="text-accent underline">
-                    privacy policy
+                    {t("privacy policy")}
                   </Link>{" "}
-                  explaining what is stored and your rights. Please read it.
+                  {t("explaining what is stored and your rights. Please read it.")}
                 </span>
                 <button
                   className="btn btn-primary py-1"
                   onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
                 >
-                  OK, I agree
+                  {t("OK, I agree")}
                 </button>
               </div>
             )}
@@ -174,7 +183,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
                 <span>{error}</span>
                 <button className="underline" onClick={clearError}>
-                  Dismiss
+                  {t("Dismiss")}
                 </button>
               </div>
             )}
@@ -260,21 +269,21 @@ function TimerPill() {
         className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap py-1 pl-2.5 hover:bg-hover ${
           state.link ? "rounded-l-full pr-1.5" : "rounded-full pr-2.5"
         }`}
-        title={state.link ? `Timer: ${state.link.label}` : "Open focus mode"}
+        title={state.link ? t("Timer: {label}", { label: state.link.label }) : t("Open focus mode")}
       >
         <span
           className={`h-2 w-2 shrink-0 rounded-full ${ticking ? "animate-pulse" : "opacity-50"}`}
           style={{ background: brk ? "var(--st-ready)" : "var(--st-todo)" }}
         />
         {state.link && <span className="hidden min-w-0 truncate lg:inline">{state.link.label} ·</span>}
-        <span className="shrink-0">{brk ? `Break ${time}` : time}</span>
+        <span className="shrink-0">{brk ? t("Break {time}", { time: time }) : time}</span>
       </button>
       {state.link && (
         <button
           onClick={stop}
           className="flex h-full items-center rounded-r-full border-l border-line px-1.5 py-1 text-muted hover:bg-hover hover:text-text"
-          title="Stop and save"
-          aria-label="Stop and save"
+          title={t("Stop and save")}
+          aria-label={t("Stop and save")}
         >
           <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden>
             <rect width="10" height="10" rx="2" fill="currentColor" />
@@ -297,7 +306,7 @@ function RoomPill() {
   return (
     <Link
       href="/friends"
-      title={`Study room: ${room.name}`}
+      title={t("Study room: {name}", { name: room.name })}
       className="mr-1 flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
     >
       <span

@@ -3,13 +3,14 @@
 import { Check, Plus, X } from "lucide-react";
 import { SLOT_PRESETS } from "@/lib/plan";
 import { SettingTitle } from "@/components/ui";
+import { t } from "@/lib/i18n";
 
 /** Pick how a day is split in a planner: one of the presets, or your own names (up to 4). */
 export function SlotEditor({ slots, onChange }: { slots: string[]; onChange: (next: string[]) => void }) {
   return (
     <div>
-      <SettingTitle help="The rows of your planner. Each part of the day gets its own row in every day.">
-        Split each day into
+      <SettingTitle help={t("The rows of your planner. Each part of the day gets its own row in every day.")}>
+        {t("Split each day into")}
       </SettingTitle>
       <div className="mb-3 flex flex-col gap-1">
         {SLOT_PRESETS.map((p) => {
@@ -27,10 +28,10 @@ export function SlotEditor({ slots, onChange }: { slots: string[]; onChange: (ne
         })}
       </div>
       <SettingTitle
-        help="Rename the parts, or add your own (up to 4)."
-        more="Removing a part moves its blocks to the last part, so nothing gets lost."
+        help={t("Rename the parts, or add your own (up to 4).")}
+        more={t("Removing a part moves its blocks to the last part, so nothing gets lost.")}
       >
-        Or name them yourself
+        {t("Or name them yourself")}
       </SettingTitle>
       <div className="flex flex-col gap-1">
         {slots.map((s, i) => (
@@ -46,7 +47,7 @@ export function SlotEditor({ slots, onChange }: { slots: string[]; onChange: (ne
             {slots.length > 1 && (
               <button
                 className="icon-btn"
-                title="Remove (its blocks move to the last part)"
+                title={t("Remove (its blocks move to the last part)")}
                 onClick={() => onChange(slots.filter((_, j) => j !== i))}
               >
                 <X size={14} />
@@ -55,8 +56,8 @@ export function SlotEditor({ slots, onChange }: { slots: string[]; onChange: (ne
           </div>
         ))}
         {slots.length < 4 && (
-          <button className="btn justify-center py-1 text-sm" onClick={() => onChange([...slots, "Night"])}>
-            <Plus size={13} /> Add a part
+          <button className="btn justify-center py-1 text-sm" onClick={() => onChange([...slots, t("Night")])}>
+            <Plus size={13} /> {t("Add a part")}
           </button>
         )}
       </div>

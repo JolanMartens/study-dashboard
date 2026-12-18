@@ -33,6 +33,7 @@ import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
+import { t } from "@/lib/i18n";
 
 type Rows = {
   contexts: Context;
@@ -155,16 +156,16 @@ export type SaveStatus = "saved" | "pending" | "saving" | "error";
 
 /** What "Undo" says for each kind of row, in the singular and plural. */
 const REMOVED_LABEL: Partial<Record<TableName, [string, string]>> = {
-  tasks: ["Task deleted", "tasks deleted"],
-  chapters: ["Chapter deleted", "chapters deleted"],
-  lessons: ["Lesson deleted", "lessons deleted"],
-  blocks: ["Removed from the plan", "blocks removed from the plan"],
-  widgets: ["Widget removed", "widgets removed"],
-  exams: ["Exam deleted", "exams deleted"],
-  contexts: ["Context deleted", "contexts deleted"],
-  courses: ["Course deleted", "courses deleted"],
-  years: ["Year deleted", "years deleted"],
-  terms: ["Period deleted", "periods deleted"],
+  tasks: [t("Task deleted"), t("tasks deleted")],
+  chapters: [t("Chapter deleted"), t("chapters deleted")],
+  lessons: [t("Lesson deleted"), t("lessons deleted")],
+  blocks: [t("Removed from the plan"), t("blocks removed from the plan")],
+  widgets: [t("Widget removed"), t("widgets removed")],
+  exams: [t("Exam deleted"), t("exams deleted")],
+  contexts: [t("Context deleted"), t("contexts deleted")],
+  courses: [t("Course deleted"), t("courses deleted")],
+  years: [t("Year deleted"), t("years deleted")],
+  terms: [t("Period deleted"), t("periods deleted")],
 };
 
 const DataContext = createContext<DataApi | null>(null);
@@ -198,7 +199,7 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     set("terms", {
       id: s1,
       year_id: yearId,
-      name: "Semester 1",
+      name: t("Semester 1"),
       kind: "s1",
       start_date: null,
       end_date: null,
@@ -207,21 +208,21 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     set("terms", {
       id: s2,
       year_id: yearId,
-      name: "Semester 2",
+      name: t("Semester 2"),
       kind: "s2",
       start_date: null,
       end_date: null,
       sort: 2,
     }),
     set("contexts", {
-      name: "Personal",
+      name: t("Personal"),
       type: "personal",
       icon: "🏠",
       color: "orange",
       sort: 1,
     }),
     set("contexts", {
-      name: "Chores",
+      name: t("Chores"),
       type: "personal",
       icon: "🧹",
       color: "brown",
@@ -231,7 +232,7 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     set("widgets", { type: "links", config: { items: [] }, sort: 2 }),
     set("widgets", {
       type: "progress",
-      config: { title: "Progress" },
+      config: { title: t("Progress") },
       sort: 3,
     }),
   ];
@@ -416,8 +417,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const msg = errMsg(e);
         setError(
           /permission/i.test(msg)
-            ? `Could not load your data: ${msg} The Firestore rules in the Firebase console are probably out of date. Paste firestore.rules from the repo and click Publish.`
-            : `Could not load your data: ${msg}`,
+            ? t(
+                "Could not load your data: {msg} The Firestore rules in the Firebase console are probably out of date. Paste firestore.rules from the repo and click Publish.",
+                { msg: msg },
+              )
+            : t("Could not load your data: {msg}", { msg: msg }),
         );
       }
       setLoading(false);
@@ -482,7 +486,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           .saveProfile(u.uid, prof)
           .catch((e) => {
             failedAny = true;
-            setError(`Could not save settings: ${errMsg(e)}`);
+            setError(t("Could not save settings: {errMsg}", { errMsg: errMsg(e) }));
           })
           .finally(() => pending.current--),
       );
@@ -507,7 +511,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             }
             if (!failed.length) return;
             failedAny = true;
-            setError(`Could not save: ${msg}`);
+            setError(t("Could not save: {msg}", { msg: msg }));
             const next = { ...stateRef.current } as unknown as Record<TableName, Row[]>;
             for (const { op, orig } of failed) {
               const id = opId(op);
@@ -780,7 +784,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           };
           lastUndo.current = run;
           const [one, many] = REMOVED_LABEL[g.table]!;
-          showToast(g.count === 1 ? one : `${g.count} ${many}`, { action: { label: "Undo", run } });
+          showToast(g.count === 1 ? one : `${g.count} ${many}`, { action: { label: t("Undo"), run } });
         }, 0);
       }
       group.count++;
@@ -853,7 +857,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       insert("terms", {
         year_id: year.id,
-        name: "Semester 1",
+        name: t("Semester 1"),
         kind: "s1",
         start_date: null,
         end_date: null,
@@ -861,7 +865,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       });
       insert("terms", {
         year_id: year.id,
-        name: "Semester 2",
+        name: t("Semester 2"),
         kind: "s2",
         start_date: null,
         end_date: null,
@@ -935,7 +939,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (courseId: string) => {
       const s = stateRef.current;
       const course = s.courses.find((c) => c.id === courseId);
-      if (!course || !user) throw new Error("Course not found");
+      if (!course || !user) throw new Error(t("Course not found"));
       // One code per course. It's a copy made when you first shared, not a live link: your later changes
       // (and your progress) never show up at your friends'.
       if (course.share_code) return course.share_code;
@@ -954,7 +958,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         }));
       const code = await getBackend().shareCourse({
         owner: user.uid,
-        ownerName: profileRef.current?.display_name || user.name || user.email || "A friend",
+        ownerName: profileRef.current?.display_name || user.name || user.email || t("A friend"),
         name: course.name,
         icon: course.icon,
         color: course.color,
@@ -1017,24 +1021,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const shareExams = useCallback(async () => {
-    if (!user) throw new Error("Not signed in");
+    if (!user) throw new Error(t("Not signed in"));
     const s = stateRef.current;
     const today = todayISO();
     const exams = s.exams
       .filter((e) => e.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((e) => ({
-        course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || "Exam",
+        course: e.title || s.courses.find((c) => c.id === e.course_id)?.name || t("Exam"),
         date: e.date,
         time: e.time,
         location: e.location,
       }));
-    if (!exams.length) throw new Error("You have no upcoming exams to share.");
+    if (!exams.length) throw new Error(t("You have no upcoming exams to share."));
     const code = await getBackend().shareCourse({
       kind: "exams",
       owner: user.uid,
-      ownerName: profileRef.current?.display_name || user.name || user.email || "A friend",
-      name: "Exam schedule",
+      ownerName: profileRef.current?.display_name || user.name || user.email || t("A friend"),
+      name: t("Exam schedule"),
       icon: "",
       color: "red",
       chapters: [],
@@ -1049,7 +1053,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     async (code: string) => {
       const shared = await getBackend().getSharedCourse(code);
       if (!shared || shared.kind !== "exams" || !shared.exams)
-        throw new Error("No exam schedule found with that code.");
+        throw new Error(t("No exam schedule found with that code."));
       let added = 0;
       for (const e of shared.exams) {
         const s = stateRef.current;
@@ -1108,7 +1112,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const importSharedCourse = useCallback(
     async (code: string, yearId: string, period: Course["period"]) => {
       const shared = await getBackend().getSharedCourse(code);
-      if (!shared) throw new Error("No course found with that code.");
+      if (!shared) throw new Error(t("No course found with that code."));
       const course = insert("courses", {
         year_id: yearId,
         name: shared.name,
@@ -1162,7 +1166,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           missing.forEach((ch) =>
             insert("chapters", { course_id: existing.id, title: ch.title, status: ch.status, sort: sort++ }),
           );
-          skipped.push(missing.length ? `${c.name} (+${missing.length} chapters)` : c.name);
+          skipped.push(
+            missing.length ? t("{name} (+{length} chapters)", { name: c.name, length: missing.length }) : c.name,
+          );
           continue;
         }
         const course = insert("courses", {
@@ -1206,13 +1212,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const inviteKey = JSON.stringify(profile.room_invite ?? null) + (profile.room_code ?? "");
     const urgent = inviteKey !== lastInvite.current;
     lastInvite.current = inviteKey;
-    const t = setTimeout(
+    const tk = setTimeout(
       () => {
         const s = stateRef.current;
         const today = todayISO();
         const pub: PublicProfile = {
           uid: user.uid,
-          name: profile.display_name || user.name || user.email?.split("@")[0] || "Student",
+          name: profile.display_name || user.name || user.email?.split("@")[0] || t("Student"),
           photoURL: profile.photo || user.photoURL,
           studying,
           weekMinutes: weekMinutes(s.sessions),
@@ -1247,7 +1253,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 .map((e) => {
                   const c = s.courses.find((x) => x.id === e.course_id);
                   return {
-                    course: e.title || c?.name || "Exam",
+                    course: e.title || c?.name || t("Exam"),
                     icon: c ? (c.icon.startsWith("img:") ? "📘" : c.icon) : "",
                     date: e.date,
                     time: e.time,
@@ -1275,7 +1281,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
       urgent ? 150 : 3000,
     );
-    return () => clearTimeout(t);
+    return () => clearTimeout(tk);
   }, [user, profile, studying, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
 
   const addFriend = useCallback(

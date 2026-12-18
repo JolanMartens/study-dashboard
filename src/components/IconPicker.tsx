@@ -4,6 +4,7 @@ import { lazy, Suspense } from "react";
 import { parseIcon, type IconColor } from "@/lib/icons";
 import { Icon } from "./Icon";
 import { Popover } from "./ui";
+import { t } from "@/lib/i18n";
 
 // The panel is most of the picker's code; it loads the first time a picker opens (or is hovered).
 const loadPanel = () => import("./IconPickerPanel");
@@ -35,7 +36,7 @@ export function IconPicker({
           onClick={toggle}
           onPointerEnter={() => void loadPanel()}
           onFocus={() => void loadPanel()}
-          title="Change icon"
+          title={t("Change icon")}
           className={`flex shrink-0 items-center justify-center rounded-md border border-line hover:bg-hover ${
             size === "sm" ? "h-8 w-8" : "h-9 w-11"
           }`}

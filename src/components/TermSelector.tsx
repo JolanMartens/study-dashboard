@@ -4,6 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useData } from "@/lib/data";
 import { MenuItem, MenuLabel, Popover } from "./ui";
+import { t } from "@/lib/i18n";
 
 /** Picks which semester (or resit period) the dashboard shows. */
 export function TermSelector() {
@@ -21,7 +22,7 @@ export function TermSelector() {
               {year && <span className="text-muted">· {year.name}</span>}
             </>
           ) : (
-            <span className="text-muted">No semester</span>
+            <span className="text-muted">{t("No semester")}</span>
           )}
           <ChevronDown size={14} className="text-muted" />
         </button>
@@ -53,7 +54,7 @@ export function TermSelector() {
             href="/courses"
             className="mt-1 block border-t border-line px-2 py-1.5 text-xs text-muted hover:text-text"
           >
-            Manage years &amp; semesters →
+            {t("Manage years & semesters →")}
           </Link>
         </div>
       )}

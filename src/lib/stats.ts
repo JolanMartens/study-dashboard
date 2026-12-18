@@ -1,5 +1,6 @@
 import { todayISO } from "./dates";
 import type { Context, PlanBlock, Session, Task } from "./types";
+import { t } from "@/lib/i18n";
 
 const DAY = 86400000;
 export const dayISO = (offset: number) => todayISO(new Date(Date.now() + offset * DAY));
@@ -54,7 +55,7 @@ export function streak(
 
 export function formatMinutes(m: number) {
   m = Math.round(m);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return t("{m} min", { m: m });
   const h = Math.floor(m / 60);
   const r = m % 60;
   return r ? `${h}h ${r}m` : `${h}h`;

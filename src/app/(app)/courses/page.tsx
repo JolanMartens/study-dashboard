@@ -25,6 +25,7 @@ import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { Icon } from "@/components/Icon";
+import { t } from "@/lib/i18n";
 
 export default function CoursesPage() {
   const { years, activeTerm, addYear } = useData();
@@ -35,14 +36,14 @@ export default function CoursesPage() {
   const newYear = async () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
     const start = last ? Number(last[1]) + 1 : new Date().getFullYear();
-    const name = await askText("Name of the new year", { initial: `${start}–${start + 1}`, ok: "Add year" });
+    const name = await askText(t("Name of the new year"), { initial: `${start}–${start + 1}`, ok: t("Add year") });
     if (name?.trim()) addYear(name.trim());
   };
 
   return (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-3xl font-bold">Courses</h1>
+        <h1 className="page-title text-3xl font-bold">{t("Courses")}</h1>
         <div className="ml-auto flex flex-wrap items-center gap-1">
           {years.map((y) => (
             <button
@@ -54,21 +55,21 @@ export default function CoursesPage() {
             </button>
           ))}
           <button className="btn ml-2 text-sm" onClick={newYear}>
-            <Plus size={14} /> New year
+            <Plus size={14} /> {t("New year")}
           </button>
           {year && (
             <button
               className="btn text-sm"
               onClick={() => setImporting(true)}
-              title="Add a course a friend shared"
+              title={t("Add a course a friend shared")}
               data-tour="import-courses"
             >
-              <Download size={14} /> Import courses
+              <Download size={14} /> {t("Import courses")}
             </button>
           )}
         </div>
       </div>
-      {year ? <YearView year={year} /> : <p className="text-muted">Add a year to get started.</p>}
+      {year ? <YearView year={year} /> : <p className="text-muted">{t("Add a year to get started.")}</p>}
       {importing && year && <ImportModal yearId={year.id} onClose={() => setImporting(false)} />}
     </div>
   );
@@ -84,7 +85,7 @@ function YearView({ year }: { year: Year }) {
   const addResit = () => {
     insert("terms", {
       year_id: year.id,
-      name: "Herexamens",
+      name: t("Herexamens"),
       kind: "custom",
       sort: nextSort(yearTerms),
     });
@@ -101,14 +102,16 @@ function YearView({ year }: { year: Year }) {
                 <h2 className="font-semibold">{p.label}</h2>
                 <span className="text-sm text-muted">{list.length}</span>
                 {p.id === "year" && (
-                  <span className="hidden text-xs text-muted sm:inline">· shows in both semesters</span>
+                  <span className="hidden text-xs text-muted sm:inline">{t("· shows in both semesters")}</span>
                 )}
                 <button className="btn ml-auto py-1 text-xs" onClick={() => setCreating(p.id)} data-tour="add-course">
-                  <Plus size={13} /> Add course
+                  <Plus size={13} /> {t("Add course")}
                 </button>
               </div>
               {list.length === 0 ? (
-                <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">No courses yet.</p>
+                <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">
+                  {t("No courses yet.")}
+                </p>
               ) : (
                 <SortableList
                   items={list}
@@ -126,40 +129,42 @@ function YearView({ year }: { year: Year }) {
         <div className="card p-4">
           <div className="mb-3 flex items-center gap-2">
             <CalendarRange size={16} className="text-muted" />
-            <h2 className="font-semibold">Semesters &amp; periods</h2>
+            <h2 className="font-semibold">{t("Semesters & periods")}</h2>
           </div>
           <p className="mb-3 text-xs text-muted">
-            The dates drive the countdown widget. Add a resit period (herexamens) and pick which courses it contains.
+            {t(
+              "The dates drive the countdown widget. Add a resit period (herexamens) and pick which courses it contains.",
+            )}
           </p>
           {yearTerms.map((t) => (
             <TermEditor key={t.id} term={t} yearCourses={yearCourses} />
           ))}
           <button className="btn mt-2 w-full justify-center text-sm" onClick={addResit}>
-            <Plus size={14} /> Add resit period
+            <Plus size={14} /> {t("Add resit period")}
           </button>
         </div>
         <div className="mt-4 flex items-center gap-2 px-1 text-sm">
-          <span className="text-muted">Year name:</span>
+          <span className="text-muted">{t("Year name:")}</span>
           <InlineEdit value={year.name} onSave={(name) => update("years", year.id, { name })} className="font-medium" />
           <button
             className="icon-btn ml-auto"
-            title="Delete year"
+            title={t("Delete year")}
             onClick={async () => {
               // Three steps on purpose: a year holds a lot, so it should never go by accident.
-              if (!(await confirmDelete(year.name, "This also deletes all its semesters, courses and chapters.")))
+              if (!(await confirmDelete(year.name, t("This also deletes all its semesters, courses and chapters."))))
                 return;
               if (
-                !(await askConfirm(`Are you really sure?`, {
-                  body: `Everything in ${year.name} will be gone for good.`,
-                  ok: "Yes, I'm sure",
+                !(await askConfirm(t("Are you really sure?"), {
+                  body: t("Everything in {name} will be gone for good.", { name: year.name }),
+                  ok: t("Yes, I'm sure"),
                   danger: true,
                 }))
               )
                 return;
               if (
-                await askTyped(`Type "${year.name}" to delete it`, year.name, {
-                  body: "Type the name of the year exactly as it is shown. Pasting is turned off.",
-                  ok: "Delete year",
+                await askTyped(t('Type "{name}" to delete it', { name: year.name }), year.name, {
+                  body: t("Type the name of the year exactly as it is shown. Pasting is turned off."),
+                  ok: t("Delete year"),
                 })
               )
                 remove("years", year.id);
@@ -192,18 +197,18 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
         <button
           className="icon-btn"
           onClick={() => setOpen((o) => !o)}
-          aria-label={withLessons ? "Show chapters and lessons" : "Show chapters"}
+          aria-label={withLessons ? t("Show chapters and lessons") : t("Show chapters")}
         >
           {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
         </button>
         <Icon value={course.icon} size={20} />
         <span className="min-w-0 flex-1 truncate font-medium">{course.name}</span>
         <span className="tag" style={tagStyle(course.color)}>
-          {list.length} {list.length === 1 ? "chapter" : "chapters"}
+          {list.length} {list.length === 1 ? t("chapter") : t("chapters")}
         </span>
         {withLessons && (
           <span className="tag" style={tagStyle(course.color)}>
-            {lessonCount} {lessonCount === 1 ? "lesson" : "lessons"}
+            {lessonCount} {lessonCount === 1 ? t("lesson") : t("lessons")}
           </span>
         )}
         <div className="hidden h-2 w-24 overflow-hidden rounded-full bg-hover sm:flex">
@@ -211,7 +216,7 @@ function CourseRow({ course, handle, onEdit }: { course: Course; handle: React.R
             counts[s] ? <div key={s} style={{ flexGrow: counts[s], background: `var(--st-${s})` }} /> : null,
           )}
         </div>
-        <button className="icon-btn" onClick={onEdit} title="Edit course">
+        <button className="icon-btn" onClick={onEdit} title={t("Edit course")}>
           <Pencil size={14} />
         </button>
       </div>
@@ -245,7 +250,7 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
         {term.kind === "custom" && (
           <button
             className="icon-btn ml-auto"
-            title="Delete period"
+            title={t("Delete period")}
             onClick={() => confirmDelete(term.name).then((ok) => ok && remove("terms", term.id))}
           >
             <Trash2 size={13} />
@@ -254,7 +259,7 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-xs text-muted">
-          First day
+          {t("First day")}
           <input
             type="date"
             className="input mt-0.5 py-1 text-xs"
@@ -263,7 +268,7 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
           />
         </label>
         <label className="text-xs text-muted">
-          Last day
+          {t("Last day")}
           <input
             type="date"
             className="input mt-0.5 py-1 text-xs"
@@ -274,8 +279,8 @@ function TermEditor({ term, yearCourses }: { term: Term; yearCourses: Course[] }
       </div>
       {term.kind === "custom" && (
         <div className="mt-2">
-          <div className="mb-1 text-xs text-muted">Courses in this period</div>
-          {yearCourses.length === 0 && <p className="text-xs text-muted">Add courses first.</p>}
+          <div className="mb-1 text-xs text-muted">{t("Courses in this period")}</div>
+          {yearCourses.length === 0 && <p className="text-xs text-muted">{t("Add courses first.")}</p>}
           {yearCourses.map((c) => (
             <label key={c.id} className="flex items-center gap-2 py-0.5 text-sm">
               <input type="checkbox" checked={selected.has(c.id)} onChange={() => toggle(c.id)} />
@@ -379,19 +384,19 @@ function CourseModal({
   };
 
   return (
-    <Modal title={course ? "Edit course" : "New course"} onClose={onClose}>
+    <Modal title={course ? t("Edit course") : t("New course")} onClose={onClose}>
       <div className="mb-3 flex gap-2">
         <IconPicker value={finalIcon} onChange={setIcon} fixedColor={color} />
         <input
           className="input"
           autoFocus
-          placeholder="Course name"
+          placeholder={t("Course name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && save()}
         />
       </div>
-      <Field label="When">
+      <Field label={t("When")}>
         <div className="flex gap-1">
           {PERIODS.map((x) => (
             <button
@@ -405,22 +410,22 @@ function CourseModal({
           ))}
         </div>
       </Field>
-      <Field label="Color (also colors the icon)">
+      <Field label={t("Color (also colors the icon)")}>
         <ColorPicker value={color} onChange={setColor} />
       </Field>
       <Field
         label={
           course
-            ? `Add chapters (one per line, added after the ${existing.length} you have)`
-            : "Chapters (one per line, optional)"
+            ? t("Add chapters (one per line, added after the {length} you have)", { length: existing.length })
+            : t("Chapters (one per line, optional)")
         }
       >
         <textarea
           className="input min-h-[100px] text-sm"
           placeholder={
             course
-              ? `Chapter ${existing.length + 1}: …\nChapter ${existing.length + 2}: …`
-              : "Chapter 1: Introduction\nChapter 2: …"
+              ? t("Chapter {v}: …\nChapter {v2}: …", { v: existing.length + 1, v2: existing.length + 2 })
+              : t("Chapter 1: Introduction\nChapter 2: …")
           }
           value={chaptersText}
           onChange={(e) => setChaptersText(e.target.value)}
@@ -429,9 +434,9 @@ function CourseModal({
       <label className="mb-2 flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-0.5" checked={track} onChange={(e) => setTrack(e.target.checked)} />
         <span>
-          Track lessons too
+          {t("Track lessons too")}
           <span className="block text-xs text-muted">
-            Keep up with each lesson during the year, next to the chapters you plan for the exam.
+            {t("Keep up with each lesson during the year, next to the chapters you plan for the exam.")}
           </span>
         </span>
       </label>
@@ -439,19 +444,26 @@ function CourseModal({
         <Field
           label={
             course
-              ? `Add lessons (one per line${existingLessons.length ? `, after the ${existingLessons.length} you have` : ""})`
-              : "Lessons (one per line, optional)"
+              ? t("Add lessons (one per line{v})", {
+                  v: existingLessons.length
+                    ? t(", after the {length} you have", { length: existingLessons.length })
+                    : "",
+                })
+              : t("Lessons (one per line, optional)")
           }
         >
           <textarea
             className="input min-h-[80px] text-sm"
-            placeholder={`Lesson ${existingLessons.length + 1}: …\nLesson ${existingLessons.length + 2}: …`}
+            placeholder={t("Lesson {v}: …\nLesson {v2}: …", {
+              v: existingLessons.length + 1,
+              v2: existingLessons.length + 2,
+            })}
             value={lessonsText}
             onChange={(e) => setLessonsText(e.target.value)}
           />
         </Field>
       )}
-      <Field label="Note">
+      <Field label={t("Note")}>
         <textarea className="input min-h-[70px] text-sm" value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <div className="mt-4 flex items-center gap-2">
@@ -460,20 +472,20 @@ function CourseModal({
           <button
             className="btn text-danger"
             onClick={async () => {
-              if (await confirmDelete(course.name, "This also deletes its chapters.")) {
+              if (await confirmDelete(course.name, t("This also deletes its chapters."))) {
                 remove("courses", course.id);
                 onClose();
               }
             }}
           >
-            <Trash2 size={14} /> Delete
+            <Trash2 size={14} /> {t("Delete")}
           </button>
         )}
         <button className="btn ml-auto" onClick={onClose}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button className="btn btn-primary" onClick={save} disabled={!name.trim()}>
-          {course ? "Save" : "Add course"}
+          {course ? t("Save") : t("Add course")}
         </button>
       </div>
     </Modal>
@@ -494,7 +506,7 @@ function ShareButton({ courseId }: { courseId: string }) {
     return (
       <button
         className="btn font-mono"
-        title="Copy code. Friends get a copy of the course as it was when you first shared it, not later changes."
+        title={t("Copy code. Friends get a copy of the course as it was when you first shared it, not later changes.")}
         onClick={() => {
           navigator.clipboard?.writeText(code);
           setCopied(true);
@@ -511,28 +523,27 @@ function ShareButton({ courseId }: { courseId: string }) {
       title={
         err ??
         (existing
-          ? "Show this course's share code"
-          : "Get a code so a friend can add a copy of this course with its chapters and lessons")
+          ? t("Show this course's share code")
+          : t("Get a code so a friend can add a copy of this course with its chapters and lessons"))
       }
       onClick={async () => {
         setBusy(true);
         try {
           setCode(await shareCourse(courseId));
         } catch (e) {
-          setErr(e instanceof Error ? e.message : "Could not share");
+          setErr(e instanceof Error ? e.message : t("Could not share"));
         }
         setBusy(false);
       }}
     >
-      <Share2 size={14} /> {busy ? "Sharing…" : err ? "Try again" : "Share"}
+      <Share2 size={14} /> {busy ? t("Sharing…") : err ? t("Try again") : t("Share")}
     </button>
   );
 }
 
-const EXAMPLE = `Complex Digitaal Ontwerp | cpu | blue
-- Topic 1: Complex digitaal ontwerp concepten
-- [active] Topic 2: Design flow en intro tot VHDL
-- [ready] Topic 3: Platformen`;
+const EXAMPLE = t(
+  "Complex Digitaal Ontwerp | cpu | blue\n- Topic 1: Complex digitaal ontwerp concepten\n- [active] Topic 2: Design flow en intro tot VHDL\n- [ready] Topic 3: Platformen",
+);
 
 function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void }) {
   const { importSharedCourse, importCourses } = useData();
@@ -568,24 +579,24 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
     try {
       const r = await importSharedCourse(code, yearId, period);
       const parts = [
-        `${r.chapters} chapter${r.chapters === 1 ? "" : "s"}`,
-        ...(r.lessons ? [`${r.lessons} lesson${r.lessons === 1 ? "" : "s"}`] : []),
+        r.chapters === 1 ? t("1 chapter") : t("{chapters} chapters", { chapters: r.chapters }),
+        ...(r.lessons ? [r.lessons === 1 ? t("1 lesson") : t("{lessons} lessons", { lessons: r.lessons })] : []),
       ];
-      setMsg(`Added "${r.name}" with ${parts.join(" and ")}.`);
+      setMsg(t('Added "{name}" with {v}.', { name: r.name, v: parts.join(t(" and ")) }));
       setCode("");
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Something went wrong.");
+      setMsg(e instanceof Error ? e.message : t("Something went wrong."));
     }
     setBusy(false);
   };
 
   return (
-    <Modal title="Import courses" onClose={onClose} width={tab === "list" ? 560 : 420}>
+    <Modal title={t("Import courses")} onClose={onClose} width={tab === "list" ? 560 : 420}>
       <div className="mb-3 flex gap-1 border-b border-line">
         {(
           [
-            ["code", "Share code"],
-            ["list", "Paste a list"],
+            ["code", t("Share code")],
+            ["list", t("Paste a list")],
           ] as const
         ).map(([id, label]) => (
           <button
@@ -603,13 +614,14 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
       {tab === "code" ? (
         <>
           <p className="mb-3 text-sm text-muted">
-            Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the
-            same course with its chapters and lessons, with your own progress.
+            {t(
+              "Ask a friend to open the course on their Courses page and click Share. Paste the code here and you get the same course with its chapters and lessons, with your own progress.",
+            )}
           </p>
-          <Field label="Share code">
+          <Field label={t("Share code")}>
             <input
               className="input font-mono uppercase"
-              placeholder="ABC123"
+              placeholder={t("ABC123")}
               value={code}
               autoFocus
               onChange={(e) => setCode(e.target.value)}
@@ -620,8 +632,9 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
       ) : (
         <>
           <p className="mb-2 text-sm text-muted">
-            One course per line, with its chapters below it starting with a dash. Put [active], [ready] or [mastered] in
-            front of a chapter to set its status. After the course name you can add an icon and a color.
+            {t(
+              "One course per line, with its chapters below it starting with a dash. Put [active], [ready] or [mastered] in front of a chapter to set its status. After the course name you can add an icon and a color.",
+            )}
           </p>
           <textarea
             className="input mb-1 h-56 font-mono text-xs"
@@ -632,12 +645,16 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
           />
           <p className="mb-3 text-xs text-muted">
             {parsed.length
-              ? `${parsed.length} ${parsed.length === 1 ? "course" : "courses"}, ${chapterCount} chapters found.`
-              : "Nothing found yet."}
+              ? t("{length} {v}, {chapterCount} chapters found.", {
+                  length: parsed.length,
+                  v: parsed.length === 1 ? t("course") : t("courses"),
+                  chapterCount: chapterCount,
+                })
+              : t("Nothing found yet.")}
           </p>
         </>
       )}
-      <Field label="Add to">
+      <Field label={t("Add to")}>
         <div className="flex gap-1">
           {PERIODS.map((x) => (
             <button
@@ -654,14 +671,14 @@ function ImportModal({ yearId, onClose }: { yearId: string; onClose: () => void 
       {msg && <p className="mb-2 text-sm">{msg}</p>}
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={onClose}>
-          Close
+          {t("Close")}
         </button>
         <button
           className="btn btn-primary"
           onClick={go}
           disabled={busy || (tab === "code" ? !code.trim() : !parsed.length)}
         >
-          {busy ? "Importing…" : "Import"}
+          {busy ? t("Importing…") : t("Import")}
         </button>
       </div>
     </Modal>

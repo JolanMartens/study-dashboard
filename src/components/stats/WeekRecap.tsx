@@ -7,9 +7,10 @@ import { todayISO } from "@/lib/dates";
 import { formatMinutes, studyTasks, weekStart } from "@/lib/stats";
 import type { Course } from "@/lib/types";
 import { Icon } from "../Icon";
+import { dateLocale, t } from "@/lib/i18n";
 
 const DAY = 86400000;
-const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const WD = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
 
 interface Recap {
   from: Date;
@@ -49,8 +50,8 @@ function useRecap(from: Date): Recap {
       .sort((a, b) => b.minutes - a.minutes)
       .slice(0, 3);
     const end = new Date(from.getTime() + 6 * DAY);
-    const label = `${from.toLocaleDateString("en-GB", { day: "numeric", month: "short" })} – ${end.toLocaleDateString(
-      "en-GB",
+    const label = `${from.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })} – ${end.toLocaleDateString(
+      dateLocale(),
       { day: "numeric", month: "short" },
     )}`;
     return {
@@ -73,13 +74,26 @@ function useRecap(from: Date): Recap {
 
 function recapText(r: Recap) {
   const lines = [
-    `My study week (${r.label}) on studydough:`,
-    `⏱ ${formatMinutes(r.minutes)} studied on ${r.studyDays} ${r.studyDays === 1 ? "day" : "days"}`,
-    `📚 ${r.chapters} ${r.chapters === 1 ? "chapter" : "chapters"} ready${r.mastered ? ` (${r.mastered} mastered)` : ""}`,
-    `✅ ${r.tasks} ${r.tasks === 1 ? "task" : "tasks"} done`,
+    t("My study week ({label}) on studydough:", { label: r.label }),
+    t("⏱ {formatMinutes} studied on {studyDays} {v}", {
+      formatMinutes: formatMinutes(r.minutes),
+      studyDays: r.studyDays,
+      v: r.studyDays === 1 ? t("day") : t("days"),
+    }),
+    t("📚 {chapters} {v} ready{v2}", {
+      chapters: r.chapters,
+      v: r.chapters === 1 ? t("chapter") : t("chapters"),
+      v2: r.mastered ? t(" ({mastered} mastered)", { mastered: r.mastered }) : "",
+    }),
+    t("✅ {tasks} {v} done", { tasks: r.tasks, v: r.tasks === 1 ? t("task") : t("tasks") }),
   ];
-  if (r.lessons) lines.splice(3, 0, `🎓 ${r.lessons} ${r.lessons === 1 ? "lesson" : "lessons"} caught up on`);
-  if (r.top[0]?.course) lines.push(`🏆 Most time on ${r.top[0].course.name}`);
+  if (r.lessons)
+    lines.splice(
+      3,
+      0,
+      t("🎓 {lessons} {v} caught up on", { lessons: r.lessons, v: r.lessons === 1 ? t("lesson") : t("lessons") }),
+    );
+  if (r.top[0]?.course) lines.push(t("🏆 Most time on {name}", { name: r.top[0].course.name }));
   return lines.join("\n");
 }
 
@@ -126,7 +140,7 @@ async function drawRecap(r: Recap): Promise<Blob> {
   } catch {}
   g.fillStyle = text;
   g.font = `700 40px ${font}`;
-  g.fillText("My study week", 240, 160);
+  g.fillText(t("My study week"), 240, 160);
   g.fillStyle = muted;
   g.font = `400 30px ${font}`;
   g.fillText(r.label, 240, 205);
@@ -139,7 +153,10 @@ async function drawRecap(r: Recap): Promise<Blob> {
   g.font = `400 34px ${font}`;
   const diff = r.prevMinutes ? Math.round(((r.minutes - r.prevMinutes) / r.prevMinutes) * 100) : null;
   g.fillText(
-    `studied on ${r.studyDays} of 7 days${diff !== null ? ` · ${diff >= 0 ? "+" : ""}${diff}% vs last week` : ""}`,
+    t("studied on {studyDays} of 7 days{v}", {
+      studyDays: r.studyDays,
+      v: diff !== null ? t(" · {v}{diff}% vs last week", { v: diff >= 0 ? "+" : "", diff: diff }) : "",
+    }),
     124,
     475,
   );
@@ -163,9 +180,9 @@ async function drawRecap(r: Recap): Promise<Blob> {
 
   // Tiles
   const tiles = [
-    [String(r.chapters), r.chapters === 1 ? "chapter ready" : "chapters ready"],
-    [String(r.tasks), r.tasks === 1 ? "task done" : "tasks done"],
-    [String(r.sessions), r.sessions === 1 ? "focus session" : "focus sessions"],
+    [String(r.chapters), r.chapters === 1 ? t("chapter ready") : t("chapters ready")],
+    [String(r.tasks), r.tasks === 1 ? t("task done") : t("tasks done")],
+    [String(r.sessions), r.sessions === 1 ? t("focus session") : t("focus sessions")],
   ];
   const tw = (W - 240 - 40) / 3;
   tiles.forEach(([n, l], i) => {
@@ -183,12 +200,12 @@ async function drawRecap(r: Recap): Promise<Blob> {
   if (r.top[0]) {
     g.fillStyle = muted;
     g.font = `400 28px ${font}`;
-    g.fillText("Most time on", 120, 1135);
+    g.fillText(t("Most time on"), 120, 1135);
     g.fillStyle = text;
     g.font = `700 38px ${font}`;
-    let name = r.top[0].course?.name ?? "No course";
+    let name = r.top[0].course?.name ?? t("No course");
     while (g.measureText(name).width > W - 420 && name.length > 4) name = name.slice(0, -2);
-    if (name !== (r.top[0].course?.name ?? "No course")) name += "…";
+    if (name !== (r.top[0].course?.name ?? t("No course"))) name += "…";
     g.fillText(name, 120, 1185);
     g.fillStyle = muted;
     g.font = `500 30px ${font}`;
@@ -200,7 +217,7 @@ async function drawRecap(r: Recap): Promise<Blob> {
   g.font = `400 24px ${font}`;
   g.fillText("studydough", 120, H - 100);
 
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("No image"))), "image/png"));
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error(t("No image")))), "image/png"));
 }
 
 /** The weekly recap card on the Stats tab, with share buttons. */
@@ -245,21 +262,21 @@ export function WeekRecap() {
   return (
     <section className="card mb-6 p-5" data-recap>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Week recap</h2>
+        <h2 className="font-semibold">{t("Week recap")}</h2>
         <div className="flex items-center">
           <button
             className="icon-btn"
             onClick={() => setFrom(new Date(from.getTime() - 7 * DAY))}
-            aria-label="Previous week"
+            aria-label={t("Previous week")}
           >
             <ChevronLeft size={15} />
           </button>
-          <span className="min-w-28 text-center text-sm text-muted">{isThisWeek ? "This week" : r.label}</span>
+          <span className="min-w-28 text-center text-sm text-muted">{isThisWeek ? t("This week") : r.label}</span>
           <button
             className="icon-btn"
             disabled={isThisWeek}
             onClick={() => setFrom(weekStart(new Date(from.getTime() + 7 * DAY + 3600000)))}
-            aria-label="Next week"
+            aria-label={t("Next week")}
           >
             <ChevronRight size={15} />
           </button>
@@ -273,14 +290,14 @@ export function WeekRecap() {
               setTimeout(() => setCopied(false), 1500);
             }}
           >
-            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy text"}
+            {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? t("Copied") : t("Copy text")}
           </button>
           <button className="btn py-1 text-sm" onClick={download} disabled={busy}>
-            <Download size={14} /> Image
+            <Download size={14} /> {t("Image")}
           </button>
           {canShare && (
             <button className="btn btn-primary py-1 text-sm" onClick={share} disabled={busy}>
-              <Share2 size={14} /> Share
+              <Share2 size={14} /> {t("Share")}
             </button>
           )}
         </div>
@@ -290,7 +307,7 @@ export function WeekRecap() {
         <div>
           <div className="text-5xl font-extrabold tabular-nums">{formatMinutes(r.minutes)}</div>
           <p className="mt-1 text-sm text-muted">
-            studied on {r.studyDays} of 7 days
+            {t("studied on {studyDays} of 7 days", { studyDays: r.studyDays })}
             {diff !== null && (
               <>
                 {" · "}
@@ -298,15 +315,15 @@ export function WeekRecap() {
                   {diff >= 0 ? "+" : ""}
                   {diff}%
                 </span>{" "}
-                vs the week before
+                {t("vs the week before")}
               </>
             )}
           </p>
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[
-              [r.chapters, r.chapters === 1 ? "chapter ready" : "chapters ready"],
-              [r.tasks, r.tasks === 1 ? "task done" : "tasks done"],
-              [r.sessions, r.sessions === 1 ? "session" : "sessions"],
+              [r.chapters, r.chapters === 1 ? t("chapter ready") : t("chapters ready")],
+              [r.tasks, r.tasks === 1 ? t("task done") : t("tasks done")],
+              [r.sessions, r.sessions === 1 ? t("session") : t("sessions")],
             ].map(([n, l]) => (
               <div key={String(l)} className="rounded-lg bg-hover p-3">
                 <div className="text-2xl font-bold tabular-nums">{n}</div>
@@ -316,12 +333,15 @@ export function WeekRecap() {
           </div>
           {r.lessons > 0 && (
             <p className="mt-2 text-xs text-muted">
-              Plus {r.lessons} {r.lessons === 1 ? "lesson" : "lessons"} done or reviewed.
+              {t("Plus {lessons} {v} done or reviewed.", {
+                lessons: r.lessons,
+                v: r.lessons === 1 ? t("lesson") : t("lessons"),
+              })}
             </p>
           )}
         </div>
         <div>
-          <div className="flex h-32 items-end gap-2" role="img" aria-label="Study time per day">
+          <div className="flex h-32 items-end gap-2" role="img" aria-label={t("Study time per day")}>
             {r.perDay.map((m, i) => (
               <div
                 key={i}
@@ -342,11 +362,11 @@ export function WeekRecap() {
           </div>
           {r.top.length > 0 && (
             <div className="mt-4 space-y-1.5">
-              {r.top.map((t) => (
-                <div key={t.course?.id ?? "none"} className="flex items-center gap-2 text-sm">
-                  {t.course ? <Icon value={t.course.icon} size={14} /> : <span className="w-3.5" />}
-                  <span className="min-w-0 flex-1 truncate">{t.course?.name ?? "No course"}</span>
-                  <span className="text-muted tabular-nums">{formatMinutes(t.minutes)}</span>
+              {r.top.map((tk) => (
+                <div key={tk.course?.id ?? "none"} className="flex items-center gap-2 text-sm">
+                  {tk.course ? <Icon value={tk.course.icon} size={14} /> : <span className="w-3.5" />}
+                  <span className="min-w-0 flex-1 truncate">{tk.course?.name ?? t("No course")}</span>
+                  <span className="text-muted tabular-nums">{formatMinutes(tk.minutes)}</span>
                 </div>
               ))}
             </div>

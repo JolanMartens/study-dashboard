@@ -21,6 +21,7 @@ import {
 import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
 import { ColorPicker, Field, Modal } from "../ui";
+import { dateLocale, t } from "@/lib/i18n";
 
 export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
   const { update } = useData();
@@ -45,11 +46,11 @@ export function PomodoroWidget() {
   return (
     <div className="card p-4">
       {editing && (
-        <Modal title="Timer lengths" onClose={() => setEditing(false)} width={420}>
+        <Modal title={t("Timer lengths")} onClose={() => setEditing(false)} width={420}>
           <PomodoroEditor compact />
           <div className="mt-4 flex justify-end">
             <button className="btn btn-primary" onClick={() => setEditing(false)}>
-              Done
+              {t("Done")}
             </button>
           </div>
         </Modal>
@@ -59,21 +60,28 @@ export function PomodoroWidget() {
         <button
           className="icon-btn ml-auto h-6 w-6 shrink-0"
           onClick={() => setEditing(true)}
-          title="Change the focus and break lengths"
-          aria-label="Change the focus and break lengths"
+          title={t("Change the focus and break lengths")}
+          aria-label={t("Change the focus and break lengths")}
         >
           <Pencil size={13} />
         </button>
         <span className="truncate text-xs text-muted">
           {room
-            ? `Study room · ${mode === "stopwatch" ? "free timer" : state.phase === "focus" ? "focus" : "break"}${(mode === "stopwatch" ? stopwatch.running : running) ? "" : " · paused"}`
+            ? t("Study room · {v}{v2}", {
+                v: mode === "stopwatch" ? t("free timer") : state.phase === "focus" ? t("focus") : t("break"),
+                v2: (mode === "stopwatch" ? stopwatch.running : running) ? "" : t(" · paused"),
+              })
             : mode === "stopwatch"
               ? stopwatch.running
-                ? "Studying freely"
+                ? t("Studying freely")
                 : stopwatch.elapsed
-                  ? "Paused"
-                  : "Counts up"
-              : `${PHASE_LABEL[state.phase]} · round ${(state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds}/${rounds}`}
+                  ? t("Paused")
+                  : t("Counts up")
+              : t("{v} · round {v2}/{rounds}", {
+                  v: PHASE_LABEL[state.phase],
+                  v2: (state.round % rounds) + (state.phase === "focus" ? 1 : 0) || rounds,
+                  rounds: rounds,
+                })}
         </span>
       </div>
       <div className="flex items-center gap-4">
@@ -82,13 +90,13 @@ export function PomodoroWidget() {
           <TimerCourse courses={courses} />
           <TimerButtons />
           <button className="btn justify-center py-1 text-xs" onClick={() => setFocusMode(true)}>
-            <Maximize2 size={13} /> Focus mode
+            <Maximize2 size={13} /> {t("Focus mode")}
           </button>
         </div>
       </div>
       {todayMin > 0 && (
-        <div className="mt-2 text-center text-xs text-muted" title="Saved focus and stopwatch time today">
-          {formatMinutes(todayMin)} studied today
+        <div className="mt-2 text-center text-xs text-muted" title={t("Saved focus and stopwatch time today")}>
+          {t("{formatMinutes} studied today", { formatMinutes: formatMinutes(todayMin) })}
         </div>
       )}
     </div>
@@ -105,21 +113,20 @@ export function PomodoroEditor({ compact = false }: { widget?: Widget; compact?:
   return (
     <div>
       <div className="grid grid-cols-2 gap-2">
-        {num("focus", "Focus (minutes)", 25, 180)}
-        {num("short", "Short break (minutes)", 5, 60)}
-        {num("long", "Long break (minutes)", 15, 90)}
-        {num("rounds", "Rounds before a long break", 4, 12)}
+        {num("focus", t("Focus (minutes)"), 25, 180)}
+        {num("short", t("Short break (minutes)"), 5, 60)}
+        {num("long", t("Long break (minutes)"), 15, 90)}
+        {num("rounds", t("Rounds before a long break"), 4, 12)}
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />
-        Play a sound when time is up
+        {t("Play a sound when time is up")}
       </label>
       {!compact && (
         <p className="mt-3 text-xs text-muted">
-          These are the same as in Settings &gt; Timer, and apply to every focus timer you have. Finished focus blocks
-          are saved per course. They feed the streak, weekly study time and daily goal widgets. Press F anywhere to
-          start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts hours and minutes
-          and saves the time when you press the check mark.
+          {t(
+            "These are the same as in Settings > Timer, and apply to every focus timer you have. Finished focus blocks are saved per course. They feed the streak, weekly study time and daily goal widgets. Press F anywhere to start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts hours and minutes and saves the time when you press the check mark.",
+          )}
         </p>
       )}
     </div>
@@ -197,19 +204,21 @@ export function StreakWidget({ widget }: { widget: Widget }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <h3 className="text-sm font-semibold">{cfg.title || "Study streak"}</h3>
+          <h3 className="text-sm font-semibold">{cfg.title || t("Study streak")}</h3>
           {showBest && (
-            <span className="ml-auto shrink-0 text-xs text-muted" title="Your longest streak">
-              {s.days >= best ? "🏆 Best ever" : `Best ${best}`}
+            <span className="ml-auto shrink-0 text-xs text-muted" title={t("Your longest streak")}>
+              {s.days >= best ? t("🏆 Best ever") : t("Best {best}", { best: best })}
             </span>
           )}
         </div>
         <p className="mb-2 text-xs text-muted">
           {s.days === 0
-            ? "Study today to start a streak."
+            ? t("Study today to start a streak.")
             : s.today
-              ? `${s.days} day${s.days === 1 ? "" : "s"} in a row. Nice!`
-              : "Study today to keep it going!"}
+              ? s.days === 1
+                ? t("1 day in a row. Nice!")
+                : t("{days} days in a row. Nice!", { days: s.days })
+              : t("Study today to keep it going!")}
         </p>
         <div className="flex gap-1">
           {days.map((d) => (
@@ -222,7 +231,7 @@ export function StreakWidget({ widget }: { widget: Widget }) {
                 title={d}
               />
               <span className="text-[10px] text-muted">
-                {parseISO(d).toLocaleDateString("en-GB", { weekday: "narrow" })}
+                {parseISO(d).toLocaleDateString(dateLocale(), { weekday: "narrow" })}
               </span>
             </div>
           ))}
@@ -236,8 +245,8 @@ export function StreakEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"streak">(widget);
   return (
     <div>
-      <WidgetTitle widget={widget} label="Title" />
-      <Field label="A day counts when you focused at least (minutes)">
+      <WidgetTitle widget={widget} label={t("Title")} />
+      <Field label={t("A day counts when you focused at least (minutes)")}>
         <input
           type="number"
           min={1}
@@ -252,11 +261,11 @@ export function StreakEditor({ widget }: { widget: Widget }) {
           checked={cfg.countTasks ?? true}
           onChange={(e) => set({ countTasks: e.target.checked })}
         />
-        Finishing a task or ticking off a planned block also counts as a study day
+        {t("Finishing a task or ticking off a planned block also counts as a study day")}
       </label>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.showBest !== false} onChange={(e) => set({ showBest: e.target.checked })} />
-        Show my longest streak
+        {t("Show my longest streak")}
       </label>
     </div>
   );
@@ -296,16 +305,16 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
   const dayMax = Math.max(1, ...dayRows.map((d) => d.minutes));
   const label =
     offset === 0
-      ? "This week"
+      ? t("This week")
       : offset === -1
-        ? "Last week"
-        : `${start.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
+        ? t("Last week")
+        : `${start.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}`;
 
   return (
     <div className="card p-4">
       <div className="mb-3 flex items-center gap-1">
-        <h3 className="text-sm font-semibold">{cfg.title || "Study time"}</h3>
-        <button className="icon-btn ml-auto" onClick={() => setOffset((o) => o - 1)} aria-label="Previous week">
+        <h3 className="text-sm font-semibold">{cfg.title || t("Study time")}</h3>
+        <button className="icon-btn ml-auto" onClick={() => setOffset((o) => o - 1)} aria-label={t("Previous week")}>
           <ChevronLeft size={14} />
         </button>
         <span className="w-20 text-center text-xs text-muted">{label}</span>
@@ -313,7 +322,7 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
           className="icon-btn"
           onClick={() => setOffset((o) => Math.min(0, o + 1))}
           disabled={offset === 0}
-          aria-label="Next week"
+          aria-label={t("Next week")}
         >
           <ChevronRight size={14} />
         </button>
@@ -327,7 +336,7 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
         {target > 0 && (
           <div
             className="mt-1 h-1.5 overflow-hidden rounded-full bg-hover"
-            title={`${Math.round((total / target) * 100)}% of your weekly target`}
+            title={t("{round}% of your weekly target", { round: Math.round((total / target) * 100) })}
           >
             <div
               className="h-full rounded-full bg-accent transition-[width]"
@@ -353,20 +362,20 @@ export function WeeklyWidget({ widget }: { widget: Widget }) {
                 }}
               />
               <span className={`text-[10px] ${d.iso === todayISO() ? "font-bold text-text" : "text-muted"}`}>
-                {parseISO(d.iso).toLocaleDateString("en-GB", { weekday: "narrow" })}
+                {parseISO(d.iso).toLocaleDateString(dateLocale(), { weekday: "narrow" })}
               </span>
             </div>
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <p className="text-sm text-muted">No focus sessions this week yet. Start the focus timer!</p>
+        <p className="text-sm text-muted">{t("No focus sessions this week yet. Start the focus timer!")}</p>
       ) : (
         <div className="flex flex-col gap-2">
           {rows.map((r) => (
             <div key={r.course?.id ?? "none"} className="text-sm">
               <div className="mb-0.5 flex items-center gap-1.5">
                 {r.course ? <Icon value={r.course.icon} size={13} /> : null}
-                <span className="min-w-0 flex-1 truncate">{r.course?.name ?? "No course"}</span>
+                <span className="min-w-0 flex-1 truncate">{r.course?.name ?? t("No course")}</span>
                 <span className="text-xs tabular-nums text-muted">{formatMinutes(r.minutes)}</span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-hover">
@@ -391,13 +400,13 @@ export function WeeklyEditor({ widget, onDone }: { widget: Widget; onDone: () =>
   const view = cfg.view ?? "courses";
   return (
     <div>
-      <WidgetTitle widget={widget} placeholder="Study time" onEnter={onDone} />
-      <Field label="Show">
+      <WidgetTitle widget={widget} placeholder={t("Study time")} onEnter={onDone} />
+      <Field label={t("Show")}>
         <div className="grid grid-cols-2 gap-1">
           {(
             [
-              ["courses", "Per course"],
-              ["days", "Per day"],
+              ["courses", t("Per course")],
+              ["days", t("Per day")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -412,7 +421,7 @@ export function WeeklyEditor({ widget, onDone }: { widget: Widget; onDone: () =>
           ))}
         </div>
       </Field>
-      <Field label="Weekly target (hours, 0 for none)">
+      <Field label={t("Weekly target (hours, 0 for none)")}>
         <NumberInput
           value={Math.round((cfg.target ?? 0) / 60)}
           min={0}
@@ -429,27 +438,27 @@ export function WeeklyEditor({ widget, onDone }: { widget: Widget; onDone: () =>
 // =====================================================================
 
 const METRICS: { id: GoalMetric; label: string; unit: string; def: number }[] = [
-  { id: "focus_minutes", label: "Focus minutes", unit: "min", def: 120 },
-  { id: "pomodoros", label: "Focus sessions", unit: "sessions", def: 4 },
-  { id: "tasks_done", label: "Tasks finished", unit: "tasks", def: 3 },
+  { id: "focus_minutes", label: t("Focus minutes"), unit: t("min"), def: 120 },
+  { id: "pomodoros", label: t("Focus sessions"), unit: t("sessions"), def: 4 },
+  { id: "tasks_done", label: t("Tasks finished"), unit: t("tasks"), def: 3 },
   {
     id: "chapters_up",
-    label: "Chapters moved forward",
-    unit: "chapters",
+    label: t("Chapters moved forward"),
+    unit: t("chapters"),
     def: 2,
   },
   {
     id: "chapters_mastered",
-    label: "Chapters mastered",
-    unit: "chapters",
+    label: t("Chapters mastered"),
+    unit: t("chapters"),
     def: 1,
   },
-  { id: "lessons_up", label: "Lessons moved forward", unit: "lessons", def: 2 },
-  { id: "study_up", label: "Chapters and lessons moved forward", unit: "steps", def: 3 },
-  { id: "myday_done", label: "My Day items ticked off", unit: "items", def: 5 },
-  { id: "anything_done", label: "Anything finished (tasks, chapters, lessons)", unit: "things", def: 5 },
+  { id: "lessons_up", label: t("Lessons moved forward"), unit: t("lessons"), def: 2 },
+  { id: "study_up", label: t("Chapters and lessons moved forward"), unit: t("steps"), def: 3 },
+  { id: "myday_done", label: t("My Day items ticked off"), unit: t("items"), def: 5 },
+  { id: "anything_done", label: t("Anything finished (tasks, chapters, lessons)"), unit: t("things"), def: 5 },
 ];
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const DAY_NAMES = [t("Sun"), t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat")];
 
 function useGoalValue(metric: GoalMetric) {
   const { sessions, tasks: allTasks, chapters, lessons, blocks, contexts } = useData();
@@ -536,7 +545,7 @@ export function GoalWidget({ widget }: { widget: Widget }) {
 
   return (
     <div className="card p-4">
-      <h3 className="mb-2 text-sm font-semibold">{cfg.title || "Daily goal"}</h3>
+      <h3 className="mb-2 text-sm font-semibold">{cfg.title || t("Daily goal")}</h3>
       <div className="flex items-center gap-4">
         <div className="relative shrink-0">
           <Ring pct={isGoalDay ? pct : 0} color={color} size={104} stroke={11} />
@@ -551,11 +560,11 @@ export function GoalWidget({ widget }: { widget: Widget }) {
             {value}
             <span className="text-base font-normal text-muted"> / {target}</span>
           </div>
-          <div className="text-muted">{metric.label.toLowerCase()} today</div>
-          {!isGoalDay && <div className="mt-1 text-xs text-muted">Rest day, no goal today.</div>}
+          <div className="text-muted">{t("{toLowerCase} today", { toLowerCase: metric.label.toLowerCase() })}</div>
+          {!isGoalDay && <div className="mt-1 text-xs text-muted">{t("Rest day, no goal today.")}</div>}
           {isGoalDay && pct < 1 && (
             <div className="mt-1 text-xs text-muted">
-              {target - value} {metric.unit} to go
+              {t("{v} {unit} to go", { v: target - value, unit: metric.unit })}
             </div>
           )}
         </div>
@@ -586,8 +595,8 @@ export function GoalEditor({ widget }: { widget: Widget }) {
   const days = cfg.days ?? [0, 1, 2, 3, 4, 5, 6];
   return (
     <div>
-      <WidgetTitle widget={widget} label="Title" />
-      <Field label="What to count">
+      <WidgetTitle widget={widget} label={t("Title")} />
+      <Field label={t("What to count")}>
         <select
           className="input"
           value={metric.id}
@@ -603,7 +612,7 @@ export function GoalEditor({ widget }: { widget: Widget }) {
           ))}
         </select>
       </Field>
-      <Field label={`Daily target (${metric.unit})`}>
+      <Field label={t("Daily target ({unit})", { unit: metric.unit })}>
         <input
           type="number"
           min={1}
@@ -612,7 +621,7 @@ export function GoalEditor({ widget }: { widget: Widget }) {
           onChange={(e) => set({ target: Math.max(1, Number(e.target.value) || 1) })}
         />
       </Field>
-      <Field label="Goal days">
+      <Field label={t("Goal days")}>
         <div className="flex gap-1">
           {[1, 2, 3, 4, 5, 6, 0].map((d) => (
             <button
@@ -630,12 +639,12 @@ export function GoalEditor({ widget }: { widget: Widget }) {
           ))}
         </div>
       </Field>
-      <Field label="Ring color">
+      <Field label={t("Ring color")}>
         <ColorPicker round value={cfg.color ?? "green"} onChange={(c) => set({ color: c })} />
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.showWeek !== false} onChange={(e) => set({ showWeek: e.target.checked })} />
-        Show this week&apos;s rings
+        {t("Show this week's rings")}
       </label>
     </div>
   );

@@ -9,27 +9,28 @@ import { TOGGLE_DONE_EVENT } from "./tasks/TasksTable";
 import { Modal } from "./ui";
 import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT } from "./focus/TimerProvider";
 import { SHOW_SHORTCUTS_EVENT } from "./CommandPalette";
+import { t } from "@/lib/i18n";
 
 const LIST: { keys: string[]; what: string }[] = [
-  { keys: ["N"], what: "New task" },
-  { keys: ["Ctrl", "K"], what: "Command palette: search and run anything" },
-  { keys: ["F"], what: "Start or pause the focus timer" },
-  { keys: ["Z"], what: "Focus mode" },
-  { keys: ["H"], what: "Show or hide done tasks" },
-  { keys: ["["], what: "Previous semester" },
-  { keys: ["]"], what: "Next semester" },
-  { keys: ["D"], what: "Switch between light and dark" },
-  { keys: ["1"], what: "Go to Dashboard" },
-  { keys: ["2"], what: "Go to My Day" },
-  { keys: ["3"], what: "Go to Courses" },
-  { keys: ["4"], what: "Go to Timetable" },
-  { keys: ["5"], what: "Go to Exams" },
-  { keys: ["6"], what: "Go to Stats" },
-  { keys: ["7"], what: "Go to Friends" },
-  { keys: ["8"], what: "Go to Settings" },
-  { keys: ["Ctrl", "Z"], what: "Undo a delete (while its message shows)" },
-  { keys: ["?"], what: "Show this list" },
-  { keys: ["Esc"], what: "Close a window or menu" },
+  { keys: ["N"], what: t("New task") },
+  { keys: ["Ctrl", "K"], what: t("Command palette: search and run anything") },
+  { keys: ["F"], what: t("Start or pause the focus timer") },
+  { keys: ["Z"], what: t("Focus mode") },
+  { keys: ["H"], what: t("Show or hide done tasks") },
+  { keys: ["["], what: t("Previous semester") },
+  { keys: ["]"], what: t("Next semester") },
+  { keys: ["D"], what: t("Switch between light and dark") },
+  { keys: ["1"], what: t("Go to Dashboard") },
+  { keys: ["2"], what: t("Go to My Day") },
+  { keys: ["3"], what: t("Go to Courses") },
+  { keys: ["4"], what: t("Go to Timetable") },
+  { keys: ["5"], what: t("Go to Exams") },
+  { keys: ["6"], what: t("Go to Stats") },
+  { keys: ["7"], what: t("Go to Friends") },
+  { keys: ["8"], what: t("Go to Settings") },
+  { keys: ["Ctrl", "Z"], what: t("Undo a delete (while its message shows)") },
+  { keys: ["?"], what: t("Show this list") },
+  { keys: ["Esc"], what: t("Close a window or menu") },
 ];
 
 function isTyping(e: KeyboardEvent) {
@@ -89,13 +90,13 @@ export function Shortcuts() {
     <>
       <button
         onClick={() => setOpen(true)}
-        title="Keyboard shortcuts (?)"
+        title={t("Keyboard shortcuts (?)")}
         className="fixed bottom-4 right-4 z-30 hidden h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-muted shadow-md hover:text-text print:hidden md:flex"
       >
         <Keyboard size={16} />
       </button>
       {open && (
-        <Modal title="Keyboard shortcuts" onClose={() => setOpen(false)} width={420}>
+        <Modal title={t("Keyboard shortcuts")} onClose={() => setOpen(false)} width={420}>
           <div className="flex flex-col">
             {LIST.map((s) => (
               <div
@@ -117,7 +118,7 @@ export function Shortcuts() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted">
-            Shortcuts don&apos;t fire while you&apos;re typing in a field. On a Mac, use ⌘ instead of Ctrl.
+            {t("Shortcuts don't fire while you're typing in a field. On a Mac, use ⌘ instead of Ctrl.")}
           </p>
         </Modal>
       )}

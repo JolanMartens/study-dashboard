@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useData } from "./data";
 import { normalizeFeedUrl, parseICS } from "./ics";
 import type { ClassEntry, ClassKind, Course, TagColor, TimetableFeed } from "./types";
+import { dateLocale, t } from "@/lib/i18n";
 
 /** One class on the timetable, from a class you typed in or from a calendar link. */
 export interface TimetableEvent {
@@ -26,10 +27,10 @@ export interface TimetableEvent {
 }
 
 export const CLASS_KINDS: { id: ClassKind; label: string }[] = [
-  { id: "lecture", label: "Lecture" },
-  { id: "lab", label: "Lab" },
-  { id: "exercise", label: "Exercise session" },
-  { id: "other", label: "Other" },
+  { id: "lecture", label: t("Lecture") },
+  { id: "lab", label: t("Lab") },
+  { id: "exercise", label: t("Exercise session") },
+  { id: "other", label: t("Other") },
 ];
 
 export function mondayOf(d: Date) {
@@ -43,7 +44,7 @@ export function addDaysDate(d: Date, n: number) {
   return x;
 }
 export function hhmm(d: Date) {
-  return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 }
 
 /** The key a manual link is saved under: the event title without case, accents or extra spaces. */
@@ -152,7 +153,7 @@ async function fetchFeed(url: string, force = false): Promise<string> {
   try {
     const res = await fetch(`/api/ics?url=${encodeURIComponent(normalizeFeedUrl(url))}`);
     const text = await res.text();
-    if (!res.ok) throw new Error(text || `Error ${res.status}`);
+    if (!res.ok) throw new Error(text || t("Error {status}", { status: res.status }));
     memo.set(url, { at: Date.now(), text });
     try {
       if (text.length < 1_500_000) localStorage.setItem(LS_PREFIX + url, text);
@@ -217,7 +218,7 @@ function expandClass(c: ClassEntry, from: Date, to: Date, courses: Course[]): Ti
     if (start < to && end > from) {
       out.push({
         id: `${c.id}@${start.getTime()}`,
-        title: c.title || course?.name || "Class",
+        title: c.title || course?.name || t("Class"),
         start,
         end,
         location: c.location ?? "",

@@ -12,6 +12,7 @@ import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
 import { useVideoSlot, type PlayerKind } from "./VideoHost";
+import { dateLocale, t } from "@/lib/i18n";
 
 // =====================================================================
 // Quick notes: a scratchpad that saves itself
@@ -36,12 +37,12 @@ export function NotesWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center">
-        <h3 className="text-sm font-semibold">{cfg.title || "Quick notes"}</h3>
-        <span className="ml-auto text-[11px] text-muted">{saved ? "Saved" : "Saving…"}</span>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Quick notes")}</h3>
+        <span className="ml-auto text-[11px] text-muted">{saved ? t("Saved") : t("Saving…")}</span>
       </div>
       <textarea
         className="min-h-[120px] w-full resize-y bg-transparent text-sm leading-relaxed outline-none placeholder:text-muted"
-        placeholder="Jot something down: a question for the prof, a formula, a reminder…"
+        placeholder={t("Jot something down: a question for the prof, a formula, a reminder…")}
         value={text}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -54,44 +55,44 @@ export function NotesWidget({ widget }: { widget: Widget }) {
 // =====================================================================
 
 const QUOTES = [
-  "The secret of getting ahead is getting started. (Mark Twain)",
-  "It always seems impossible until it's done. (Nelson Mandela)",
-  "Small steps every day add up to big results.",
-  "You don't have to be great to start, but you have to start to be great. (Zig Ziglar)",
-  "Discipline is choosing between what you want now and what you want most.",
-  "Success is the sum of small efforts, repeated day in and day out. (Robert Collier)",
-  "The expert in anything was once a beginner.",
-  "Don't watch the clock; do what it does. Keep going. (Sam Levenson)",
-  "Learning never exhausts the mind. (Leonardo da Vinci)",
-  "Push yourself, because no one else is going to do it for you.",
-  "A little progress each day adds up to big results.",
-  "Your future self will thank you for studying today.",
-  "Done is better than perfect.",
-  "Focus on progress, not perfection.",
-  "The best time to start was yesterday. The next best time is now.",
-  "Motivation gets you going; habit keeps you going.",
-  "Hard work beats talent when talent doesn't work hard. (Tim Notke)",
-  "Every chapter you master is one less to worry about.",
-  "Exams don't test what you know. They test what you practised.",
-  "Believe you can and you're halfway there. (Theodore Roosevelt)",
+  t("The secret of getting ahead is getting started. (Mark Twain)"),
+  t("It always seems impossible until it's done. (Nelson Mandela)"),
+  t("Small steps every day add up to big results."),
+  t("You don't have to be great to start, but you have to start to be great. (Zig Ziglar)"),
+  t("Discipline is choosing between what you want now and what you want most."),
+  t("Success is the sum of small efforts, repeated day in and day out. (Robert Collier)"),
+  t("The expert in anything was once a beginner."),
+  t("Don't watch the clock; do what it does. Keep going. (Sam Levenson)"),
+  t("Learning never exhausts the mind. (Leonardo da Vinci)"),
+  t("Push yourself, because no one else is going to do it for you."),
+  t("A little progress each day adds up to big results."),
+  t("Your future self will thank you for studying today."),
+  t("Done is better than perfect."),
+  t("Focus on progress, not perfection."),
+  t("The best time to start was yesterday. The next best time is now."),
+  t("Motivation gets you going; habit keeps you going."),
+  t("Hard work beats talent when talent doesn't work hard. (Tim Notke)"),
+  t("Every chapter you master is one less to worry about."),
+  t("Exams don't test what you know. They test what you practised."),
+  t("Believe you can and you're halfway there. (Theodore Roosevelt)"),
 ];
 const TIPS = [
-  "Explain the chapter out loud as if teaching a friend. Gaps show up fast.",
-  "Test yourself before re-reading. Active recall beats highlighting.",
-  "Spread your reviews out: day 1, day 3, day 7, day 14.",
-  "Start with the hardest chapter while your brain is fresh.",
-  "Put your phone in another room during focus sessions.",
-  "Make one summary page per chapter. If it doesn't fit, you don't get it yet.",
-  "Old exams are gold. Do them under real time pressure.",
-  "Switch subjects every couple of sessions to stay sharp.",
-  "Sleep is when memories stick. Don't trade it for one more hour.",
-  "Write down what you'll study before you start. It kills procrastination.",
-  "Stuck for 15 minutes? Mark it, move on, ask someone later.",
-  "Drink water and take a short walk during breaks.",
-  "Turn chapter titles into questions and answer them without notes.",
-  "Mix problem types when practising so you learn to pick the right method.",
-  "Review your notes for 5 minutes right after class.",
-  "Celebrate finished chapters. Rewards build habits.",
+  t("Explain the chapter out loud as if teaching a friend. Gaps show up fast."),
+  t("Test yourself before re-reading. Active recall beats highlighting."),
+  t("Spread your reviews out: day 1, day 3, day 7, day 14."),
+  t("Start with the hardest chapter while your brain is fresh."),
+  t("Put your phone in another room during focus sessions."),
+  t("Make one summary page per chapter. If it doesn't fit, you don't get it yet."),
+  t("Old exams are gold. Do them under real time pressure."),
+  t("Switch subjects every couple of sessions to stay sharp."),
+  t("Sleep is when memories stick. Don't trade it for one more hour."),
+  t("Write down what you'll study before you start. It kills procrastination."),
+  t("Stuck for 15 minutes? Mark it, move on, ask someone later."),
+  t("Drink water and take a short walk during breaks."),
+  t("Turn chapter titles into questions and answer them without notes."),
+  t("Mix problem types when practising so you learn to pick the right method."),
+  t("Review your notes for 5 minutes right after class."),
+  t("Celebrate finished chapters. Rewards build habits."),
 ];
 
 function dailyIndex(len: number, salt = 0) {
@@ -117,11 +118,11 @@ export function QuoteWidget({ widget }: { widget: Widget }) {
     <div className="card p-4">
       <div className="mb-1 flex items-center">
         <span className="text-xs font-medium uppercase tracking-wide text-muted">
-          {isTip ? "💡 Study tip" : "✨ Quote of the day"}
+          {isTip ? t("💡 Study tip") : t("✨ Quote of the day")}
         </span>
         <button
           className="icon-btn ml-auto"
-          title="Another one"
+          title={t("Another one")}
           onClick={() => setI((x) => (x + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length)}
         >
           <Shuffle size={14} />
@@ -137,7 +138,7 @@ export function QuoteEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"quote">(widget);
   return (
     <div>
-      <Field label="Show">
+      <Field label={t("Show")}>
         <div className="flex gap-1">
           {(["both", "quotes", "tips"] as const).map((k) => (
             <button
@@ -146,12 +147,12 @@ export function QuoteEditor({ widget }: { widget: Widget }) {
               onClick={() => set({ kind: k })}
               className={`rounded-md border px-3 py-1 text-sm capitalize ${(cfg.kind ?? "both") === k ? "border-accent bg-hover font-medium" : "border-line"}`}
             >
-              {k === "both" ? "Quotes and tips" : k}
+              {k === "both" ? t("Quotes and tips") : t(k)}
             </button>
           ))}
         </div>
       </Field>
-      <Field label="Your own (one per line, optional)">
+      <Field label={t("Your own (one per line, optional)")}>
         <textarea
           className="input min-h-[90px] text-sm"
           defaultValue={(cfg.custom ?? []).join("\n")}
@@ -179,7 +180,8 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
   const n = cfg.days ?? 14;
   const days = Array.from({ length: n }, (_, i) => dayISO(i));
   const showExams = cfg.showExams !== false;
-  const examName = (e: (typeof exams)[number]) => e.title || courses.find((c) => c.id === e.course_id)?.name || "Exam";
+  const examName = (e: (typeof exams)[number]) =>
+    e.title || courses.find((c) => c.id === e.course_id)?.name || t("Exam");
   const open = tasks.filter((t) => t.due_date && (cfg.includeDone || t.status !== "done"));
   const overdue = open.filter((t) => t.due_date! < days[0] && t.status !== "done");
   const [hover, setHover] = useState<string | null>(null);
@@ -187,10 +189,10 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-3 flex items-center">
-        <h3 className="text-sm font-semibold">{cfg.title || "Coming up"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Coming up")}</h3>
         {overdue.length > 0 && (
           <span className="ml-auto text-xs font-medium" style={{ color: "var(--st-todo-fg)" }}>
-            {overdue.length} overdue
+            {t("{length} overdue", { length: overdue.length })}
           </span>
         )}
       </div>
@@ -240,7 +242,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                 <span
                   className={`mt-1 text-[10px] ${i === 0 ? "font-bold text-text" : isMonday ? "text-text" : "text-muted"}`}
                 >
-                  {i === 0 ? "Today" : date.getDate()}
+                  {i === 0 ? t("Today") : date.getDate()}
                 </span>
                 {hover === d && (list.length > 0 || dayExams.length > 0) && (
                   <div
@@ -249,7 +251,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                     }`}
                   >
                     <div className="mb-1 font-medium">
-                      {date.toLocaleDateString("en-GB", {
+                      {date.toLocaleDateString(dateLocale(), {
                         weekday: "long",
                         day: "numeric",
                         month: "short",
@@ -262,8 +264,7 @@ export function TimelineWidget({ widget }: { widget: Widget }) {
                           style={{ background: "var(--st-todo)" }}
                         />
                         <span className="truncate">
-                          Exam: {examName(e)}
-                          {e.time && ` · ${e.time}`}
+                          {t("Exam: {examName}{v}", { examName: examName(e), v: e.time && ` · ${e.time}` })}
                         </span>
                       </div>
                     ))}
@@ -293,8 +294,8 @@ export function TimelineEditor({ widget }: { widget: Widget }) {
   const [cfg, set] = useWidgetConfig<"timeline">(widget);
   return (
     <div>
-      <WidgetTitle widget={widget} label="Title" />
-      <Field label="Days to show">
+      <WidgetTitle widget={widget} label={t("Title")} />
+      <Field label={t("Days to show")}>
         <div className="flex gap-1">
           {[7, 10, 14, 21].map((d) => (
             <button
@@ -310,7 +311,7 @@ export function TimelineEditor({ widget }: { widget: Widget }) {
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={!!cfg.includeDone} onChange={(e) => set({ includeDone: e.target.checked })} />
-        Also show finished tasks
+        {t("Also show finished tasks")}
       </label>
       <label className="mt-2 flex items-center gap-2 text-sm">
         <input
@@ -318,7 +319,7 @@ export function TimelineEditor({ widget }: { widget: Widget }) {
           checked={cfg.showExams !== false}
           onChange={(e) => set({ showExams: e.target.checked })}
         />
-        Show exams (red diamonds)
+        {t("Show exams (red diamonds)")}
       </label>
     </div>
   );
@@ -346,7 +347,7 @@ export function SlideshowWidget({ widget, onEdit }: { widget: Widget; onEdit: ()
   if (!slides.length) {
     return (
       <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center gap-2 text-sm text-muted">
-        <ImagePlus size={16} /> Add up to {MAX_SLIDES} photos
+        <ImagePlus size={16} /> {t("Add up to {MAX_SLIDES} photos", { MAX_SLIDES: MAX_SLIDES })}
       </button>
     );
   }
@@ -368,14 +369,14 @@ export function SlideshowWidget({ widget, onEdit }: { widget: Widget; onEdit: ()
           <button
             className="absolute left-1 top-1/2 -translate-y-1/2 rounded-full bg-black/30 p-1 text-white opacity-0 group-hover/slides:opacity-100"
             onClick={() => setI((x) => (x - 1 + slides.length) % slides.length)}
-            aria-label="Previous photo"
+            aria-label={t("Previous photo")}
           >
             <ChevronLeft size={16} />
           </button>
           <button
             className="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-black/30 p-1 text-white opacity-0 group-hover/slides:opacity-100"
             onClick={() => setI((x) => (x + 1) % slides.length)}
-            aria-label="Next photo"
+            aria-label={t("Next photo")}
           >
             <ChevronRight size={16} />
           </button>
@@ -411,7 +412,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
       }
       set({ imageIds: next });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not read that image.");
+      setErr(e instanceof Error ? e.message : t("Could not read that image."));
     }
     setBusy(false);
   };
@@ -434,7 +435,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
               <button
                 className="absolute right-0.5 top-0.5 rounded bg-black/50 p-0.5 text-white opacity-0 group-hover/thumb:opacity-100"
                 onClick={() => drop(id)}
-                aria-label="Remove photo"
+                aria-label={t("Remove photo")}
               >
                 <Trash2 size={12} />
               </button>
@@ -455,9 +456,9 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
           </label>
         )}
       </div>
-      {busy && <p className="mb-2 text-sm text-muted">Preparing photos…</p>}
+      {busy && <p className="mb-2 text-sm text-muted">{t("Preparing photos…")}</p>}
       {err && <p className="mb-2 text-sm text-danger">{err}</p>}
-      <Field label="Seconds per photo">
+      <Field label={t("Seconds per photo")}>
         <input
           type="number"
           min={2}
@@ -473,7 +474,7 @@ export function SlideshowEditor({ widget }: { widget: Widget }) {
           checked={cfg.fit === "contain"}
           onChange={(e) => set({ fit: e.target.checked ? "contain" : "cover" })}
         />
-        Show whole photo (don&apos;t crop)
+        {t("Show whole photo (don't crop)")}
       </label>
     </div>
   );
@@ -490,7 +491,7 @@ export function ClockWidget({ widget }: { widget: Widget }) {
     const id = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(id);
   }, []);
-  const time = now.toLocaleTimeString(cfg.hour12 ? "en-US" : "en-GB", {
+  const time = now.toLocaleTimeString(cfg.hour12 ? "en-US" : dateLocale(), {
     hour: "2-digit",
     minute: "2-digit",
     second: cfg.seconds ? "2-digit" : undefined,
@@ -501,7 +502,7 @@ export function ClockWidget({ widget }: { widget: Widget }) {
       <div className="text-5xl font-bold tabular-nums tracking-tight">{time}</div>
       {cfg.showDate !== false && (
         <div className="mt-1 text-sm text-muted">
-          {now.toLocaleDateString("en-GB", {
+          {now.toLocaleDateString(dateLocale(), {
             weekday: "long",
             day: "numeric",
             month: "long",
@@ -518,15 +519,15 @@ export function ClockEditor({ widget }: { widget: Widget }) {
     <div className="flex flex-col gap-2 text-sm">
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={!!cfg.hour12} onChange={(e) => set({ hour12: e.target.checked })} />
-        12-hour clock (AM/PM)
+        {t("12-hour clock (AM/PM)")}
       </label>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={!!cfg.seconds} onChange={(e) => set({ seconds: e.target.checked })} />
-        Show seconds
+        {t("Show seconds")}
       </label>
       <label className="flex items-center gap-2">
         <input type="checkbox" checked={cfg.showDate !== false} onChange={(e) => set({ showDate: e.target.checked })} />
-        Show the date
+        {t("Show the date")}
       </label>
     </div>
   );
@@ -537,34 +538,34 @@ export function ClockEditor({ widget }: { widget: Widget }) {
 // =====================================================================
 
 const WEATHER: Record<number, [string, string]> = {
-  0: ["☀️", "Clear"],
-  1: ["🌤️", "Mostly clear"],
-  2: ["⛅", "Partly cloudy"],
-  3: ["☁️", "Cloudy"],
-  45: ["🌫️", "Fog"],
-  48: ["🌫️", "Fog"],
-  51: ["🌦️", "Light drizzle"],
-  53: ["🌦️", "Drizzle"],
-  55: ["🌧️", "Heavy drizzle"],
-  56: ["🌧️", "Freezing drizzle"],
-  57: ["🌧️", "Freezing drizzle"],
-  61: ["🌦️", "Light rain"],
-  63: ["🌧️", "Rain"],
-  65: ["🌧️", "Heavy rain"],
-  66: ["🌧️", "Freezing rain"],
-  67: ["🌧️", "Freezing rain"],
-  71: ["🌨️", "Light snow"],
-  73: ["🌨️", "Snow"],
-  75: ["❄️", "Heavy snow"],
-  77: ["🌨️", "Snow grains"],
-  80: ["🌦️", "Showers"],
-  81: ["🌧️", "Showers"],
-  82: ["⛈️", "Heavy showers"],
-  85: ["🌨️", "Snow showers"],
-  86: ["❄️", "Snow showers"],
-  95: ["⛈️", "Thunderstorm"],
-  96: ["⛈️", "Thunderstorm"],
-  99: ["⛈️", "Thunderstorm"],
+  0: ["☀️", t("Clear")],
+  1: ["🌤️", t("Mostly clear")],
+  2: ["⛅", t("Partly cloudy")],
+  3: ["☁️", t("Cloudy")],
+  45: ["🌫️", t("Fog")],
+  48: ["🌫️", t("Fog")],
+  51: ["🌦️", t("Light drizzle")],
+  53: ["🌦️", t("Drizzle")],
+  55: ["🌧️", t("Heavy drizzle")],
+  56: ["🌧️", t("Freezing drizzle")],
+  57: ["🌧️", t("Freezing drizzle")],
+  61: ["🌦️", t("Light rain")],
+  63: ["🌧️", t("Rain")],
+  65: ["🌧️", t("Heavy rain")],
+  66: ["🌧️", t("Freezing rain")],
+  67: ["🌧️", t("Freezing rain")],
+  71: ["🌨️", t("Light snow")],
+  73: ["🌨️", t("Snow")],
+  75: ["❄️", t("Heavy snow")],
+  77: ["🌨️", t("Snow grains")],
+  80: ["🌦️", t("Showers")],
+  81: ["🌧️", t("Showers")],
+  82: ["⛈️", t("Heavy showers")],
+  85: ["🌨️", t("Snow showers")],
+  86: ["❄️", t("Snow showers")],
+  95: ["⛈️", t("Thunderstorm")],
+  96: ["⛈️", t("Thunderstorm")],
+  99: ["⛈️", t("Thunderstorm")],
 };
 const wx = (code: number) => WEATHER[code] ?? ["🌡️", "—"];
 
@@ -647,14 +648,14 @@ export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
   if (cfg.lat === undefined) {
     return (
       <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
-        🌤️ Pick a city for the weather
+        {t("🌤️ Pick a city for the weather")}
       </button>
     );
   }
   if (!data) {
     return (
       <div className="card p-5 text-center text-sm text-muted">
-        {failed ? "Couldn't load the weather right now." : "Loading weather…"}
+        {failed ? t("Couldn't load the weather right now.") : t("Loading weather…")}
       </div>
     );
   }
@@ -675,7 +676,7 @@ export function WeatherWidget({ widget, onEdit }: { widget: Widget; onEdit: () =
       <div className="mt-3 grid grid-cols-3 gap-2 border-t border-line pt-3 text-center text-xs">
         {data.daily.time.slice(1, 4).map((d, i) => (
           <div key={d}>
-            <div className="text-muted">{parseISO(d).toLocaleDateString("en-GB", { weekday: "short" })}</div>
+            <div className="text-muted">{parseISO(d).toLocaleDateString(dateLocale(), { weekday: "short" })}</div>
             <div className="text-lg">{wx(data.daily.weather_code[i + 1])[0]}</div>
             <div className="tabular-nums">
               {Math.round(data.daily.temperature_2m_max[i + 1])}°{" "}
@@ -704,32 +705,32 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
 
   const search = async () => {
     if (!q.trim()) return;
-    setMsg("Searching…");
+    setMsg(t("Searching…"));
     try {
       const r = await fetch(
         `https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=${encodeURIComponent(q.trim())}`,
       );
       const j = await r.json();
       setResults(j.results ?? []);
-      setMsg(j.results?.length ? null : "No places found.");
+      setMsg(j.results?.length ? null : t("No places found."));
     } catch {
-      setMsg("Search failed. Check your connection.");
+      setMsg(t("Search failed. Check your connection."));
     }
   };
 
   const useLocation = () => {
-    if (!navigator.geolocation) return setMsg("Your browser can't share its location.");
-    setMsg("Asking for your location…");
+    if (!navigator.geolocation) return setMsg(t("Your browser can't share its location."));
+    setMsg(t("Asking for your location…"));
     navigator.geolocation.getCurrentPosition(
       (p) => {
         set({
           lat: p.coords.latitude,
           lon: p.coords.longitude,
-          place: "My location",
+          place: t("My location"),
         });
-        setMsg("Saved.");
+        setMsg(t("Saved."));
       },
-      () => setMsg("Location was blocked. Search for your city instead."),
+      () => setMsg(t("Location was blocked. Search for your city instead.")),
     );
   };
 
@@ -737,14 +738,14 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
     <div>
       {cfg.place && (
         <p className="mb-3 text-sm">
-          Now showing: <strong>{cfg.place}</strong>
+          {t("Now showing:")} <strong>{cfg.place}</strong>
         </p>
       )}
-      <Field label="City">
+      <Field label={t("City")}>
         <div className="flex gap-2">
           <input
             className="input"
-            placeholder="e.g. Leuven"
+            placeholder={t("e.g. Leuven")}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && search()}
@@ -761,17 +762,17 @@ export function WeatherEditor({ widget }: { widget: Widget }) {
           onClick={() => {
             set({ lat: r.latitude, lon: r.longitude, place: r.name });
             setResults([]);
-            setMsg("Saved.");
+            setMsg(t("Saved."));
           }}
         >
           {r.name} <span className="text-muted">· {[r.admin1, r.country].filter(Boolean).join(", ")}</span>
         </button>
       ))}
       <button className="btn mt-2 text-sm" onClick={useLocation}>
-        <LocateFixed size={14} /> Use my location
+        <LocateFixed size={14} /> {t("Use my location")}
       </button>
       {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
-      <Field label="Unit">
+      <Field label={t("Unit")}>
         <div className="mt-1 flex gap-1">
           {(["c", "f"] as const).map((u) => (
             <button
@@ -800,7 +801,7 @@ export function EmbedWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit:
   if (!cfg.url) {
     return (
       <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
-        🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)
+        {t("🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)")}
       </button>
     );
   }
@@ -814,14 +815,14 @@ export function EmbedWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit:
     <div className="card overflow-hidden">
       {cfg.title && <div className="px-4 pt-3 text-sm font-semibold">{cfg.title}</div>}
       {youtube ? (
-        <VideoSlot id={widget.id} src={src} title={cfg.title || "YouTube video"} style={size} />
+        <VideoSlot id={widget.id} src={src} title={cfg.title || t("YouTube video")} style={size} />
       ) : spotify ? (
-        <VideoSlot id={widget.id} src={src} title={cfg.title || "Spotify"} style={size} kind="spotify" />
+        <VideoSlot id={widget.id} src={src} title={cfg.title || t("Spotify")} style={size} kind="spotify" />
       ) : (
         <iframe
           data-embed-frame
           src={src}
-          title={cfg.title || "Embedded page"}
+          title={cfg.title || t("Embedded page")}
           className="block w-full border-0"
           style={size}
           sandbox="allow-scripts allow-same-origin allow-popups allow-forms allow-presentation"
@@ -945,7 +946,7 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
   const youtube = isYoutubeEmbed(toEmbedUrl(cfg.url ?? ""));
   return (
     <div>
-      <Field label="Link">
+      <Field label={t("Link")}>
         <input
           className="input"
           placeholder="https://open.spotify.com/playlist/…"
@@ -955,24 +956,27 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
             const url = toEmbedUrl(e.target.value) || undefined;
             // A new YouTube link starts out fitted to the video; type a height to override it.
             if (url && url !== cfg.url && isYoutubeEmbed(url))
-              update("widgets", widget.id, { h: null, config: { ...cfg, url, height: undefined } } as unknown as Partial<Widget>);
+              update("widgets", widget.id, {
+                h: null,
+                config: { ...cfg, url, height: undefined },
+              } as unknown as Partial<Widget>);
             else set({ url });
           }}
         />
       </Field>
-      <WidgetTitle widget={widget} label="Title (optional)" />
+      <WidgetTitle widget={widget} label={t("Title (optional)")} />
       <div className="grid grid-cols-2 gap-2">
         <PixelField
-          label="Width (pixels)"
-          placeholder="Full width"
+          label={t("Width (pixels)")}
+          placeholder={t("Full width")}
           min={160}
           max={1000}
           value={widget.w}
           onChange={(w) => setSize({ w: w ?? null })}
         />
         <PixelField
-          label={youtube ? "Height (empty = 16:9)" : "Height (pixels)"}
-          placeholder={youtube ? "Fit video" : "300"}
+          label={youtube ? t("Height (empty = 16:9)") : t("Height (pixels)")}
+          placeholder={youtube ? t("Fit video") : "300"}
           min={60}
           max={1200}
           value={height}
@@ -980,10 +984,9 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
         />
       </div>
       <p className="text-xs text-muted">
-        Or drag the bottom-right corner of the widget to any size (hold Shift to keep 16:9); double-click the
-        corner to reset. Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted
-        automatically. Some sites (like Google or Toledo) don&apos;t allow being shown inside other pages; for those,
-        use a link button instead.
+        {t(
+          "Or drag the bottom-right corner of the widget to any size (hold Shift to keep 16:9); double-click the corner to reset. Spotify and YouTube links (videos, Shorts, live streams, playlists) are converted automatically. Some sites (like Google or Toledo) don't allow being shown inside other pages; for those, use a link button instead.",
+        )}
       </p>
     </div>
   );
@@ -995,9 +998,9 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
 
 /** Spotify's embed comes in three heights; each one shows more. */
 const SPOTIFY_STYLES: { id: "mini" | "compact" | "full"; label: string; hint: string; height: number }[] = [
-  { id: "mini", label: "Mini", hint: "One slim bar", height: 80 },
-  { id: "compact", label: "Compact", hint: "Cover and progress", height: 152 },
-  { id: "full", label: "Next up", hint: "Big cover and the song list", height: 352 },
+  { id: "mini", label: t("Mini"), hint: t("One slim bar"), height: 80 },
+  { id: "compact", label: t("Compact"), hint: t("Cover and progress"), height: 152 },
+  { id: "full", label: t("Next up"), hint: t("Big cover and the song list"), height: 352 },
 ];
 
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
@@ -1006,7 +1009,9 @@ export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdi
   if (!src) {
     return (
       <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
-        {cfg.url ? "That isn't a Spotify link. Click to fix it." : "🎵 Paste a Spotify link (playlist, album, song or podcast)"}
+        {cfg.url
+          ? t("That isn't a Spotify link. Click to fix it.")
+          : t("🎵 Paste a Spotify link (playlist, album, song or podcast)")}
       </button>
     );
   }
@@ -1015,7 +1020,7 @@ export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdi
   return (
     <div>
       {cfg.title && <div className="px-1 pb-1.5 text-sm font-semibold">{cfg.title}</div>}
-      <VideoSlot id={widget.id} src={src} title={cfg.title || "Spotify"} style={{ height }} kind="spotify" />
+      <VideoSlot id={widget.id} src={src} title={cfg.title || t("Spotify")} style={{ height }} kind="spotify" />
     </div>
   );
 }
@@ -1027,7 +1032,7 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
   const bad = !!cfg.url && !spotifyEmbed(cfg.url);
   return (
     <div>
-      <Field label="Spotify link">
+      <Field label={t("Spotify link")}>
         <input
           className="input"
           placeholder="https://open.spotify.com/playlist/…"
@@ -1035,8 +1040,8 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
           onChange={(e) => set({ url: e.target.value.trim() || undefined })}
         />
       </Field>
-      {bad && <p className="-mt-2 mb-3 text-xs text-danger">Use a link from Spotify: Share › Copy link.</p>}
-      <span className="mb-1 block text-xs font-medium text-muted">Style</span>
+      {bad && <p className="-mt-2 mb-3 text-xs text-danger">{t("Use a link from Spotify: Share › Copy link.")}</p>}
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Style")}</span>
       <div className="mb-3 grid grid-cols-3 gap-2">
         {SPOTIFY_STYLES.map((s) => (
           <button
@@ -1052,18 +1057,18 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
           </button>
         ))}
       </div>
-      <WidgetTitle widget={widget} label="Title (optional)" />
+      <WidgetTitle widget={widget} label={t("Title (optional)")} />
       <div className="grid grid-cols-2 gap-2">
         <PixelField
-          label="Width (pixels)"
-          placeholder="Full width"
+          label={t("Width (pixels)")}
+          placeholder={t("Full width")}
           min={160}
           max={1000}
           value={widget.w}
           onChange={(w) => update("widgets", widget.id, { w: w ?? null } as unknown as Partial<Widget>)}
         />
         <PixelField
-          label="Height (pixels)"
+          label={t("Height (pixels)")}
           placeholder={String(SPOTIFY_STYLES.find((s) => s.id === current)!.height)}
           min={60}
           max={1200}
@@ -1072,9 +1077,9 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
         />
       </div>
       <p className="text-xs text-muted">
-        Copy a link in Spotify with Share › Copy link. It plays whole songs when you&apos;re logged in to Spotify in
-        this browser (open.spotify.com), otherwise 30-second previews. It keeps playing when you switch pages. Next up
-        shows the songs of a playlist or album. Drag the widget&apos;s corner to resize it freely.
+        {t(
+          "Copy a link in Spotify with Share › Copy link. It plays whole songs when you're logged in to Spotify in this browser (open.spotify.com), otherwise 30-second previews. It keeps playing when you switch pages. Next up shows the songs of a playlist or album. Drag the widget's corner to resize it freely.",
+        )}
       </p>
     </div>
   );

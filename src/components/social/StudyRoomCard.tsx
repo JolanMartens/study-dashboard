@@ -22,6 +22,7 @@ import { RoomTaskPicker } from "./RoomTask";
 import { Popover } from "../ui";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
+import { t } from "@/lib/i18n";
 
 function Face({ p }: { p: { name: string; photoURL: string | null } }) {
   if (p.photoURL)
@@ -58,7 +59,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
     setMsg(null);
     const ok = await r.join(code);
     setBusy(false);
-    if (!ok) setMsg("No room with that code. Check it, or ask your friend for a new one.");
+    if (!ok) setMsg(t("No room with that code. Check it, or ask your friend for a new one."));
     else setCode("");
   };
 
@@ -72,7 +73,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
         >
           <Face p={f} />
           <span className="flex-1">
-            <b>{f.name}</b> invited you to <b>{f.room!.name}</b>
+            <b>{f.name}</b> {t("invited you to")} <b>{f.room!.name}</b>
           </span>
           <button
             className="btn btn-primary py-1 text-sm"
@@ -83,10 +84,10 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               if (r.code) await r.leave();
               const ok = await r.join(f.room!.code);
               setBusy(false);
-              if (!ok) setMsg("That room is closed already.");
+              if (!ok) setMsg(t("That room is closed already."));
             }}
           >
-            Join
+            {t("Join")}
           </button>
         </div>
       ))}
@@ -97,26 +98,27 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
     return (
       <section className="card mb-6 p-5">
         <h2 className="mb-1 flex items-center gap-2 font-semibold">
-          <Users size={16} /> Study room
+          <Users size={16} /> {t("Study room")}
         </h2>
         {inviteList}
         <p className="mb-4 text-sm text-muted">
-          Study together: everyone in the room shares one timer (Pomodoro or a free timer that counts up) and sees
-          who&apos;s there. Your study time is saved in your own stats.
+          {t(
+            "Study together: everyone in the room shares one timer (Pomodoro or a free timer that counts up) and sees who's there. Your study time is saved in your own stats.",
+          )}
         </p>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 text-sm font-medium">Start a room</div>
+            <div className="mb-2 text-sm font-medium">{t("Start a room")}</div>
             <input
               className="input mb-2"
-              placeholder="Name, e.g. Library crew"
+              placeholder={t("Name, e.g. Library crew")}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
             <ModeSwitch mode={mode} onChange={setMode} className="mb-2" />
             {mode === "free" ? (
               <p className="mb-2 text-xs text-muted">
-                Counts up until someone presses Stop. Everyone&apos;s time is saved then.
+                {t("Counts up until someone presses Stop. Everyone's time is saved then.")}
               </p>
             ) : (
               <div className="mb-2 flex items-center gap-2 text-sm">
@@ -129,7 +131,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                     value={focus}
                     onChange={(e) => setFocus(Number(e.target.value) || 1)}
                   />
-                  min focus
+                  {t("min focus")}
                 </label>
                 <label className="flex items-center gap-1">
                   <input
@@ -140,7 +142,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                     value={brk}
                     onChange={(e) => setBrk(Number(e.target.value) || 1)}
                   />
-                  min break
+                  {t("min break")}
                 </label>
               </div>
             )}
@@ -153,26 +155,26 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                 try {
                   await r.create(name, Math.min(180, Math.max(1, focus)), Math.min(60, Math.max(1, brk)), mode);
                 } catch (e) {
-                  setMsg(e instanceof Error ? e.message : "Could not create the room.");
+                  setMsg(e instanceof Error ? e.message : t("Could not create the room."));
                 } finally {
                   setBusy(false);
                 }
               }}
             >
-              Start a room
+              {t("Start a room")}
             </button>
           </div>
           <div className="rounded-lg border border-line p-3">
-            <div className="mb-2 text-sm font-medium">Join a friend&apos;s room</div>
+            <div className="mb-2 text-sm font-medium">{t("Join a friend's room")}</div>
             <input
               className="input mb-2 font-mono uppercase"
-              placeholder="Room code"
+              placeholder={t("Room code")}
               value={code}
               onChange={(e) => setCode(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && doJoin()}
             />
             <button className="btn w-full justify-center" disabled={!code.trim() || busy} onClick={doJoin}>
-              Join
+              {t("Join")}
             </button>
           </div>
         </div>
@@ -185,9 +187,9 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
     return (
       <section className="card mb-6 flex items-center gap-3 p-5 text-sm">
         <Users size={16} />
-        <span className="flex-1 text-muted">{r.error ?? "Joining the room…"}</span>
+        <span className="flex-1 text-muted">{r.error ?? t("Joining the room…")}</span>
         <button className="btn" onClick={() => r.leave()}>
-          <DoorOpen size={14} /> Leave
+          <DoorOpen size={14} /> {t("Leave")}
         </button>
       </section>
     );
@@ -202,16 +204,20 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
         <h2 className="flex items-center gap-2 font-semibold">
           <Users size={16} /> {room.name}
         </h2>
-        {!free && <span className="text-xs text-muted">round {room.round + (room.phase === "focus" ? 1 : 0)}</span>}
+        {!free && (
+          <span className="text-xs text-muted">
+            {t("round {v}", { v: room.round + (room.phase === "focus" ? 1 : 0) })}
+          </span>
+        )}
         <ModeSwitch mode={r.mode} onChange={r.setMode} small />
         <div className="ml-auto flex items-center gap-1">
-          <span className="text-xs text-muted">Code</span>
+          <span className="text-xs text-muted">{t("Code")}</span>
           <code className="rounded bg-hover px-1.5 py-0.5 font-mono text-sm font-semibold tracking-wider">
             {r.code}
           </code>
           <button
             className="icon-btn"
-            title="Copy the code"
+            title={t("Copy the code")}
             onClick={() => {
               navigator.clipboard?.writeText(r.code!);
               setCopied(true);
@@ -225,7 +231,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               align="right"
               width={230}
               trigger={({ toggle }) => (
-                <button className="icon-btn" title="Timer lengths" onClick={toggle}>
+                <button className="icon-btn" title={t("Timer lengths")} onClick={toggle}>
                   <Settings2 size={14} />
                 </button>
               )}
@@ -233,7 +239,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               {() => (
                 <div className="space-y-2 p-3 text-sm">
                   <label className="flex items-center justify-between gap-2">
-                    Focus (min)
+                    {t("Focus (min)")}
                     <input
                       type="number"
                       className="input w-20 py-1"
@@ -244,7 +250,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                     />
                   </label>
                   <label className="flex items-center justify-between gap-2">
-                    Break (min)
+                    {t("Break (min)")}
                     <input
                       type="number"
                       className="input w-20 py-1"
@@ -254,13 +260,13 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                       onBlur={(e) => r.setLengths(room.focus, Number(e.target.value) || room.brk)}
                     />
                   </label>
-                  <p className="text-xs text-muted">Changes apply to everyone in the room.</p>
+                  <p className="text-xs text-muted">{t("Changes apply to everyone in the room.")}</p>
                 </div>
               )}
             </Popover>
           )}
           <button className="btn py-1 text-sm" onClick={() => r.leave()}>
-            <DoorOpen size={14} /> Leave
+            <DoorOpen size={14} /> {t("Leave")}
           </button>
         </div>
       </div>
@@ -272,8 +278,12 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           <RoomStatus />
           <div className="mb-4 flex flex-wrap gap-2">
             <RoomButtons />
-            <button className="btn" onClick={() => setBig(true)} title="Show the room timer big, on the whole screen">
-              <Maximize2 size={14} /> Focus mode
+            <button
+              className="btn"
+              onClick={() => setBig(true)}
+              title={t("Show the room timer big, on the whole screen")}
+            >
+              <Maximize2 size={14} /> {t("Focus mode")}
             </button>
           </div>
           <RoomTaskPicker />
@@ -283,12 +293,13 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
       {friends.length > 0 && (
         <div className="mt-4 border-t border-line pt-3">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
-            <Send size={12} /> Invite friends
+            <Send size={12} /> {t("Invite friends")}
           </div>
           {!sharing ? (
             <p className="text-xs text-muted">
-              Turn on &quot;Share my progress with friends&quot; above to invite friends with one click. Or send them
-              the code.
+              {t(
+                'Turn on "Share my progress with friends" above to invite friends with one click. Or send them the code.',
+              )}
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -303,7 +314,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                       className={`flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-0.5 text-xs ${
                         sent ? "border-accent bg-hover" : "border-line hover:bg-hover"
                       }`}
-                      title={sent ? "Invited. Click to take the invite back" : `Invite ${f.name}`}
+                      title={sent ? t("Invited. Click to take the invite back") : t("Invite {name}", { name: f.name })}
                       onClick={() => {
                         const to = inv?.to ?? [];
                         setProfile({
@@ -316,7 +327,11 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                       }}
                     >
                       <Face p={f} /> {f.name}
-                      {sent ? <Check size={12} className="text-accent" /> : <span className="text-muted">Invite</span>}
+                      {sent ? (
+                        <Check size={12} className="text-accent" />
+                      ) : (
+                        <span className="text-muted">{t("Invite")}</span>
+                      )}
                     </button>
                   );
                 })}
@@ -324,7 +339,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           )}
           {sharing && (
             <p className="mt-2 text-xs text-muted">
-              They see the invite on their Friends page within a minute and can join with one click.
+              {t("They see the invite on their Friends page within a minute and can join with one click.")}
             </p>
           )}
         </div>
@@ -351,7 +366,7 @@ function ModeSwitch({
       {(
         [
           ["pomodoro", "Pomodoro"],
-          ["free", "Free timer"],
+          ["free", t("Free timer")],
         ] as const
       ).map(([id, label]) => (
         <button
@@ -360,7 +375,7 @@ function ModeSwitch({
           aria-selected={mode === id}
           onClick={() => onChange(id)}
           className={`flex-1 rounded-md px-2.5 py-0.5 ${mode === id ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-text"}`}
-          title={id === "free" ? "A shared stopwatch that counts up" : "Focus and break blocks"}
+          title={id === "free" ? t("A shared stopwatch that counts up") : t("Focus and break blocks")}
         >
           {label}
         </button>
@@ -382,22 +397,22 @@ function RoomStatus({ center = false }: { center?: boolean }) {
           color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
         }}
       >
-        {free ? "Free timer" : room.phase === "focus" ? "Focus" : "Break"}
-        {!free && center && ` · round ${room.round + (room.phase === "focus" ? 1 : 0)}`}
-        {!r.running && (free ? (r.elapsed ? " · paused" : "") : " · paused")}
+        {free ? t("Free timer") : room.phase === "focus" ? t("Focus") : t("Break")}
+        {!free && center && t(" · round {v}", { v: room.round + (room.phase === "focus" ? 1 : 0) })}
+        {!r.running && (free ? (r.elapsed ? t(" · paused") : "") : t(" · paused"))}
       </div>
       <p className="mb-3 text-sm text-muted">
         {free
           ? r.running
-            ? "Counting up. Press Stop when you're done: everyone's time is saved."
+            ? t("Counting up. Press Stop when you're done: everyone's time is saved.")
             : r.elapsed
-              ? "Paused. Start again, or Stop to save the time."
-              : "Press start when everyone is ready. It counts up until someone stops it."
+              ? t("Paused. Start again, or Stop to save the time.")
+              : t("Press start when everyone is ready. It counts up until someone stops it.")
           : room.phase === "focus"
             ? r.running
-              ? "Heads down. The break starts by itself."
-              : "Press start when everyone is ready."
-            : "Stretch, drink some water. Focus waits for someone to press start."}
+              ? t("Heads down. The break starts by itself.")
+              : t("Press start when everyone is ready.")
+            : t("Stretch, drink some water. Focus waits for someone to press start.")}
       </p>
     </div>
   );
@@ -414,11 +429,11 @@ function RoomButtons({ big = false }: { big?: boolean }) {
     <>
       {r.running ? (
         <button className={`btn ${cls}`} onClick={r.pause}>
-          <Pause size={icon} /> Pause
+          <Pause size={icon} /> {t("Pause")}
         </button>
       ) : (
         <button className={`btn btn-primary ${cls}`} onClick={r.start}>
-          <Play size={icon} /> Start
+          <Play size={icon} /> {t("Start")}
         </button>
       )}
       {free ? (
@@ -426,17 +441,17 @@ function RoomButtons({ big = false }: { big?: boolean }) {
           className={`btn ${cls}`}
           onClick={r.stop}
           disabled={!r.elapsed}
-          title="Save everyone's time and start again from 0:00"
+          title={t("Save everyone's time and start again from 0:00")}
         >
-          <Square size={icon - 1} /> Stop &amp; save
+          <Square size={icon - 1} /> {t("Stop & save")}
         </button>
       ) : (
         <button
           className={`btn ${cls}`}
           onClick={r.skip}
-          title={room.phase === "focus" ? "Go to the break" : "Back to focus"}
+          title={room.phase === "focus" ? t("Go to the break") : t("Back to focus")}
         >
-          <SkipForward size={icon} /> Skip
+          <SkipForward size={icon} /> {t("Skip")}
         </button>
       )}
     </>
@@ -447,7 +462,7 @@ function HereNow({ center = false }: { center?: boolean }) {
   const r = useRoom();
   return (
     <div className={`flex flex-wrap items-center gap-2 ${center ? "justify-center" : ""}`}>
-      <span className="text-xs text-muted">Here now ({r.here.length})</span>
+      <span className="text-xs text-muted">{t("Here now ({length})", { length: r.here.length })}</span>
       {r.here.map((m) => (
         <span key={m.uid} className="flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs">
           <Face p={m} /> {m.name}
@@ -496,14 +511,14 @@ function RoomBigScreen({ onClose }: { onClose: () => void }) {
     <div
       className="fixed inset-0 z-50 overflow-y-auto bg-bg text-text"
       role="dialog"
-      aria-label="Study room focus mode"
+      aria-label={t("Study room focus mode")}
     >
       <div className="absolute right-4 top-4 flex gap-1">
         {/* iPhones have no full screen for web pages */}
         {fullscreenSupported && (
           <button
             className="btn"
-            title="Full screen"
+            title={t("Full screen")}
             onClick={() =>
               document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
             }
@@ -511,8 +526,8 @@ function RoomBigScreen({ onClose }: { onClose: () => void }) {
             <Expand size={15} />
           </button>
         )}
-        <button className="btn" onClick={onClose} title="Leave focus mode (Esc)">
-          <X size={15} /> Exit
+        <button className="btn" onClick={onClose} title={t("Leave focus mode (Esc)")}>
+          <X size={15} /> {t("Exit")}
         </button>
       </div>
 

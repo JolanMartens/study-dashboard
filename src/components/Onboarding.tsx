@@ -7,6 +7,7 @@ import { useData } from "@/lib/data";
 import { START_TOUR_EVENT, TEMPLATES, type Template } from "@/lib/templates";
 import type { Widget } from "@/lib/types";
 import { StackedLogo } from "./Logo";
+import { t } from "@/lib/i18n";
 
 /** Replaces the dashboard widgets and layout with a starter template. */
 export function useApplyTemplate() {
@@ -72,93 +73,111 @@ const STEPS: Step[] = [
   {
     target: "nav-/",
     path: "/",
-    title: "Your dashboard",
-    text: "Tasks at the top, your course cards with chapters below, and widgets on the side.",
+    title: t("Your dashboard"),
+    text: t("Tasks at the top, your course cards with chapters below, and widgets on the side."),
   },
   {
     target: "add-widget",
     path: "/",
-    title: "Widgets",
-    text: "Add a focus timer, habits, today's plan and more. Drag a widget by its grip to move it, or its corner to resize.",
+    title: t("Widgets"),
+    text: t(
+      "Add a focus timer, habits, today's plan and more. Drag a widget by its grip to move it, or its corner to resize.",
+    ),
   },
   {
     target: "nav-/day",
     path: "/day",
-    title: "My Day",
-    text: "Your day on one page. Let's have a quick look around.",
+    title: t("My Day"),
+    text: t("Your day on one page. Let's have a quick look around."),
   },
   {
     target: "day-progress",
     path: "/day",
-    title: "Today's progress",
-    text: "Fills up as you tick things off. Pick how it looks in My Day settings: segments, liquid, or an animal pulling the bar.",
+    title: t("Today's progress"),
+    text: t(
+      "Fills up as you tick things off. Pick how it looks in My Day settings: segments, liquid, or an animal pulling the bar.",
+    ),
   },
   {
     target: "day-list",
     path: "/day",
-    title: "One checklist",
-    text: "Everything for today in one list: what you planned, your exam plan and tasks that are due soon. Tick an item when it's done, or hover it to move it to tomorrow.",
+    title: t("One checklist"),
+    text: t(
+      "Everything for today in one list: what you planned, your exam plan and tasks that are due soon. Tick an item when it's done, or hover it to move it to tomorrow.",
+    ),
   },
   {
     target: "day-tabs",
     path: "/day",
-    title: "Plan your week",
-    text: "Open Planner to fill each day, split into parts like morning and afternoon. Drag tasks and lessons from the To plan panel onto a day.",
+    title: t("Plan your week"),
+    text: t(
+      "Open Planner to fill each day, split into parts like morning and afternoon. Drag tasks and lessons from the To plan panel onto a day.",
+    ),
   },
   {
     target: "day-settings",
     path: "/day",
-    title: "My Day settings",
-    text: "Choose when tasks show up, whether unfinished blocks move to today, the progress style, and if My Day has its own widgets.",
+    title: t("My Day settings"),
+    text: t(
+      "Choose when tasks show up, whether unfinished blocks move to today, the progress style, and if My Day has its own widgets.",
+    ),
   },
   {
     target: "nav-/courses",
     path: "/courses",
-    title: "Courses",
-    text: "Every course of the year, grouped by semester. This is where you set them up.",
+    title: t("Courses"),
+    text: t("Every course of the year, grouped by semester. This is where you set them up."),
   },
   {
     target: "add-course",
     path: "/courses",
-    title: "Add a course",
-    text: "Give it a name, icon and color, then paste its chapters (and lessons) one per line. Click a chapter's label later to move it forward.",
+    title: t("Add a course"),
+    text: t(
+      "Give it a name, icon and color, then paste its chapters (and lessons) one per line. Click a chapter's label later to move it forward.",
+    ),
   },
   {
     target: "import-courses",
     path: "/courses",
-    title: "Or import them",
-    text: "Paste your whole course list at once, or a friend's share code to get their course with its chapters and lessons.",
+    title: t("Or import them"),
+    text: t(
+      "Paste your whole course list at once, or a friend's share code to get their course with its chapters and lessons.",
+    ),
   },
   {
     path: "/courses",
-    title: "Lessons too?",
-    text: "Chapters are what you plan for exams. Lessons are for keeping up during the year: tick each one off after class. You can change this any time in Settings, or for one course when you edit it.",
+    title: t("Lessons too?"),
+    text: t(
+      "Chapters are what you plan for exams. Lessons are for keeping up during the year: tick each one off after class. You can change this any time in Settings, or for one course when you edit it.",
+    ),
     extra: "lessons",
   },
   {
     target: "nav-/timetable",
-    title: "Timetable",
-    text: "Your weekly classes. Paste a TimeEdit (or any iCal) link and it stays up to date by itself.",
+    title: t("Timetable"),
+    text: t("Your weekly classes. Paste a TimeEdit (or any iCal) link and it stays up to date by itself."),
   },
   {
     target: "nav-/exams",
-    title: "Exams",
-    text: "Add your exams and plan which chapters to study each day. Auto-fill can do it for you.",
+    title: t("Exams"),
+    text: t("Add your exams and plan which chapters to study each day. Auto-fill can do it for you."),
   },
   {
     target: "nav-/friends",
-    title: "Friends",
-    text: "Add friends, compare study time, or open a study room and focus together.",
+    title: t("Friends"),
+    text: t("Add friends, compare study time, or open a study room and focus together."),
   },
   {
     target: "search",
-    title: "Search or run anything",
-    text: "Press Ctrl+K to jump anywhere or run a command. Press ? to see every keyboard shortcut.",
+    title: t("Search or run anything"),
+    text: t("Press Ctrl+K to jump anywhere or run a command. Press ? to see every keyboard shortcut."),
   },
   {
     target: "nav-/settings",
-    title: "Make it yours",
-    text: "Themes, fonts, layout presets, and your data (download or delete) are in Settings. You can restart this tour there.",
+    title: t("Make it yours"),
+    text: t(
+      "Themes, fonts, layout presets, and your data (download or delete) are in Settings. You can restart this tour there.",
+    ),
   },
 ];
 
@@ -174,8 +193,8 @@ function LessonsChoice() {
     <div className="mb-4 grid grid-cols-2 gap-2">
       {(
         [
-          [false, "Chapters only"],
-          [true, "Lessons in all courses"],
+          [false, t("Chapters only")],
+          [true, t("Lessons in all courses")],
         ] as const
       ).map(([v, label]) => (
         <button
@@ -307,7 +326,7 @@ function Tour({ onDone }: { onDone: () => void }) {
           <span className="text-xs text-muted tabular-nums">
             {i + 1} / {STEPS.length}
           </span>
-          <button className="icon-btn ml-auto h-6 w-6" onClick={onDone} aria-label="End the tour">
+          <button className="icon-btn ml-auto h-6 w-6" onClick={onDone} aria-label={t("End the tour")}>
             <X size={14} />
           </button>
         </div>
@@ -316,21 +335,21 @@ function Tour({ onDone }: { onDone: () => void }) {
         {step.extra === "lessons" && <LessonsChoice />}
         <div className="flex items-center gap-2">
           <button className="text-sm text-muted hover:text-text" onClick={onDone}>
-            Skip tour
+            {t("Skip tour")}
           </button>
           <span className="flex-1" />
           {i > 0 && (
             <button className="btn py-1 text-sm" onClick={back}>
-              <ArrowLeft size={13} /> Back
+              <ArrowLeft size={13} /> {t("Back")}
             </button>
           )}
           <button className="btn btn-primary py-1 text-sm" onClick={next}>
             {i + 1 < STEPS.length ? (
               <>
-                Next <ArrowRight size={13} />
+                {t("Next")} <ArrowRight size={13} />
               </>
             ) : (
-              "Done"
+              t("Done")
             )}
           </button>
         </div>
@@ -380,14 +399,16 @@ export function Onboarding() {
           <div
             className="w-full max-w-xl rounded-2xl border border-line bg-surface p-6 shadow-2xl"
             role="dialog"
-            aria-label="Welcome"
+            aria-label={t("Welcome")}
           >
             <div className="mb-4 flex justify-center">
               <StackedLogo width={150} />
             </div>
-            <h2 className="mb-1 text-center text-xl font-semibold">Welcome{firstName ? `, ${firstName}` : ""}!</h2>
+            <h2 className="mb-1 text-center text-xl font-semibold">
+              {t("Welcome{v}!", { v: firstName ? `, ${firstName}` : "" })}
+            </h2>
             <p className="mb-5 text-center text-sm text-muted">
-              Pick a starting layout for your dashboard. You can change everything later.
+              {t("Pick a starting layout for your dashboard. You can change everything later.")}
             </p>
             <TemplatePicker value={pick} onChange={setPick} />
             <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -395,14 +416,14 @@ export function Onboarding() {
                 className="text-sm text-muted hover:text-text"
                 onClick={() => setProfile({ onboarding_pending: false })}
               >
-                Skip
+                {t("Skip")}
               </button>
               <span className="flex-1" />
               <button className="btn" onClick={() => finish(false)}>
-                Use this layout
+                {t("Use this layout")}
               </button>
               <button className="btn btn-primary" onClick={() => finish(true)}>
-                Use it and show me around <ArrowRight size={14} />
+                {t("Use it and show me around")} <ArrowRight size={14} />
               </button>
             </div>
           </div>

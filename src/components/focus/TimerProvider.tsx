@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useData } from "@/lib/data";
 import type { SessionLink, WidgetConfigs } from "@/lib/types";
 import { useSaveSession } from "./SessionReview";
+import { t } from "@/lib/i18n";
 
 /**
  * The focus (Pomodoro) timer lives here, above every page, so the widget,
@@ -23,9 +24,9 @@ export interface TimerState {
   link?: SessionLink | null;
 }
 export const PHASE_LABEL: Record<Phase, string> = {
-  focus: "Focus",
-  short: "Short break",
-  long: "Long break",
+  focus: t("Focus"),
+  short: t("Short break"),
+  long: t("Long break"),
 };
 const STORE = "pomodoro-state";
 export const TOGGLE_TIMER_EVENT = "pomodoro:toggle";
@@ -241,11 +242,11 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           new Notification(
             s.phase === "focus"
               ? xmas
-                ? "Focus done 🎄 Grab a cookie and take a break!"
-                : "Focus done. Take a break!"
+                ? t("Focus done 🎄 Grab a cookie and take a break!")
+                : t("Focus done. Take a break!")
               : xmas
-                ? "Break's over ⛄ Back to it!"
-                : "Break's over. Back to it!",
+                ? t("Break's over ⛄ Back to it!")
+                : t("Break's over. Back to it!"),
           );
         }
         setState(finishPhase(s, true));
@@ -537,7 +538,7 @@ export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; strok
       viewBox={`0 0 ${size} ${size}`}
       className="shrink-0"
       role="img"
-      aria-label={`${h} hours ${m} minutes`}
+      aria-label={t("{h} hours {m} minutes", { h: h, m: m })}
     >
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle

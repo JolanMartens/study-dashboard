@@ -3,9 +3,18 @@
 import { useState } from "react";
 import { avgEfficiency, efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { Session } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const WEEKDAYS_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAYS = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
+const WEEKDAYS_LONG = [
+  t("Monday"),
+  t("Tuesday"),
+  t("Wednesday"),
+  t("Thursday"),
+  t("Friday"),
+  t("Saturday"),
+  t("Sunday"),
+];
 /** Hours or weekdays with less rated time than this are left out of "best" and "worst". */
 const MIN_MINUTES = 30;
 
@@ -45,7 +54,7 @@ function effByWeekday(sessions: Session[]): Bucket[] {
 }
 
 const partOfDay = (h: number) =>
-  h < 6 ? "at night" : h < 12 ? "in the morning" : h < 18 ? "in the afternoon" : "in the evening";
+  h < 6 ? t("at night") : h < 12 ? t("in the morning") : h < 18 ? t("in the afternoon") : t("in the evening");
 
 /**
  * Your own efficiency ratings (from the window after a session) on the Stats page: the average,
@@ -57,11 +66,11 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
   if (!rated.length)
     return (
       <div className="card mt-6 p-5">
-        <h2 className="mb-1 font-semibold">Study efficiency</h2>
+        <h2 className="mb-1 font-semibold">{t("Study efficiency")}</h2>
         <p className="text-sm text-muted">
-          Rate how well a session went in the window that opens when a focus block or the stopwatch ends. Your ratings
-          show up here: when you study best, and how much of your time was really effective. Turn it on or off in
-          Settings &gt; Timer.
+          {t(
+            "Rate how well a session went in the window that opens when a focus block or the stopwatch ends. Your ratings show up here: when you study best, and how much of your time was really effective. Turn it on or off in Settings > Timer.",
+          )}
         </p>
       </div>
     );
@@ -79,12 +88,22 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
   let insight: string | null = null;
   if (mode === "hour" && best && worst && best.i !== worst.i) {
     const most = allMinutes.indexOf(Math.max(...allMinutes));
-    insight = `You're most efficient around ${label(best.i)} (${Math.round(best.eff!)}%) and least around ${label(worst.i)} (${Math.round(worst.eff!)}%).`;
+    insight = t("You're most efficient around {label} ({v}%) and least around {label2} ({v2}%).", {
+      label: label(best.i),
+      v: Math.round(best.eff!),
+      label2: label(worst.i),
+      v2: Math.round(worst.eff!),
+    });
     const atMost = buckets[most];
     if (atMost?.eff != null && atMost.eff < avg - 8)
       insight += ` You study the most ${partOfDay(most)}, but your efficiency is lower then.`;
   } else if (mode === "day" && best && worst && best.i !== worst.i) {
-    insight = `${WEEKDAYS_LONG[best.i]} is your most efficient day (${Math.round(best.eff!)}%), ${WEEKDAYS_LONG[worst.i]} the least (${Math.round(worst.eff!)}%).`;
+    insight = t("{v} is your most efficient day ({v2}%), {v3} the least ({v4}%).", {
+      v: WEEKDAYS_LONG[best.i],
+      v2: Math.round(best.eff!),
+      v3: WEEKDAYS_LONG[worst.i],
+      v4: Math.round(worst.eff!),
+    });
   }
 
   const shown =
@@ -95,7 +114,7 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
   return (
     <div className="card mt-6 p-5">
       <div className="mb-1 flex flex-wrap items-center gap-2">
-        <h2 className="font-semibold">Study efficiency</h2>
+        <h2 className="font-semibold">{t("Study efficiency")}</h2>
         <div className="ml-auto flex rounded-md border border-line p-0.5">
           {(["hour", "day"] as const).map((m) => (
             <button
@@ -103,35 +122,37 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
               onClick={() => setMode(m)}
               className={`rounded px-2.5 py-1 text-sm ${mode === m ? "bg-hover font-medium" : "text-muted"}`}
             >
-              {m === "hour" ? "By hour" : "By weekday"}
+              {m === "hour" ? t("By hour") : t("By weekday")}
             </button>
           ))}
         </div>
       </div>
       <p className="mb-4 text-sm text-muted">
-        {insight ?? "Your own ratings after each session. Rate a few more to see when you study best."}
+        {insight ?? t("Your own ratings after each session. Rate a few more to see when you study best.")}
       </p>
 
       <div className="mb-5 grid grid-cols-3 gap-3">
         <div className="rounded-lg border border-line p-3">
-          <div className="text-xs text-muted">Average</div>
+          <div className="text-xs text-muted">{t("Average")}</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums" style={{ color: efficiencyColor(avg) }}>
             {Math.round(avg)}%
           </div>
         </div>
         <div className="rounded-lg border border-line p-3">
-          <div className="text-xs text-muted">Effective time</div>
+          <div className="text-xs text-muted">{t("Effective time")}</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums">{formatMinutes(effective)}</div>
-          <div className="text-xs text-muted">of {formatMinutes(ratedMin)} rated</div>
+          <div className="text-xs text-muted">
+            {t("of {formatMinutes} rated", { formatMinutes: formatMinutes(ratedMin) })}
+          </div>
         </div>
         <div className="rounded-lg border border-line p-3">
-          <div className="text-xs text-muted">Rated sessions</div>
+          <div className="text-xs text-muted">{t("Rated sessions")}</div>
           <div className="mt-1 text-2xl font-semibold tabular-nums">{rated.length}</div>
-          <div className="text-xs text-muted">of {sessions.length}</div>
+          <div className="text-xs text-muted">{t("of {length}", { length: sessions.length })}</div>
         </div>
       </div>
 
-      <div className="flex h-32 items-end gap-[3px]" role="img" aria-label="Average efficiency per period">
+      <div className="flex h-32 items-end gap-[3px]" role="img" aria-label={t("Average efficiency per period")}>
         {shown.map((b) => (
           <div key={b.i} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
             {b.eff != null ? (
@@ -149,7 +170,12 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
             <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs shadow-md group-hover:block">
               <div className="font-medium">{mode === "hour" ? `${b.i}:00 – ${b.i + 1}:00` : WEEKDAYS_LONG[b.i]}</div>
               <div className="text-muted">
-                {b.eff != null ? `${Math.round(b.eff)}% over ${formatMinutes(b.minutes)}` : "Nothing rated"}
+                {b.eff != null
+                  ? t("{round}% over {formatMinutes}", {
+                      round: Math.round(b.eff),
+                      formatMinutes: formatMinutes(b.minutes),
+                    })
+                  : t("Nothing rated")}
               </div>
             </div>
           </div>
@@ -162,7 +188,9 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
           </span>
         ))}
       </div>
-      <p className="mt-2 text-xs text-muted">Faded bars have less than {MIN_MINUTES} minutes rated.</p>
+      <p className="mt-2 text-xs text-muted">
+        {t("Faded bars have less than {MIN_MINUTES} minutes rated.", { MIN_MINUTES: MIN_MINUTES })}
+      </p>
     </div>
   );
 }

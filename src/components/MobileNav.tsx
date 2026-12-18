@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Search, X, type LucideIcon } from "lucide-react";
 import { OPEN_PALETTE_EVENT } from "./CommandPalette";
+import { t } from "@/lib/i18n";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -41,7 +42,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
   return (
     <>
       <nav
-        aria-label="Main"
+        aria-label={t("Main")}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur print:hidden md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
@@ -73,7 +74,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
             <span className={`rounded-full px-3 py-0.5 ${moreActive ? "bg-hover" : ""}`}>
               <MoreHorizontal size={20} />
             </span>
-            <span>More</span>
+            <span>{t("More")}</span>
           </button>
         </div>
       </nav>
@@ -86,8 +87,8 @@ export function MobileNav({ items }: { items: NavItem[] }) {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-2 flex items-center justify-between px-1">
-                <span className="text-sm font-semibold">More</span>
-                <button className="icon-btn" onClick={() => setMore(false)} aria-label="Close">
+                <span className="text-sm font-semibold">{t("More")}</span>
+                <button className="icon-btn" onClick={() => setMore(false)} aria-label={t("Close")}>
                   <X size={18} />
                 </button>
               </div>
@@ -116,7 +117,7 @@ export function MobileNav({ items }: { items: NavItem[] }) {
                   window.dispatchEvent(new Event(OPEN_PALETTE_EVENT));
                 }}
               >
-                <Search size={15} /> Search or run a command
+                <Search size={15} /> {t("Search or run a command")}
               </button>
             </div>
           </div>,

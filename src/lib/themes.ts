@@ -1,20 +1,21 @@
+import { t } from "@/lib/i18n";
 // Every theme listed here must have a matching block in src/app/themes.css.
 export const THEMES = [
-  { id: "light", name: "Light", mode: "light" },
-  { id: "dark", name: "Dark", mode: "dark" },
-  { id: "paper", name: "Paper", mode: "light" },
-  { id: "arcade", name: "Arcade", mode: "light" },
-  { id: "neon", name: "Neon", mode: "dark" },
-  { id: "ocean", name: "Ocean", mode: "light" },
-  { id: "forest", name: "Forest", mode: "light" },
-  { id: "bordeaux", name: "Bordeaux", mode: "light" },
-  { id: "wine", name: "Wine", mode: "dark" },
+  { id: "light", name: t("Light"), mode: "light" },
+  { id: "dark", name: t("Dark"), mode: "dark" },
+  { id: "paper", name: t("Paper"), mode: "light" },
+  { id: "arcade", name: t("Arcade"), mode: "light" },
+  { id: "neon", name: t("Neon"), mode: "dark" },
+  { id: "ocean", name: t("Ocean"), mode: "light" },
+  { id: "forest", name: t("Forest"), mode: "light" },
+  { id: "bordeaux", name: t("Bordeaux"), mode: "light" },
+  { id: "wine", name: t("Wine"), mode: "dark" },
   { id: "rose", name: "Rosé", mode: "light" },
   // Christmas: green (pine) and red (candy cane), each light and dark. Ids stay as they were so saved choices keep working.
-  { id: "christmas", name: "Christmas Pine", mode: "light" },
-  { id: "christmas-night", name: "Christmas Eve", mode: "dark" },
-  { id: "christmas-red", name: "Candy Cane", mode: "light" },
-  { id: "christmas-red-night", name: "Christmas Fireside", mode: "dark" },
+  { id: "christmas", name: t("Christmas Pine"), mode: "light" },
+  { id: "christmas-night", name: t("Christmas Eve"), mode: "dark" },
+  { id: "christmas-red", name: t("Candy Cane"), mode: "light" },
+  { id: "christmas-red-night", name: t("Christmas Fireside"), mode: "dark" },
 ] as const;
 
 export type ThemeId = (typeof THEMES)[number]["id"];
@@ -31,12 +32,12 @@ export function applyTheme(id: string) {
 export const FONTS = [
   {
     id: "default",
-    name: "Default",
+    name: t("Default"),
     sample: "Ag",
     css: "ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif",
   },
-  { id: "serif", name: "Serif", sample: "Ag", css: "Lyon-Text, Georgia, ui-serif, serif" },
-  { id: "mono", name: "Mono", sample: "Ag", css: "iawriter-mono, Nitti, Menlo, Courier, monospace" },
+  { id: "serif", name: t("Serif"), sample: "Ag", css: "Lyon-Text, Georgia, ui-serif, serif" },
+  { id: "mono", name: t("Mono"), sample: "Ag", css: "iawriter-mono, Nitti, Menlo, Courier, monospace" },
 ] as const;
 
 export function applyFont(id: string) {

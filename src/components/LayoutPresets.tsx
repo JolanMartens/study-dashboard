@@ -6,6 +6,7 @@ import { useData } from "@/lib/data";
 import { confirmDelete, askConfirm } from "./Dialogs";
 import { InlineEdit } from "./ui";
 import { PRESET_PROFILE_KEYS, type LayoutPreset, type Profile, type Widget } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -43,7 +44,7 @@ export function useLayoutPresets() {
 
   const save = useCallback(
     (name: string) => {
-      const p = snapshot(newId(), name.trim() || "My layout");
+      const p = snapshot(newId(), name.trim() || t("My layout"));
       setProfile({ layout_presets: [...presets, p], layout_preset_active: p.id });
       return p;
     },
@@ -136,13 +137,15 @@ export function LayoutPresetList() {
                   className="text-sm font-medium"
                 />
                 <div className="text-xs text-muted">
-                  {p.widgets.filter((w) => w.zone !== "day").length} dashboard widgets ·{" "}
-                  {p.widgets.filter((w) => w.zone === "day").length} on My Day
+                  {t("{length} dashboard widgets · {length2} on My Day", {
+                    length: p.widgets.filter((w) => w.zone !== "day").length,
+                    length2: p.widgets.filter((w) => w.zone === "day").length,
+                  })}
                 </div>
               </div>
               {flash === p.id && <Check size={14} className="text-accent" />}
               {active === p.id ? (
-                <span className="rounded-full bg-hover px-2 py-0.5 text-xs text-muted">In use</span>
+                <span className="rounded-full bg-hover px-2 py-0.5 text-xs text-muted">{t("In use")}</span>
               ) : (
                 <button
                   className="btn py-1 text-sm"
@@ -151,18 +154,18 @@ export function LayoutPresetList() {
                     done(p.id);
                   }}
                 >
-                  Switch
+                  {t("Switch")}
                 </button>
               )}
               <button
                 className="icon-btn"
-                title="Save what's on screen now into this preset"
-                aria-label={`Update ${p.name}`}
+                title={t("Save what's on screen now into this preset")}
+                aria-label={t("Update {name}", { name: p.name })}
                 onClick={async () => {
                   if (
-                    await askConfirm(`Update “${p.name}”?`, {
-                      body: "It will remember your dashboard and My Day exactly as they are now.",
-                      ok: "Update",
+                    await askConfirm(t("Update “{name}”?", { name: p.name }), {
+                      body: t("It will remember your dashboard and My Day exactly as they are now."),
+                      ok: t("Update"),
                     })
                   ) {
                     overwrite(p.id);
@@ -174,8 +177,8 @@ export function LayoutPresetList() {
               </button>
               <button
                 className="icon-btn"
-                title="Delete preset"
-                aria-label={`Delete ${p.name}`}
+                title={t("Delete preset")}
+                aria-label={t("Delete {name}", { name: p.name })}
                 onClick={async () => (await confirmDelete(`“${p.name}”`)) && del(p.id)}
               >
                 <Trash2 size={14} />
@@ -195,12 +198,12 @@ export function LayoutPresetList() {
       >
         <input
           className="input flex-1"
-          placeholder={presets.length ? "Name, e.g. Normal week" : "Name, e.g. Exam period"}
+          placeholder={presets.length ? t("Name, e.g. Normal week") : t("Name, e.g. Exam period")}
           value={name}
           onChange={(e) => setName(e.target.value)}
         />
         <button className="btn" disabled={!name.trim()}>
-          <Plus size={14} /> Save current layout
+          <Plus size={14} /> {t("Save current layout")}
         </button>
       </form>
     </div>

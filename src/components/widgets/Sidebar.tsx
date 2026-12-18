@@ -106,6 +106,7 @@ import {
   WeatherEditor,
   WeatherWidget,
 } from "./InfoWidgets";
+import { t } from "@/lib/i18n";
 
 const WIDGET_TYPES: {
   type: WidgetType;
@@ -118,171 +119,171 @@ const WIDGET_TYPES: {
 }[] = [
   {
     type: "image",
-    label: "Image",
+    label: t("Image"),
     icon: ImageIcon,
-    hint: "A photo or picture",
+    hint: t("A photo or picture"),
   },
   {
     type: "countdown",
-    label: "Countdown",
+    label: t("Countdown"),
     icon: Clock,
-    hint: "Weeks and days to the semester's end or an exam",
+    hint: t("Weeks and days to the semester's end or an exam"),
   },
   {
     type: "links",
-    label: "Link buttons",
+    label: t("Link buttons"),
     icon: Link2,
-    hint: "Quick links to other sites",
+    hint: t("Quick links to other sites"),
   },
   {
     type: "progress",
-    label: "Progress chart",
+    label: t("Progress chart"),
     icon: BarChart3,
-    hint: "Chapters per course",
+    hint: t("Chapters per course"),
   },
   {
     type: "checklist",
-    label: "Checklist",
+    label: t("Checklist"),
     icon: CheckSquare,
-    hint: "A small to-do list",
+    hint: t("A small to-do list"),
   },
   {
     type: "pomodoro",
-    label: "Focus timer",
+    label: t("Focus timer"),
     icon: Timer,
-    hint: "Pomodoro or stopwatch, logs study time",
+    hint: t("Pomodoro or stopwatch, logs study time"),
   },
   {
     type: "streak",
-    label: "Study streak",
+    label: t("Study streak"),
     icon: Flame,
-    hint: "Days in a row you studied",
+    hint: t("Days in a row you studied"),
   },
   {
     type: "weekly",
-    label: "Study time",
+    label: t("Study time"),
     icon: TrendingUp,
-    hint: "Minutes per course this week",
+    hint: t("Minutes per course this week"),
   },
   {
     type: "goal",
-    label: "Daily goal",
+    label: t("Daily goal"),
     icon: Target,
-    hint: "A ring that fills up",
+    hint: t("A ring that fills up"),
   },
   {
     type: "notes",
-    label: "Quick notes",
+    label: t("Quick notes"),
     icon: NotebookPen,
-    hint: "A scratchpad that saves itself",
+    hint: t("A scratchpad that saves itself"),
   },
   {
     type: "quote",
-    label: "Quote or tip",
+    label: t("Quote or tip"),
     icon: Quote,
-    hint: "Something new every day",
+    hint: t("Something new every day"),
   },
   {
     type: "timeline",
-    label: "Timeline",
+    label: t("Timeline"),
     icon: CalendarRange,
-    hint: "Upcoming deadlines as dots",
+    hint: t("Upcoming deadlines as dots"),
   },
   {
     type: "slideshow",
-    label: "Photo slideshow",
+    label: t("Photo slideshow"),
     icon: Images,
-    hint: "Up to 5 rotating photos",
+    hint: t("Up to 5 rotating photos"),
   },
-  { type: "clock", label: "Clock", icon: Watch, hint: "Time and date" },
+  { type: "clock", label: t("Clock"), icon: Watch, hint: t("Time and date") },
   {
     type: "weather",
-    label: "Weather",
+    label: t("Weather"),
     icon: CloudSun,
-    hint: "Now and the next days",
+    hint: t("Now and the next days"),
   },
   {
     type: "embed",
-    label: "Embed",
+    label: t("Embed"),
     icon: Code2,
-    hint: "Spotify, YouTube, a calendar…",
+    hint: t("Spotify, YouTube, a calendar…"),
   },
   {
     id: "lofi-video",
     type: "embed",
-    label: "Lofi stream",
+    label: t("Lofi stream"),
     icon: Music,
-    hint: "The lofi hip hop live stream, ready to play",
+    hint: t("The lofi hip hop live stream, ready to play"),
     config: { url: "https://www.youtube-nocookie.com/embed/rFZHOHl-L8A", height: 190 },
   },
   {
     type: "habits",
-    label: "Habit tracker",
+    label: t("Habit tracker"),
     icon: ListChecks,
-    hint: "Tick off daily habits",
+    hint: t("Tick off daily habits"),
   },
   {
     type: "reading",
-    label: "Reading",
+    label: t("Reading"),
     icon: BookOpen,
-    hint: "Your book and current page",
+    hint: t("Your book and current page"),
   },
   {
     type: "ambient",
-    label: "Focus sounds",
+    label: t("Focus sounds"),
     icon: Headphones,
-    hint: "Rain, waves, fire, noise",
+    hint: t("Rain, waves, fire, noise"),
   },
   {
     type: "lofi",
-    label: "Lofi radio",
+    label: t("Lofi radio"),
     icon: Radio,
-    hint: "Live lofi beats, a new station any time",
+    hint: t("Live lofi beats, a new station any time"),
   },
   {
     type: "spotify",
     label: "Spotify",
     icon: Music,
-    hint: "A playlist, album or song, keeps playing on every page",
+    hint: t("A playlist, album or song, keeps playing on every page"),
   },
   {
     type: "todayplan",
-    label: "Today's plan",
+    label: t("Today's plan"),
     icon: ListTodo,
-    hint: "Your My Day list for today",
+    hint: t("Your My Day list for today"),
   },
   {
     type: "exams",
-    label: "Next exams",
+    label: t("Next exams"),
     icon: CalendarClock,
-    hint: "Upcoming exams and days left",
+    hint: t("Upcoming exams and days left"),
   },
   {
     type: "panic",
-    label: "Panic meter",
+    label: t("Panic meter"),
     icon: Gauge,
-    hint: "Chapters left against days left per exam",
+    hint: t("Chapters left against days left per exam"),
   },
   {
     type: "friends",
-    label: "Friends",
+    label: t("Friends"),
     icon: Users,
-    hint: "Who is studying and the week ranking",
+    hint: t("Who is studying and the week ranking"),
   },
   {
     type: "classes",
-    label: "Today's classes",
+    label: t("Today's classes"),
     icon: CalendarDays,
-    hint: "Your timetable for today",
+    hint: t("Your timetable for today"),
   },
 ];
 
 const ZONE_LABEL: Record<WidgetZone, string> = {
-  right: "Right sidebar",
-  left: "Left sidebar",
-  top: "Top bar",
-  bottom: "Bottom bar",
-  day: "My Day sidebar",
+  right: t("Right sidebar"),
+  left: t("Left sidebar"),
+  top: t("Top bar"),
+  bottom: t("Bottom bar"),
+  day: t("My Day sidebar"),
 };
 
 /** The zone a widget really shows in: zones that are turned off fall back to the right sidebar. */
@@ -389,7 +390,7 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
           ))}
           {items.length === 0 && zone !== "right" && zone !== "day" && (
             <div className="flex min-h-20 flex-1 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-muted">
-              {ZONE_LABEL[zone]}: drag widgets here or add one
+              {t("{v}: drag widgets here or add one", { v: ZONE_LABEL[zone] })}
             </div>
           )}
           <AddWidgetButton
@@ -410,13 +411,16 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
 
 /** The Add widget menu, grouped so all widgets are easy to scan, with a search box. Entries are a type or a preset id. */
 const WIDGET_GROUPS: { label: string; types: string[] }[] = [
-  { label: "Plan & progress", types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"] },
   {
-    label: "Focus & friends",
+    label: t("Plan & progress"),
+    types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"],
+  },
+  {
+    label: t("Focus & friends"),
     types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends"],
   },
-  { label: "Personal", types: ["checklist", "notes", "habits", "reading", "quote"] },
-  { label: "Pictures & web", types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
+  { label: t("Personal"), types: ["checklist", "notes", "habits", "reading", "quote"] },
+  { label: t("Pictures & web"), types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
 ];
 
 function AddWidgetButton({
@@ -444,10 +448,10 @@ function AddWidgetButton({
             setQ("");
             toggle();
           }}
-          title="Add widget"
+          title={t("Add widget")}
           data-tour="add-widget"
         >
-          <Plus size={14} /> {bar ? "" : "Add widget"}
+          <Plus size={14} /> {bar ? "" : t("Add widget")}
         </button>
       )}
     >
@@ -472,13 +476,15 @@ function AddWidgetButton({
               <input
                 autoFocus
                 className="input"
-                placeholder="Search widgets…"
+                placeholder={t("Search widgets…")}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && first && add(first)}
               />
             </div>
-            {groups.length === 0 && <p className="px-2 py-3 text-sm text-muted">No widget matches “{q}”.</p>}
+            {groups.length === 0 && (
+              <p className="px-2 py-3 text-sm text-muted">{t("No widget matches “{q}”.", { q: q })}</p>
+            )}
             {groups.map((g) => (
               <div key={g.label} className="mt-1">
                 <div className="px-2 pb-0.5 pt-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
@@ -496,9 +502,9 @@ function AddWidgetButton({
                             {used.has(type) && !entry.id && (
                               <span
                                 className="shrink-0 rounded bg-hover px-1 text-[10px] text-muted"
-                                title="You already have this widget"
+                                title={t("You already have this widget")}
                               >
-                                added
+                                {t("added")}
                               </span>
                             )}
                           </span>
@@ -527,8 +533,8 @@ function SortableWidget({ widget, bar }: { widget: Widget; bar: boolean }) {
     <button
       type="button"
       className="cursor-grab touch-none text-muted opacity-60 hover:opacity-100"
-      aria-label="Drag to move"
-      title="Drag to move"
+      aria-label={t("Drag to move")}
+      title={t("Drag to move")}
       {...attributes}
       {...listeners}
     >
@@ -662,7 +668,11 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       const w = !bar && last.w !== undefined && last.w >= column - 2 ? null : (last.w ?? null);
       if (exact) {
         const cfg = widget.config as WidgetConfigs["embed"];
-        update("widgets", widget.id, { h: last.h, w, config: { ...cfg, height: undefined } } as unknown as Partial<Widget>);
+        update("widgets", widget.id, {
+          h: last.h,
+          w,
+          config: { ...cfg, height: undefined },
+        } as unknown as Partial<Widget>);
       } else if (free) update("widgets", widget.id, { h: last.h, w } as unknown as Partial<Widget>);
       else update("widgets", widget.id, bar ? { h: last.h, w: last.w } : { h: last.h });
       setSize(null);
@@ -699,7 +709,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
             width={170}
             align="right"
             trigger={({ toggle }) => (
-              <button className="icon-btn" title="Move to…" onClick={toggle}>
+              <button className="icon-btn" title={t("Move to…")} onClick={toggle}>
                 <PanelsTopLeft size={14} />
               </button>
             )}
@@ -720,12 +730,12 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
             }
           </Popover>
         )}
-        <button className="icon-btn" title="Edit widget" onClick={() => setEditing(true)}>
+        <button className="icon-btn" title={t("Edit widget")} onClick={() => setEditing(true)}>
           <Settings2 size={14} />
         </button>
         <button
           className="icon-btn"
-          title="Remove widget"
+          title={t("Remove widget")}
           // No "are you sure?": the message that follows has an Undo (or press Ctrl+Z).
           onClick={() => remove("widgets", widget.id)}
         >
@@ -746,10 +756,10 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         onDoubleClick={resetSize}
         title={
           fitted
-            ? "Drag to resize the image · double-click to reset"
+            ? t("Drag to resize the image · double-click to reset")
             : freeSize
-              ? "Drag to any size (hold Shift for 16:9) · double-click to reset"
-              : "Drag to resize · double-click to reset"
+              ? t("Drag to any size (hold Shift for 16:9) · double-click to reset")
+              : t("Drag to resize · double-click to reset")
         }
         className={`widget-resize absolute -bottom-1 z-10 h-4 w-4 touch-none opacity-0 transition-opacity group-hover:opacity-100 ${
           handleLeft
@@ -763,12 +773,14 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
       </div>
       {size && freeSize && (
         <div className="pointer-events-none absolute right-4 bottom-3 z-10 rounded bg-black/70 px-1.5 py-0.5 text-[11px] text-white tabular-nums">
-          {size.w ? `${size.w} × ` : ""}
-          {size.h} px
+          {t("{v}{h} px", { v: size.w ? `${size.w} × ` : "", h: size.h })}
         </div>
       )}
       {editing && (
-        <Modal title={`Edit ${def.label.toLowerCase()}`} onClose={() => setEditing(false)}>
+        <Modal
+          title={t("Edit {toLowerCase}", { toLowerCase: def.label.toLowerCase() })}
+          onClose={() => setEditing(false)}
+        >
           <WidgetEditor widget={widget} onDone={() => setEditing(false)} />
         </Modal>
       )}
@@ -853,7 +865,7 @@ function ImageWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
   if (!src) {
     return (
       <button onClick={onEdit} className="card flex h-40 w-full items-center justify-center text-sm text-muted">
-        <ImageIcon size={16} className="mr-2" /> Add an image
+        <ImageIcon size={16} className="mr-2" /> {t("Add an image")}
       </button>
     );
   }
@@ -888,12 +900,12 @@ function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => voi
         <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
           <Clock size={18} className="mx-auto mb-2" />
           {exams.some((e) => e.date >= today)
-            ? "That exam is over. Pick another one, or count down to the next exam."
-            : "No upcoming exams. Add one on the Exams tab, or count down to the semester."}
+            ? t("That exam is over. Pick another one, or count down to the next exam.")
+            : t("No upcoming exams. Add one on the Exams tab, or count down to the semester.")}
         </button>
       );
     }
-    const name = exam.title || courses.find((c) => c.id === exam.course_id)?.name || "Exam";
+    const name = exam.title || courses.find((c) => c.id === exam.course_id)?.name || t("Exam");
     // The bar runs from the start of the semester (or six weeks before) to the exam itself.
     const ts = activeTerm?.start_date;
     const start = ts && ts < exam.date && daysBetween(ts, exam.date) <= 200 ? ts : addDays(exam.date, -42);
@@ -907,8 +919,10 @@ function CountdownWidget({ widget, onEdit }: { widget: Widget; onEdit: () => voi
       <button onClick={onEdit} className="card w-full p-5 text-center text-sm text-muted">
         <Clock size={18} className="mx-auto mb-2" />
         {useTerm
-          ? `Set start and end dates for ${activeTerm?.name ?? "the semester"} on the Courses page, or pick custom dates.`
-          : "Pick a start and end date."}
+          ? t("Set start and end dates for {v} on the Courses page, or pick custom dates.", {
+              v: activeTerm?.name ?? t("the semester"),
+            })
+          : t("Pick a start and end date.")}
       </button>
     );
   }
@@ -927,7 +941,7 @@ function LinksWidget({ widget, onEdit }: { widget: Widget; onEdit: () => void })
       {cfg.title && <h3 className="mb-2 px-1 text-sm font-semibold">{cfg.title}</h3>}
       {items.length === 0 ? (
         <button onClick={onEdit} className="w-full py-3 text-sm text-muted">
-          <Link2 size={15} className="mr-1 inline" /> Add your first link
+          <Link2 size={15} className="mr-1 inline" /> {t("Add your first link")}
         </button>
       ) : (
         <div className="flex flex-wrap gap-1.5" style={{ justifyContent: JUSTIFY[align] }}>
@@ -963,10 +977,10 @@ const JUSTIFY: Record<LinkAlign, string> = {
   right: "flex-end",
 };
 const ALIGN_LABELS: { id: LinkAlign; label: string }[] = [
-  { id: "fill", label: "Fill" },
-  { id: "left", label: "Left" },
-  { id: "center", label: "Center" },
-  { id: "right", label: "Right" },
+  { id: "fill", label: t("Fill") },
+  { id: "left", label: t("Left") },
+  { id: "center", label: t("Center") },
+  { id: "right", label: t("Right") },
 ];
 
 function ProgressWidget({ widget }: { widget: Widget }) {
@@ -974,7 +988,7 @@ function ProgressWidget({ widget }: { widget: Widget }) {
   const cfg = widget.config as WidgetConfigs["progress"];
   return (
     <div className="card p-4">
-      <h3 className="mb-2 text-sm font-semibold">{cfg.title || "Progress"}</h3>
+      <h3 className="mb-2 text-sm font-semibold">{cfg.title || t("Progress")}</h3>
       <ProgressChart
         courses={coursesForTerm(activeTerm)}
         chapters={chapters}
@@ -1003,11 +1017,11 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-baseline gap-2">
-        <h3 className="text-sm font-semibold">{cfg.title || "Checklist"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Checklist")}</h3>
         {items.length > 0 && (
           <span className="ml-auto text-xs tabular-nums text-muted">
             {stale ? 0 : doneCount}/{items.length}
-            {cfg.resetDaily && " · today"}
+            {cfg.resetDaily && t(" · today")}
           </span>
         )}
       </div>
@@ -1020,7 +1034,7 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
             className="h-4 w-4 accent-[var(--accent)]"
           />
           {/* Click the text to change it (Enter saves, Esc cancels). */}
-          <span className="min-w-0 flex-1" title="Click to edit">
+          <span className="min-w-0 flex-1" title={t("Click to edit")}>
             <InlineEdit
               value={it.text}
               onSave={(text) => setItems(items.map((x) => (x.id === it.id ? { ...x, text } : x)))}
@@ -1037,7 +1051,7 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
       ))}
       <input
         className="mt-1 w-full bg-transparent text-sm outline-none placeholder:text-muted"
-        placeholder="+ Add item"
+        placeholder={t("+ Add item")}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {
@@ -1052,7 +1066,7 @@ function ChecklistWidget({ widget }: { widget: Widget }) {
           className="mt-2 text-xs text-muted hover:underline"
           onClick={() => setItems(items.filter((i) => !i.done))}
         >
-          Clear checked
+          {t("Clear checked")}
         </button>
       )}
     </div>
@@ -1109,13 +1123,13 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
     case "todayplan":
       return <TodayPlanEditor widget={widget} />;
     case "exams":
-      return <CountEditor widget={widget} label="Exams shown" def="Next exams" details />;
+      return <CountEditor widget={widget} label={t("Exams shown")} def={t("Next exams")} details />;
     case "panic":
       return <PanicEditor widget={widget} />;
     case "friends":
-      return <CountEditor widget={widget} label="Friends shown" def="Friends" />;
+      return <CountEditor widget={widget} label={t("Friends shown")} def={t("Friends")} />;
     case "classes":
-      return <TodayPlanEditor widget={widget} def="Today's classes" />;
+      return <TodayPlanEditor widget={widget} def={t("Today's classes")} />;
   }
 }
 
@@ -1124,7 +1138,7 @@ function ChecklistEditor({ widget, onDone }: { widget: Widget; onDone: () => voi
   const { today } = useData();
   return (
     <div>
-      <WidgetTitle widget={widget} placeholder="Checklist" onEnter={onDone} />
+      <WidgetTitle widget={widget} placeholder={t("Checklist")} onEnter={onDone} />
       <label className="mb-2 flex items-start gap-2 text-sm">
         <input
           type="checkbox"
@@ -1133,13 +1147,13 @@ function ChecklistEditor({ widget, onDone }: { widget: Widget; onDone: () => voi
           onChange={(e) => set({ resetDaily: e.target.checked, resetOn: today })}
         />
         <span>
-          Untick everything every morning
-          <span className="block text-xs text-muted">For a daily routine. Items stay, only the ticks go.</span>
+          {t("Untick everything every morning")}
+          <span className="block text-xs text-muted">{t("For a daily routine. Items stay, only the ticks go.")}</span>
         </span>
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={!!cfg.hideDone} onChange={(e) => set({ hideDone: e.target.checked })} />
-        Hide ticked items
+        {t("Hide ticked items")}
       </label>
     </div>
   );
@@ -1151,13 +1165,13 @@ function ProgressEditor({ widget, onDone }: { widget: Widget; onDone: () => void
   return (
     <div>
       <TitleEditor widget={widget} onDone={onDone} />
-      <Field label="Show">
+      <Field label={t("Show")}>
         <div className="grid grid-cols-3 gap-1">
           {(
             [
-              ["chapters", "Chapters"],
-              ["lessons", "Lessons"],
-              ["both", "Side by side"],
+              ["chapters", t("Chapters")],
+              ["lessons", t("Lessons")],
+              ["both", t("Side by side")],
             ] as const
           ).map(([id, label]) => (
             <button
@@ -1199,14 +1213,14 @@ function ImageEditor({ widget }: { widget: Widget }) {
     try {
       set({ dataUrl: await shrinkImage(file), url: undefined });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not read that image.");
+      setErr(e instanceof Error ? e.message : t("Could not read that image."));
     }
     setBusy(false);
   };
 
   return (
     <div>
-      <Field label="Upload an image">
+      <Field label={t("Upload an image")}>
         <input
           type="file"
           accept="image/*"
@@ -1214,9 +1228,9 @@ function ImageEditor({ widget }: { widget: Widget }) {
           onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
         />
       </Field>
-      {busy && <p className="mb-3 text-sm text-muted">Preparing image…</p>}
+      {busy && <p className="mb-3 text-sm text-muted">{t("Preparing image…")}</p>}
       {err && <p className="mb-3 text-sm text-danger">{err}</p>}
-      <Field label="…or paste an image link">
+      <Field label={t("…or paste an image link")}>
         <input
           className="input"
           placeholder="https://…"
@@ -1226,13 +1240,13 @@ function ImageEditor({ widget }: { widget: Widget }) {
           }
         />
       </Field>
-      <Field label="Style">
+      <Field label={t("Style")}>
         <div className="grid grid-cols-3 gap-1">
           {(
             [
-              ["plain", "Plain", { rotate: false }],
-              ["polaroid", "Polaroid", { rotate: true, thick: "bottom" }],
-              ["side", "Sideways polaroid", { rotate: true, thick: "right" }],
+              ["plain", t("Plain"), { rotate: false }],
+              ["polaroid", t("Polaroid"), { rotate: true, thick: "bottom" }],
+              ["side", t("Sideways polaroid"), { rotate: true, thick: "right" }],
             ] as const
           ).map(([id, label, patch]) => {
             const style = !cfg.rotate ? "plain" : cfg.thick === "left" || cfg.thick === "right" ? "side" : "polaroid";
@@ -1252,7 +1266,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
         </div>
         {cfg.rotate && (cfg.thick === "left" || cfg.thick === "right") && (
           <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-            Wide edge on the
+            {t("Wide edge on the")}
             {(["left", "right"] as const).map((side) => (
               <button
                 key={side}
@@ -1261,7 +1275,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
                 onClick={() => set({ thick: side })}
                 className={`h-7 rounded-md border px-2 capitalize ${cfg.thick === side ? "border-accent bg-hover font-semibold text-text" : "border-line"}`}
               >
-                {side}
+                {t(side)}
               </button>
             ))}
           </div>
@@ -1269,7 +1283,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
       </Field>
       {!inBar && (
         <>
-          <Field label={`Image size: ${cfg.width ?? 100}% of the sidebar`}>
+          <Field label={t("Image size: {v}% of the sidebar", { v: cfg.width ?? 100 })}>
             <input
               type="range"
               min={15}
@@ -1280,7 +1294,7 @@ function ImageEditor({ widget }: { widget: Widget }) {
               onChange={(e) => set({ width: Number(e.target.value) })}
             />
           </Field>
-          <span className="mb-1 block text-xs font-medium text-muted">Position</span>
+          <span className="mb-1 block text-xs font-medium text-muted">{t("Position")}</span>
           <div className="flex gap-1">
             {(["left", "center", "right"] as const).map((a) => (
               <button
@@ -1291,14 +1305,14 @@ function ImageEditor({ widget }: { widget: Widget }) {
                   (cfg.align ?? "center") === a ? "border-accent bg-hover font-medium" : "border-line"
                 }`}
               >
-                {a}
+                {t(a)}
               </button>
             ))}
           </div>
         </>
       )}
       <p className="mt-2 text-xs text-muted">
-        Drag the corner of the widget on your dashboard to resize the image. The widget always fits around it.
+        {t("Drag the corner of the widget on your dashboard to resize the image. The widget always fits around it.")}
       </p>
     </div>
   );
@@ -1312,8 +1326,8 @@ function LinksEditor({ widget }: { widget: Widget }) {
 
   return (
     <div>
-      <WidgetTitle widget={widget} label="Title (optional)" />
-      <span className="mb-1 block text-xs font-medium text-muted">Button layout</span>
+      <WidgetTitle widget={widget} label={t("Title (optional)")} />
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Button layout")}</span>
       <div className="mb-3 flex gap-1">
         {ALIGN_LABELS.map((a) => (
           <button
@@ -1328,7 +1342,7 @@ function LinksEditor({ widget }: { widget: Widget }) {
           </button>
         ))}
       </div>
-      <span className="mb-1 block text-xs font-medium text-muted">Links</span>
+      <span className="mb-1 block text-xs font-medium text-muted">{t("Links")}</span>
       <SortableList
         items={items}
         onReorder={(ids) => setItems(ids.map((id) => items.find((l) => l.id === id)!))}
@@ -1339,7 +1353,7 @@ function LinksEditor({ widget }: { widget: Widget }) {
             <IconPicker size="sm" value={l.icon} onChange={(icon) => patch(l.id, { icon })} />
             <input
               className="input w-28"
-              placeholder="Label"
+              placeholder={t("Label")}
               defaultValue={l.label}
               onBlur={(e) => patch(l.id, { label: e.target.value })}
             />
@@ -1357,9 +1371,9 @@ function LinksEditor({ widget }: { widget: Widget }) {
       />
       <button
         className="btn text-sm"
-        onClick={() => setItems([...items, { id: uid(), label: "New link", url: "https://", icon: "🔗" }])}
+        onClick={() => setItems([...items, { id: uid(), label: t("New link"), url: "https://", icon: "🔗" }])}
       >
-        <Plus size={14} /> Add link
+        <Plus size={14} /> {t("Add link")}
       </button>
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Modal } from "./ui";
+import { t } from "@/lib/i18n";
 
 /**
  * The app's own confirm and prompt dialogs, used instead of the browser's popups.
@@ -80,7 +81,7 @@ export function askTyped(title: string, expect: string, opts: { body?: string; o
       kind: "text",
       title,
       body: opts.body,
-      ok: opts.ok ?? "Delete",
+      ok: opts.ok ?? t("Delete"),
       initial: "",
       expect,
       danger: true,
@@ -91,9 +92,9 @@ export function askTyped(title: string, expect: string, opts: { body?: string; o
 
 /** "Delete X? This can't be undone." with a red Delete button. */
 export function confirmDelete(what: string, extra?: string) {
-  return askConfirm(`Delete ${what}?`, {
-    body: [extra, "This can't be undone."].filter(Boolean).join(" "),
-    ok: "Delete",
+  return askConfirm(t("Delete {what}?", { what: what }), {
+    body: [extra, t("This can't be undone.")].filter(Boolean).join(" "),
+    ok: t("Delete"),
     danger: true,
   });
 }
@@ -150,7 +151,7 @@ function DialogView({ req }: { req: Request }) {
       )}
       <div className="flex justify-end gap-2">
         <button className="btn" onClick={() => finish(null)}>
-          Cancel
+          {t("Cancel")}
         </button>
         <button
           ref={okRef}

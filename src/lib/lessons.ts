@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { Course, Lesson, LessonStatus, Profile } from "./types";
 import { todayISO } from "./dates";
+import { dateLocale, t } from "@/lib/i18n";
 
 export const LESSON_STATUSES: { id: LessonStatus; label: string; palette: string }[] = [
-  { id: "todo", label: "To do", palette: "todo" },
-  { id: "ongoing", label: "Ongoing", palette: "active" },
-  { id: "done", label: "Done", palette: "ready" },
-  { id: "reviewed", label: "Reviewed", palette: "mastered" },
+  { id: "todo", label: t("To do"), palette: "todo" },
+  { id: "ongoing", label: t("Ongoing"), palette: "active" },
+  { id: "done", label: t("Done"), palette: "ready" },
+  { id: "reviewed", label: t("Reviewed"), palette: "mastered" },
 ];
 export const NEXT_LESSON_STATUS: Record<LessonStatus, LessonStatus> = {
   todo: "done",
@@ -50,7 +51,7 @@ export function isBehind(l: Lesson, today = todayISO()) {
 
 export function formatLessonDate(mmdd: string) {
   const [m, d] = mmdd.split("-").map(Number);
-  return new Date(2000, m - 1, d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return new Date(2000, m - 1, d).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 }
 
 /** "YYYY-MM-DD" to the stored "MM-DD". */

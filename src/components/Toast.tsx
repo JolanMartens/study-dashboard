@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { hideToast, runToastAction, useToast } from "@/lib/toast";
+import { t } from "@/lib/i18n";
 
 /** Shows the message from showToast at the bottom of the screen. Ctrl+Z (⌘Z) runs its Undo. */
 export function ToastHost() {
@@ -36,7 +37,7 @@ export function ToastHost() {
           <button
             className="shrink-0 rounded-md px-2 py-1 font-semibold underline-offset-2 hover:underline"
             onClick={runToastAction}
-            title="Ctrl Z"
+            title={t("Ctrl Z")}
           >
             {toast.action.label}
           </button>
@@ -44,7 +45,7 @@ export function ToastHost() {
         <button
           className="shrink-0 rounded-md p-1 opacity-70 hover:opacity-100"
           onClick={() => hideToast()}
-          aria-label="Close"
+          aria-label={t("Close")}
         >
           <X size={14} />
         </button>

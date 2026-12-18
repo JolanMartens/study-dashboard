@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { CircleHelp, Plus, X } from "lucide-react";
 import { TAG_COLORS, isCustomColor, tagStyle, tagBg, tagFg } from "@/lib/constants";
 import type { TagColor } from "@/lib/types";
+import { t } from "@/lib/i18n";
 
 /**
  * A small floating panel that closes when you click outside it or press Escape.
@@ -176,7 +177,7 @@ export function Modal({
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">
+          <button className="icon-btn" onClick={onClose} aria-label={t("Close")}>
             <X size={18} />
           </button>
         </div>
@@ -248,14 +249,14 @@ export function ColorPicker({
         >
           {!round && (
             <span className="block text-xs font-semibold" style={{ color: tagFg(c) }}>
-              A
+              {t("A")}
             </span>
           )}
         </button>
       ))}
       {/* One box for your own color: it takes the color you picked and keeps its plus. */}
       <label
-        title={custom ? `Your color ${custom}. Click to change it.` : "Pick your own color"}
+        title={custom ? t("Your color {custom}. Click to change it.", { custom: custom }) : t("Pick your own color")}
         className={`${shape} relative flex cursor-pointer items-center justify-center border-2 ${
           custom ? "border-accent" : "border-dashed border-line text-muted hover:bg-hover"
         }`}
@@ -271,7 +272,7 @@ export function ColorPicker({
           type="color"
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           defaultValue={custom ?? "#888888"}
-          aria-label="Pick your own color"
+          aria-label={t("Pick your own color")}
         />
       </label>
     </div>
@@ -283,7 +284,7 @@ export function InlineEdit({
   value,
   onSave,
   className = "",
-  placeholder = "Untitled",
+  placeholder = t("Untitled"),
 }: {
   value: string;
   onSave: (v: string) => void;
@@ -333,7 +334,7 @@ export function InlineEdit({
 export function Help({
   children,
   more,
-  label = "What does this do?",
+  label = t("What does this do?"),
 }: {
   children: React.ReactNode;
   more?: React.ReactNode;

@@ -7,6 +7,7 @@ import { MapPin } from "lucide-react";
 import { addDaysDate, hhmm, useTimetable } from "@/lib/timetable";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
+import { t } from "@/lib/i18n";
 
 /** Today's classes from the timetable, with the one that's on now highlighted. */
 export function ClassesWidget({ widget }: { widget: Widget }) {
@@ -28,9 +29,9 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
   return (
     <div className="card p-4">
       <div className="mb-2 flex items-center justify-between">
-        <h3 className="text-sm font-semibold">{cfg.title || "Today's classes"}</h3>
+        <h3 className="text-sm font-semibold">{cfg.title || t("Today's classes")}</h3>
         <Link href="/timetable" className="text-xs text-muted hover:text-text">
-          Timetable
+          {t("Timetable")}
         </Link>
       </div>
       {days.map((d, di) => {
@@ -38,14 +39,16 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
         const isTomorrow = d.getTime() === tomorrow.getTime();
         return (
           <div key={d.getTime()} className={di ? "mt-3 border-t border-line pt-2" : ""}>
-            {cfg.showTomorrow && <div className="mb-1 text-xs font-medium text-muted">{di ? "Tomorrow" : "Today"}</div>}
+            {cfg.showTomorrow && (
+              <div className="mb-1 text-xs font-medium text-muted">{di ? t("Tomorrow") : t("Today")}</div>
+            )}
             {ahead && (
               <div className="mb-1 text-xs font-medium text-muted">
-                {on(today).length ? "Done for today · " : "No classes today · "}tomorrow
+                {t("{v}tomorrow", { v: on(today).length ? t("Done for today · ") : t("No classes today · ") })}
               </div>
             )}
             {list.length === 0 ? (
-              <p className="py-1 text-sm text-muted">{loading ? "Loading…" : "No classes."}</p>
+              <p className="py-1 text-sm text-muted">{loading ? t("Loading…") : t("No classes.")}</p>
             ) : (
               <ul className="space-y-1">
                 {list.map((e) => {
@@ -68,7 +71,7 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
                           <span className="truncate">{e.title}</span>
                         </div>
                         <div className="flex items-center gap-2 text-xs text-muted">
-                          <span>until {hhmm(e.end)}</span>
+                          <span>{t("until {hhmm}", { hhmm: hhmm(e.end) })}</span>
                           {e.location && (
                             <span className="flex min-w-0 items-center gap-0.5 truncate">
                               <MapPin size={10} className="shrink-0" /> {e.location}
@@ -76,9 +79,9 @@ export function ClassesWidget({ widget }: { widget: Widget }) {
                           )}
                         </div>
                       </div>
-                      {live && <span className="self-center text-[10px] font-semibold uppercase">Now</span>}
+                      {live && <span className="self-center text-[10px] font-semibold uppercase">{t("Now")}</span>}
                       {!live && mins > 0 && mins <= 60 && !isTomorrow && (
-                        <span className="self-center text-[10px] text-muted">in {mins} min</span>
+                        <span className="self-center text-[10px] text-muted">{t("in {mins} min", { mins: mins })}</span>
                       )}
                     </li>
                   );
