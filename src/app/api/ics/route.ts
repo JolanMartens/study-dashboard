@@ -1,6 +1,7 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { NextRequest } from "next/server";
+import { GuardError, rateLimit, requireUser } from "@/lib/server/guard";
 
 /**
  * Fetches a calendar (.ics) link for the timetable. Browsers can't read most
@@ -9,7 +10,8 @@ import type { NextRequest } from "next/server";
  *
  * Privacy: nothing is stored or logged here. The link only travels from your
  * browser, through this server, to the calendar site.
- * Safety: only public https/http addresses are allowed (no local or private
+ * Safety: only signed-in people can use it (60 calendar fetches an hour each),
+ * only public https/http addresses are allowed (no local or private
  * networks), redirects are checked too, and files are capped at 3 MB.
  */
 
@@ -55,6 +57,13 @@ async function checkUrl(raw: string): Promise<URL> {
 export async function GET(request: NextRequest) {
   const raw = request.nextUrl.searchParams.get("url");
   if (!raw) return new Response("Missing url", { status: 400 });
+  try {
+    const uid = await requireUser(request);
+    await rateLimit(`ics:${uid}`, 60, 3600);
+  } catch (e) {
+    if (e instanceof GuardError) return new Response(e.message, { status: e.status });
+    throw e;
+  }
   try {
     let url = await checkUrl(raw);
     let res: Response | null = null;

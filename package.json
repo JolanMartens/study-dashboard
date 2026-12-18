@@ -17,10 +17,12 @@
     "@vercel/analytics": "^2.0.1",
     "@vercel/speed-insights": "^2.1.1",
     "firebase": "^13.4.0",
+    "jose": "^6.3.1",
     "lucide-react": "^1.88.0",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",

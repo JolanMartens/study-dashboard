@@ -144,6 +144,8 @@ export interface Backend {
   signUpWithEmail(name: string, email: string, password: string): Promise<void>;
   resetPassword(email: string): Promise<void>;
   signOut(): Promise<void>;
+  /** A short-lived login token for this site's own server routes (null when signed out or in demo mode). */
+  idToken(): Promise<string | null>;
 
   loadAll(uid: string): Promise<{ profile: Profile | null; tables: Record<TableName, Row[]> }>;
   saveProfile(uid: string, patch: Partial<Profile>): Promise<void>;

@@ -5,6 +5,7 @@ import { useData } from "./data";
 import { normalizeFeedUrl, parseICS } from "./ics";
 import type { ClassEntry, ClassKind, Course, TagColor, TimetableFeed } from "./types";
 import { dateLocale, t } from "@/lib/i18n";
+import { getBackend } from "./backend";
 
 /** One class on the timetable, from a class you typed in or from a calendar link. */
 export interface TimetableEvent {
@@ -151,7 +152,11 @@ async function fetchFeed(url: string, force = false): Promise<string> {
   const hit = memo.get(url);
   if (hit && !force && Date.now() - hit.at < FRESH_MS) return hit.text;
   try {
-    const res = await fetch(`/api/ics?url=${encodeURIComponent(normalizeFeedUrl(url))}`);
+    // The route only works for signed-in people (so strangers can't use it as a free download service).
+    const token = await getBackend().idToken().catch(() => null);
+    const res = await fetch(`/api/ics?url=${encodeURIComponent(normalizeFeedUrl(url))}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     const text = await res.text();
     if (!res.ok) throw new Error(text || t("Error {status}", { status: res.status }));
     memo.set(url, { at: Date.now(), text });

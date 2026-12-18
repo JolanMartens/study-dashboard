@@ -621,6 +621,9 @@ export function createDemoBackend(): Backend {
       localStorage.setItem(KEY + "-signed-out", "1");
       emit();
     },
+    async idToken() {
+      return null;
+    },
     async signOut() {
       localStorage.removeItem(KEY); // start fresh with sample data next time
       localStorage.setItem(KEY + "-signed-out", "1");

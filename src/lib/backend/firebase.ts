@@ -41,7 +41,8 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../types";
-import { firebaseConfig, useEmulator } from "./env";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "firebase/app-check";
+import { appCheckDebug, firebaseConfig, recaptchaSiteKey, useEmulator } from "./env";
 import { nextModel } from "../smartPlan";
 import {
   TABLES,
@@ -165,7 +166,18 @@ function markOf(u: unknown): SyncMark | null {
 }
 
 export function createFirebaseBackend(): Backend {
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  const fresh = !getApps().length;
+  const app = fresh ? initializeApp(firebaseConfig) : getApp();
+  // App Check before anything talks to Firebase, so every request (sign-in included) carries a token.
+  // reCAPTCHA Enterprise runs invisibly: no puzzles for real people. Once enforced in the Firebase console,
+  // requests without a valid token (scripts using the public config) are refused.
+  if (fresh && recaptchaSiteKey && !useEmulator && typeof window !== "undefined") {
+    if (appCheckDebug) (self as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: boolean }).FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    initializeAppCheck(app, {
+      provider: new ReCaptchaEnterpriseProvider(recaptchaSiteKey),
+      isTokenAutoRefreshEnabled: true,
+    });
+  }
   const auth = getAuth(app);
   const db: Firestore = initializeFirestore(app, {
     ignoreUndefinedProperties: true,
@@ -241,6 +253,9 @@ export function createFirebaseBackend(): Backend {
     },
     async resetPassword(email) {
       await sendPasswordResetEmail(auth, email);
+    },
+    async idToken() {
+      return (await auth.currentUser?.getIdToken()) ?? null;
     },
     async signOut() {
       // Don't leave a copy of your data in this browser after signing out.
