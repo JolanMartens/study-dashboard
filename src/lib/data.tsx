@@ -33,6 +33,7 @@ import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
+import { compactSessions } from "./compactSessions";
 import { t } from "@/lib/i18n";
 
 type Rows = {
@@ -576,6 +577,34 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     },
     [user, schedule],
   );
+
+  // Once a week, pack focus sessions older than 3 months together (see compactSessions), so the number of
+  // rows, and with it what a full download costs, stops growing with every day you study.
+  useEffect(() => {
+    if (loading || !user) return;
+    const key = `sd-compact:${user.uid}`;
+    try {
+      if (Date.now() - Number(localStorage.getItem(key) ?? 0) < 7 * 24 * 3600 * 1000) return;
+      localStorage.setItem(key, String(Date.now()));
+    } catch {
+      return;
+    }
+    const before = stateRef.current;
+    const { keep, drop } = compactSessions(before.sessions);
+    if (!drop.length) return;
+    const kept = new Map(keep.map((s) => [s.id, s]));
+    const gone = new Set(drop);
+    const sessions = before.sessions.filter((s) => !gone.has(s.id)).map((s) => kept.get(s.id) ?? s);
+    stateRef.current = { ...before, sessions };
+    setState((st) => ({ ...st, sessions }));
+    commit(
+      [
+        ...keep.map((s): WriteOp => ({ kind: "set", table: "sessions", row: s as unknown as Row })),
+        ...drop.map((id): WriteOp => ({ kind: "delete", table: "sessions", id })),
+      ],
+      before,
+    );
+  }, [loading, user, commit]);
 
   const queueProfile = useCallback(
     (patch: Partial<Profile>) => {
