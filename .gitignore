@@ -43,3 +43,10 @@ next-env.d.ts
 
 # Firebase emulator logs
 *-debug.log
+
+# Firebase service account keys (scripts/admin.mjs). Keep them outside the repo anyway.
+*service-account*.json
+*serviceAccount*.json
+*-admin*.json
+firebase-debug.log
+firestore-debug.log
