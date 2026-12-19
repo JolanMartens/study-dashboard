@@ -20,6 +20,7 @@ import { PERIODS, tagStyle } from "@/lib/constants";
 import { parseCourseText } from "@/lib/importText";
 import type { Course, Period, TagColor, Term, Year } from "@/lib/types";
 import { parseIcon, recolorIcon } from "@/lib/icons";
+import { suggestCourseLook } from "@/lib/courseIcon";
 import { ChapterLessonTabs } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
@@ -306,14 +307,33 @@ function CourseModal({
 }) {
   const { insert, update, remove, courses, chapters, lessons, profile } = useData();
   const existing = course ? chapters.filter((ch) => ch.course_id === course.id) : [];
+  // Colors of the other courses this year, so a new one gets a different one.
+  const usedColors = courses.filter((c) => c.year_id === (course?.year_id ?? yearId)).map((c) => c.color);
   const [name, setName] = useState(course?.name ?? "");
-  const [icon, setIcon] = useState(course?.icon ?? "📘");
+  // A new course picks an icon and color from its name as you type, until you choose your own.
+  const [icon, setIconState] = useState(course?.icon ?? suggestCourseLook("", []).icon);
+  const [auto, setAuto] = useState({ icon: !course, color: !course });
+  const setIcon = (v: string) => {
+    setIconState(v);
+    setAuto((a) => ({ ...a, icon: false }));
+  };
   // One color for the course and its icon. An icon that already has its own color keeps it.
-  const [color, setColor] = useState<TagColor>(() => {
+  const [color, setColorState] = useState<TagColor>(() => {
     const p = parseIcon(course?.icon);
     if ((p.kind === "lucide" || p.kind === "tabler") && p.color !== "default") return p.color;
-    return course?.color ?? "blue";
+    return course?.color ?? suggestCourseLook("", usedColors).color;
   });
+  const setColor = (c: TagColor) => {
+    setColorState(c);
+    setAuto((a) => ({ ...a, color: false }));
+  };
+  const onName = (v: string) => {
+    setName(v);
+    if (!auto.icon && !auto.color) return;
+    const look = suggestCourseLook(v, usedColors);
+    if (auto.icon) setIconState(look.icon);
+    if (auto.color) setColorState(look.color);
+  };
   const finalIcon = recolorIcon(icon, color);
   const [p, setP] = useState<Period>(course?.period ?? period ?? "s1");
   const [note, setNote] = useState(course?.note ?? "");
@@ -392,7 +412,7 @@ function CourseModal({
           autoFocus
           placeholder={t("Course name")}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => onName(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && save()}
         />
       </div>

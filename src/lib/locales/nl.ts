@@ -1843,4 +1843,19 @@ export const NL: Record<string, string> = {
   "{name} is on a break": "{name} heeft pauze",
   "Time on this one (paused while you're on a break)": "Tijd hieraan (staat stil tijdens je pauze)",
   "Time on this one, in this room": "Tijd hieraan, in deze kamer",
+  "In the room ({length})": "In de kamer ({length})",
+  "{name} is still in the room, but doesn't have it open right now":
+    "{name} zit nog in de kamer, maar heeft ze nu niet open",
+  "not looking": "niet aan het kijken",
+  "Stop the timer for everyone?": "De timer voor iedereen stoppen?",
+  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Leave instead: your time is saved and the timer keeps going for the others.":
+    "Ieders tijd wordt opgeslagen en de timer van de kamer gaat terug naar 0:00 voor alle {n} mensen. Wil je alleen zelf weg? Druk dan op Verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
+  "Stop for everyone": "Stop voor iedereen",
+  "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Leave: your time is saved and the timer keeps going for the others.":
+    "Stopt de timer voor iedereen in de kamer en slaat ieders tijd op. Ga je alleen weg? Druk op Verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
+  "Stop & save for all": "Stop & opslaan voor iedereen",
+  "Leave the room: your time so far is saved, and the timer keeps going for the others":
+    "Verlaat de kamer: je tijd tot nu wordt opgeslagen en de timer loopt door voor de anderen",
+  "Counting up for everyone. Done for today? Leave saves your time; Stop & save for all ends it for the whole room.":
+    "Telt op voor iedereen. Klaar voor vandaag? Verlaten slaat jouw tijd op; Stop & opslaan voor iedereen stopt het voor de hele kamer.",
 };

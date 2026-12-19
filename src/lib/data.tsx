@@ -4,6 +4,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
 import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
 import { NEXT_CHAPTER_STATUS } from "./constants";
+import { suggestCourseLook } from "./courseIcon";
+import { recolorIcon } from "./icons";
 import type { ParsedCourse } from "./importText";
 import { applyDensity, applyFont, applyIconWeight, applyTheme } from "./themes";
 import { todayISO, uid } from "./dates";
@@ -1153,6 +1155,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     (list: ParsedCourse[], yearId: string, period: Course["period"]) => {
       const added: string[] = [];
       const skipped: string[] = [];
+      const usedColors: string[] = stateRef.current.courses.filter((x) => x.year_id === yearId).map((x) => x.color);
       for (const c of list) {
         const existing = stateRef.current.courses.find(
           (x) => x.year_id === yearId && x.name.trim().toLowerCase() === c.name.trim().toLowerCase(),
@@ -1171,15 +1174,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           );
           continue;
         }
+        // An icon or color left out of the text: one that fits the name, and a color the year doesn't use much yet.
+        let { icon, color } = c;
+        if (c.auto?.icon || c.auto?.color) {
+          const look = suggestCourseLook(c.name, usedColors);
+          if (c.auto.color) color = look.color;
+          icon = c.auto.icon ? recolorIcon(look.icon, color) : recolorIcon(icon, color);
+        }
         const course = insert("courses", {
           year_id: yearId,
           name: c.name,
-          icon: c.icon,
-          color: c.color,
+          icon,
+          color,
           period,
           note: "",
           sort: nextSort(stateRef.current.courses),
         });
+        usedColors.push(color);
         c.chapters.forEach((ch, i) =>
           insert("chapters", { course_id: course.id, title: ch.title, status: ch.status, sort: i + 1 }),
         );

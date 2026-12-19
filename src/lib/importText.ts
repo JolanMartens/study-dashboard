@@ -15,6 +15,8 @@ export interface ParsedCourse {
   icon: string;
   color: TagColor;
   chapters: { title: string; status: ChapterStatus }[];
+  /** Left out in the text: picked for you when the course is added. */
+  auto?: { icon: boolean; color: boolean };
 }
 
 const STATUS: Record<string, ChapterStatus> = {
@@ -52,7 +54,14 @@ export function parseCourseText(text: string): ParsedCourse[] {
     const color = (COLORS.includes(colorPart as TagColor) ? colorPart : "blue") as TagColor;
     let icon = iconPart || "📘";
     if (/^[a-z0-9-]+$/.test(icon)) icon = `lucide:${icon}:${color}`;
-    out.push({ name, icon, color, chapters: [] });
+    // No icon or color given: the import picks ones that fit (see suggestCourseLook).
+    out.push({
+      name,
+      icon,
+      color,
+      chapters: [],
+      auto: { icon: !iconPart, color: !COLORS.includes(colorPart as TagColor) },
+    });
   }
   return out.filter((c) => c.name);
 }

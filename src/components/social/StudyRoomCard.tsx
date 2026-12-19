@@ -7,6 +7,7 @@ import {
   Coffee,
   Copy,
   DoorOpen,
+  EyeOff,
   Expand,
   Maximize2,
   Pause,
@@ -21,6 +22,7 @@ import {
 import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
 import { RoomTaskPicker } from "./RoomTask";
 import { Popover } from "../ui";
+import { askConfirm } from "../Dialogs";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
 import { t } from "@/lib/i18n";
@@ -266,7 +268,11 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               )}
             </Popover>
           )}
-          <button className="btn py-1 text-sm" onClick={() => r.leave()}>
+          <button
+            className="btn py-1 text-sm"
+            onClick={() => r.leave()}
+            title={t("Leave the room: your time so far is saved, and the timer keeps going for the others")}
+          >
             <DoorOpen size={14} /> {t("Leave")}
           </button>
         </div>
@@ -413,7 +419,9 @@ function RoomStatus({ center = false }: { center?: boolean }) {
       <p className="mb-3 text-sm text-muted">
         {free
           ? r.running
-            ? t("Counting up. Press Stop when you're done: everyone's time is saved.")
+            ? t(
+                "Counting up for everyone. Done for today? Leave saves your time; Stop & save for all ends it for the whole room.",
+              )
             : r.elapsed
               ? t("Paused. Start again, or Stop to save the time.")
               : t("Press start when everyone is ready. It counts up until someone stops it.")
@@ -430,6 +438,7 @@ function RoomStatus({ center = false }: { center?: boolean }) {
 /** Start / Pause, and Skip (Pomodoro) or Stop & save (free timer). */
 function RoomButtons({ big = false }: { big?: boolean }) {
   const r = useRoom();
+  const { user } = useData();
   const room = r.room!;
   const free = r.mode === "free";
   const cls = big ? "flex-1 justify-center py-2.5 text-base" : "";
@@ -448,11 +457,28 @@ function RoomButtons({ big = false }: { big?: boolean }) {
       {free ? (
         <button
           className={`btn ${cls}`}
-          onClick={r.stop}
+          onClick={async () => {
+            // With others in the room, check first: it stops their timer too.
+            const others = r.here.filter((m) => m.uid !== user?.uid).length;
+            if (
+              others &&
+              !(await askConfirm(t("Stop the timer for everyone?"), {
+                body: t(
+                  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Leave instead: your time is saved and the timer keeps going for the others.",
+                  { n: others + 1 },
+                ),
+                ok: t("Stop for everyone"),
+              }))
+            )
+              return;
+            r.stop();
+          }}
           disabled={!r.elapsed}
-          title={t("Save everyone's time and start again from 0:00")}
+          title={t(
+            "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Leave: your time is saved and the timer keeps going for the others.",
+          )}
         >
-          <Square size={icon - 1} /> {t("Stop & save")}
+          <Square size={icon - 1} /> {t("Stop & save for all")}
         </button>
       ) : (
         <button
@@ -490,21 +516,33 @@ function HereNow({ center = false }: { center?: boolean }) {
   const r = useRoom();
   return (
     <div className={`flex flex-wrap items-center gap-2 ${center ? "justify-center" : ""}`}>
-      <span className="text-xs text-muted">{t("Here now ({length})", { length: r.here.length })}</span>
+      <span className="text-xs text-muted">{t("In the room ({length})", { length: r.here.length })}</span>
       {r.here.map((m) => (
         <span
           key={m.uid}
-          className={`flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs ${m.away ? "text-muted" : ""}`}
-          title={m.away ? t("{name} is on a break", { name: m.name }) : undefined}
+          className={`flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs ${m.away || m.idle ? "text-muted" : ""}`}
+          title={
+            m.away
+              ? t("{name} is on a break", { name: m.name })
+              : m.idle
+                ? t("{name} is still in the room, but doesn't have it open right now", { name: m.name })
+                : undefined
+          }
         >
-          <span className={m.away ? "opacity-50" : ""}>
+          <span className={m.away || m.idle ? "opacity-50" : ""}>
             <Face p={m} />
           </span>
           {m.name}
-          {m.away && (
+          {m.away ? (
             <span className="flex items-center gap-0.5">
               <Coffee size={11} /> {t("break")}
             </span>
+          ) : (
+            m.idle && (
+              <span className="flex items-center gap-0.5">
+                <EyeOff size={11} /> {t("not looking")}
+              </span>
+            )
           )}
         </span>
       ))}

@@ -17,6 +17,11 @@ import { t } from "@/lib/i18n";
 
 // Every heartbeat is a write, and a read for everyone in the room, so keep them a couple of minutes apart.
 const HERE_MS = 5 * 60000;
+/**
+ * Someone whose page is closed or asleep stops sending heartbeats, but they're still in the room until they press
+ * Leave. Keep showing them (as "not on the page") for this long, so the room doesn't look emptier than it is.
+ */
+const STAY_MS = 12 * 3600000;
 const HEARTBEAT_MS = 2 * 60000;
 
 function chime() {
@@ -47,7 +52,8 @@ interface RoomApi {
   mode: "pomodoro" | "free";
   /** Free timer: seconds counted so far. */
   elapsed: number;
-  here: { uid: string; name: string; photoURL: string | null; away: boolean }[];
+  /** Everyone in the room. idle: their page is closed or in the background, but they didn't leave. */
+  here: { uid: string; name: string; photoURL: string | null; away: boolean; idle: boolean }[];
   create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free") => Promise<void>;
   join: (code: string) => Promise<boolean>;
   leave: () => Promise<void>;
@@ -337,7 +343,13 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {});
     ping();
     const tk = setInterval(ping, HEARTBEAT_MS);
-    return () => clearInterval(tk);
+    // Back on the page (browsers slow down timers in background tabs): say so right away.
+    const onVisible = () => document.visibilityState === "visible" && ping();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(tk);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
     // Going on a break or coming back pings right away too, so the others see it.
   }, [code, user, away]);
 
@@ -382,8 +394,16 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     room && free ? (room.ends_at ? Math.max(0, Math.floor((now - room.ends_at) / 1000)) : room.remaining) : 0;
   const here = room
     ? Object.entries(room.members)
-        .filter(([, m]) => now - m.seen < HERE_MS)
-        .map(([uid, m]) => ({ uid, name: m.name, photoURL: m.photoURL, away: !!m.away }))
+        .filter(([uid, m]) => uid === user?.uid || now - m.seen < STAY_MS)
+        .map(([uid, m]) => ({
+          uid,
+          name: m.name,
+          photoURL: m.photoURL,
+          away: !!m.away,
+          idle: uid !== user?.uid && now - m.seen >= HERE_MS,
+        }))
+        // On the page first, then the ones who aren't.
+        .sort((a, b) => Number(a.idle) - Number(b.idle))
     : [];
 
   const update = (patch: Parameters<ReturnType<typeof getBackend>["updateRoom"]>[1]) => {
