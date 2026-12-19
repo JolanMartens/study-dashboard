@@ -16,6 +16,7 @@ export type {
   Backend,
   PublicProfile,
   RoomMember,
+  RoomStatus,
   Row,
   SharedCourse,
   StudyRoom,

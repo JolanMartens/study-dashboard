@@ -168,6 +168,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     blocks,
     chapters,
     lessons,
+    courses,
+    setRoomStatus,
     setTaskStatus,
     toggleBlockDone,
     update: updateRow,
@@ -387,6 +389,23 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
 
   const running = !!room?.ends_at;
   const free = room?.phase === "free";
+
+  // Friends see you under "Studying right now" while you're in a room (with its name and what the timer does).
+  const statusCourse = courses.find((c) => c.id === task?.courseId)?.name ?? null;
+  useEffect(() => {
+    if (!code || !room) return setRoomStatus(null);
+    const counting = !!room.ends_at && room.phase !== "break";
+    setRoomStatus({
+      name: room.name,
+      phase: room.phase,
+      running: !!room.ends_at,
+      away,
+      // Free timer: ends_at is when it read 0:00. Focus: the block started one focus length before it ends.
+      since: counting ? (room.phase === "free" ? room.ends_at! : room.ends_at! - room.focus * 60000) : null,
+      course: statusCourse,
+    });
+  }, [code, room, away, statusCourse, setRoomStatus]);
+  useEffect(() => () => setRoomStatus(null), [setRoomStatus]);
   const total = room && !free ? (room.phase === "focus" ? room.focus : room.brk) * 60 : 0;
   const left =
     room && !free ? (room.ends_at ? Math.max(0, Math.round((room.ends_at - now) / 1000)) : room.remaining) : 0;

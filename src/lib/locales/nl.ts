@@ -1858,4 +1858,8 @@ export const NL: Record<string, string> = {
     "Verlaat de kamer: je tijd tot nu wordt opgeslagen en de timer loopt door voor de anderen",
   "Counting up for everyone. Done for today? Leave saves your time; Stop & save for all ends it for the whole room.":
     "Telt op voor iedereen. Klaar voor vandaag? Verlaten slaat jouw tijd op; Stop & opslaan voor iedereen stopt het voor de hele kamer.",
+  "In study room {name}": "In studieruimte {name}",
+  Online: "Online",
+  "on a break": "op pauze",
+  "timer paused": "timer gepauzeerd",
 };

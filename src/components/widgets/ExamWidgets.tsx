@@ -30,6 +30,7 @@ import { blockLabel } from "../planner/PlanGrid";
 import { useWidgetConfig } from "./FocusWidgets";
 import { PlayButton } from "../focus/PlayButton";
 import { dateLocale, t, tx } from "@/lib/i18n";
+import { isInRoom, isStudying } from "@/lib/presence";
 
 // =====================================================================
 // Today's plan: the same list as My Day (planned, exam plan and due soon)
@@ -388,7 +389,8 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     return () => clearInterval(id);
   }, []);
 
-  const studying = friends.filter((f) => f.studying && new Date(f.studying.until).getTime() > now);
+  // Their own timer, or a study room they're in.
+  const studying = friends.filter((f) => isStudying(f, now) || isInRoom(f, now));
   const me = {
     uid: user?.uid ?? "me",
     name: t("You"),
@@ -417,7 +419,12 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
           <div className="mb-2 text-xs text-muted">
             {studying.length
               ? t("Studying now: {join}", {
-                  join: studying.map((f) => f.name + (f.studying?.course ? ` (${f.studying.course})` : "")).join(", "),
+                  join: studying
+                    .map((f) => {
+                      const course = isStudying(f, now) ? f.studying!.course : (f.inRoom?.course ?? null);
+                      return f.name + (course ? ` (${course})` : "");
+                    })
+                    .join(", "),
                 })
               : t("Nobody is studying right now.")}
           </div>

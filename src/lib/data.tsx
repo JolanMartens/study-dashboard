@@ -1,7 +1,16 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { getBackend, type AppUser, type PublicProfile, type Row, type TableName, type WriteOp } from "./backend";
+import {
+  getBackend,
+  type AppUser,
+  type PublicProfile,
+  type RoomStatus,
+  type Row,
+  type TableName,
+  type WriteOp,
+} from "./backend";
+
 import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
 import { NEXT_CHAPTER_STATUS } from "./constants";
 import { suggestCourseLook } from "./courseIcon";
@@ -36,6 +45,9 @@ import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
 import { t } from "@/lib/i18n";
+
+/** How often an open app tells friends you're online (they count you as online for 5 minutes after). */
+const ONLINE_PING_MS = 2 * 60000;
 
 type Rows = {
   contexts: Context;
@@ -113,6 +125,8 @@ interface DataApi extends State {
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   /** since: when you started (counting earlier stretches of a paused timer); default now. */
   setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
+  /** Tells friends which study room you're in (and what its timer is doing), or null when you're in none. */
+  setRoomStatus: (status: RoomStatus | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
   importSharedCourse: (
     code: string,
@@ -1213,6 +1227,31 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const [roomStatus, setRoomStatusState] = useState<RoomStatus | null>(null);
+  const setRoomStatus = useCallback((status: RoomStatus | null) => {
+    // Only a real change re-renders (the room ticks every second).
+    setRoomStatusState((prev) => (JSON.stringify(prev) === JSON.stringify(status) ? prev : status));
+  }, []);
+
+  // "Online": while the app is open, refresh `seen` on your public profile every couple of minutes.
+  const pingUid = user && isSharing(profile) ? user.uid : null;
+  useEffect(() => {
+    if (!pingUid) return;
+    const ping = () =>
+      getBackend()
+        .touchPublicProfile(pingUid, Date.now())
+        .catch(() => {});
+    ping();
+    const tk = setInterval(ping, ONLINE_PING_MS);
+    // Browsers slow down timers in background tabs: coming back says so right away.
+    const onVisible = () => document.visibilityState === "visible" && ping();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(tk);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [pingUid]);
+
   // Keep your public profile up to date while sharing is on (a few seconds after changes).
   const lastInvite = useRef("");
   useEffect(() => {
@@ -1273,12 +1312,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 })
             : [],
           room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
+          inRoom: roomStatus,
+          seen: Date.now(),
           updated_at: new Date().toISOString(),
         };
         // Only write when something friends can see actually changed (a theme switch changes nothing there).
-        const { updated_at: _skip, ...seen } = pub;
+        const { updated_at: _skip, seen: _seen, ...visible } = pub;
         void _skip;
-        const key = hashText(JSON.stringify(seen));
+        void _seen;
+        const key = hashText(JSON.stringify(visible));
         // Also remembered in this browser, so simply opening the app doesn't write the same profile again.
         const stored = `pub-profile:${user.uid}`;
         if (!lastPublished.current) lastPublished.current = readLocal(stored);
@@ -1293,7 +1335,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       urgent ? 150 : 3000,
     );
     return () => clearTimeout(tk);
-  }, [user, profile, studying, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
+  }, [user, profile, studying, roomStatus, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
 
   const addFriend = useCallback(
     async (code: string) => {
@@ -1420,6 +1462,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setTaskStatus,
     addSession,
     setStudying,
+    setRoomStatus,
     shareCourse,
     importSharedCourse,
     importCourses,

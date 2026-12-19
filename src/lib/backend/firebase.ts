@@ -360,6 +360,10 @@ export function createFirebaseBackend(): Backend {
       if (profile) await setDoc(ref, profile);
       else await deleteDoc(ref);
     },
+    async touchPublicProfile(uid: string, seen: number) {
+      // updateDoc fails when there is no profile, so this never brings back a profile you stopped sharing.
+      await updateDoc(doc(db, "public_profiles", uid), { seen });
+    },
     async getPublicProfiles(uids: string[]) {
       const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
       return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);

@@ -82,7 +82,25 @@ export interface PublicProfile {
   exams?: SharedExam[];
   /** A study room you invited some friends to (their uids in `to`). */
   room?: { code: string; name: string; to: string[] } | null;
+  /** The study room you're in right now (friends see it under "Studying right now" while you're online). */
+  inRoom?: RoomStatus | null;
+  /** Last sign of life (ms): refreshed every couple of minutes while the app is open, so friends see you're online. */
+  seen?: number;
   updated_at: string;
+}
+
+/** What friends see about the study room you're in. */
+export interface RoomStatus {
+  name: string;
+  phase: "focus" | "break" | "free";
+  /** The room's timer is running. */
+  running: boolean;
+  /** On a personal break. */
+  away: boolean;
+  /** When the running focus block or free timer started (ms); null while paused or on a break. */
+  since: number | null;
+  /** The course you're working on in the room, if any. */
+  course: string | null;
 }
 
 /** A study room: friends share one focus timer (Friends tab). Lives at rooms/{code}. */
@@ -149,6 +167,8 @@ export interface Backend {
   /** null removes your public profile (stops sharing). */
   savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
+  /** Updates only `seen` on your public profile (does nothing if it doesn't exist, e.g. sharing is off). */
+  touchPublicProfile(uid: string, seen: number): Promise<void>;
   /** Live updates of friends' public profiles (room invites show up within a second or two). */
   watchPublicProfiles(uids: string[], cb: (profiles: PublicProfile[]) => void): () => void;
   /** Tells someone you added them as a friend, so they get you back without typing your code. */

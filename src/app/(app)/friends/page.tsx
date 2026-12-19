@@ -19,6 +19,7 @@ import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
+import { isInRoom, isOnline, isStudying } from "@/lib/presence";
 import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
@@ -40,8 +41,35 @@ function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }
   );
 }
 
-function isStudying(p: PublicProfile, now: number) {
-  return !!p.studying && new Date(p.studying.until).getTime() > now;
+/** What a friend is doing right now, for the "Studying right now" chips and their card. */
+function activity(
+  p: PublicProfile,
+  now: number,
+): { kind: "timer" | "room"; text: string; course: string | null; resting: boolean } | null {
+  const sinceMins = (ms: number) => Math.max(0, Math.floor((now - ms) / 60000));
+  const studyingText = (mins: number) =>
+    mins < 1 ? t("Just started") : t("{formatMinutes} studying", { formatMinutes: formatMinutes(mins) });
+  if (isStudying(p, now))
+    return {
+      kind: "timer",
+      text: studyingText(sinceMins(new Date(p.studying!.since).getTime())),
+      course: p.studying!.course,
+      resting: false,
+    };
+  if (!isInRoom(p, now)) return null;
+  const r = p.inRoom!;
+  const room = t("In study room {name}", { name: r.name });
+  if (r.away) return { kind: "room", text: `${room} · ${t("on a break")}`, course: null, resting: true };
+  if (r.phase === "break" && r.running)
+    return { kind: "room", text: `${room} · ${t("on a break")}`, course: null, resting: true };
+  if (!r.running || r.since === null)
+    return { kind: "room", text: `${room} · ${t("timer paused")}`, course: r.course, resting: true };
+  return {
+    kind: "room",
+    text: `${room} · ${studyingText(sinceMins(r.since)).toLowerCase()}`,
+    course: r.course,
+    resting: false,
+  };
 }
 
 export default function FriendsPage() {
@@ -116,7 +144,7 @@ export default function FriendsPage() {
     streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
   };
   const board = [me, ...friends.map((f) => freshFriendStats(f))].sort((a, b) => b.weekMinutes - a.weekMinutes);
-  const studyingNow = friends.filter((f) => isStudying(f, now));
+  const studyingNow = friends.filter((f) => activity(f, now));
 
   return (
     <div className="mx-auto max-w-4xl">
@@ -222,21 +250,24 @@ export default function FriendsPage() {
           <h2 className="mb-2 font-semibold">{t("Studying right now")}</h2>
           <div className="flex flex-wrap gap-2">
             {studyingNow.map((f) => {
-              // How long they've been at it since they started their Pomodoro or stopwatch.
-              const mins = Math.max(0, Math.floor((now - new Date(f.studying!.since).getTime()) / 60000));
+              // Their timer (how long since they started their Pomodoro or stopwatch), or the study room they're in.
+              const a = activity(f, now)!;
               return (
                 <div key={f.uid} className="card flex items-center gap-3 px-3 py-2">
                   <span className="relative">
                     <Avatar p={f} size={32} />
-                    <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 animate-pulse rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)]" />
+                    <span
+                      className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)] ${a.resting ? "" : "animate-pulse"}`}
+                    />
                   </span>
                   <span className="text-sm">
                     <span className="font-medium">{f.name}</span>
                     <span className="block text-xs text-muted">
-                      {f.studying!.course ?? t("Focusing")} ·{" "}
-                      {mins < 1
-                        ? t("just started")
-                        : t("{formatMinutes} studying", { formatMinutes: formatMinutes(mins) })}
+                      {a.kind === "timer"
+                        ? `${a.course ?? t("Focusing")} · ${a.text.toLowerCase()}`
+                        : a.course
+                          ? `${a.text} · ${a.course}`
+                          : a.text}
                     </span>
                   </span>
                 </div>
@@ -405,8 +436,8 @@ function FriendCard({
   onRemove: () => void;
 }) {
   const [allExams, setAllExams] = useState(false);
-  const studying = isStudying(f, now);
-  const mins = studying ? Math.max(0, Math.floor((now - new Date(f.studying!.since).getTime()) / 60000)) : 0;
+  const doing = activity(f, now);
+  const online = !doing && isOnline(f, now);
   const today = todayISO();
   const exams = (f.exams ?? [])
     .filter((e) => e.date >= today)
@@ -420,21 +451,28 @@ function FriendCard({
       <div className="flex items-center gap-3 p-4 pb-3">
         <span className="relative shrink-0">
           <Avatar p={f} size={40} />
-          {studying && (
+          {(doing || online) && (
             <span
               className="absolute -right-0.5 -bottom-0.5 h-3.5 w-3.5 rounded-full border-2 border-[var(--surface)] bg-[var(--st-ready)]"
-              title={t("Studying now")}
+              title={doing ? t("Studying now") : t("Online")}
             />
           )}
         </span>
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{f.name}</div>
-          {studying ? (
-            <div className="flex min-w-0 items-center gap-1 text-xs" style={{ color: "var(--st-ready-fg)" }}>
-              <span className="shrink-0 font-medium">
-                {mins < 1 ? t("Just started") : t("{formatMinutes} studying", { formatMinutes: formatMinutes(mins) })}
-              </span>
-              {f.studying!.course && <span className="truncate opacity-80">· {f.studying!.course}</span>}
+          {doing ? (
+            <div
+              className="flex min-w-0 items-center gap-1 text-xs"
+              style={{ color: "var(--st-ready-fg)" }}
+              title={doing.course ? `${doing.text} · ${doing.course}` : doing.text}
+            >
+              <span className={`font-medium ${doing.kind === "room" ? "truncate" : "shrink-0"}`}>{doing.text}</span>
+              {/* In a room the line is long already: the course is in the tooltip. */}
+              {doing.course && doing.kind === "timer" && <span className="truncate opacity-80">· {doing.course}</span>}
+            </div>
+          ) : online ? (
+            <div className="truncate text-xs font-medium" style={{ color: "var(--st-ready-fg)" }}>
+              {t("Online")}
             </div>
           ) : (
             <div className="truncate text-xs text-muted">{lastActive(f.updated_at, now)}</div>

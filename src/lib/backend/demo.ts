@@ -204,7 +204,7 @@ function seed(): DB {
       theme: "light",
       active_term_id: s1,
       course_columns: 2,
-      friends: ["DEMOFRIEND1", "DEMOFRIEND2"],
+      friends: ["DEMOFRIEND1", "DEMOFRIEND2", "DEMOFRIEND3"],
       timetable: [
         {
           id: id(),
@@ -581,8 +581,22 @@ function demoFriends(): Record<string, PublicProfile> {
     updated_at: now.toISOString(),
   });
   return {
-    DEMOFRIEND1: mk("DEMOFRIEND1", "Annabella", 410, 75, 12, true),
-    DEMOFRIEND2: mk("DEMOFRIEND2", "Robbe", 180, 0, 3, false),
+    DEMOFRIEND1: { ...mk("DEMOFRIEND1", "Annabella", 410, 75, 12, true), seen: now.getTime() },
+    // Online, but no timer running.
+    DEMOFRIEND2: { ...mk("DEMOFRIEND2", "Robbe", 180, 0, 3, false), seen: now.getTime() - 60000 },
+    // In a study room.
+    DEMOFRIEND3: {
+      ...mk("DEMOFRIEND3", "Lotte", 260, 40, 5, false),
+      seen: now.getTime() - 30000,
+      inRoom: {
+        name: "Blok week",
+        phase: "focus",
+        running: true,
+        away: false,
+        since: now.getTime() - 14 * 60000,
+        course: "Transmissie van Digitale Systemen",
+      },
+    },
   };
 }
 
@@ -670,6 +684,12 @@ export function createDemoBackend(): Backend {
       const all = readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {});
       if (profile) all[uid] = profile;
       else delete all[uid];
+      localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
+    },
+    async touchPublicProfile(uid: string, seen: number) {
+      const all = readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {});
+      if (!all[uid]) return;
+      all[uid] = { ...all[uid], seen };
       localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
     },
     async createRoom(room: StudyRoom) {
