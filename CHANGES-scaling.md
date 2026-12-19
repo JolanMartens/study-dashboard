@@ -55,6 +55,7 @@ Tombstones (the "this was deleted" markers) are still cleaned up by the monthly 
 - **Front page on the main address**: signed-out visitors of `/` see the landing page (hero, feature tabs with fresh screenshots, FAQ, "about me" with your name and coffee link, footer); signed-in people get their dashboard there like before. The same page is also at `/home` as a fully static copy that search engines can read without running the app, and it points Google to `/` as the main address.
 - **Link previews** (`src/app/opengraph-image.png`): WhatsApp, Instagram, Discord etc. show a card with the logo and a screenshot.
 - **`/sitemap.xml`, `/robots.txt`**, page titles and descriptions for Google.
+- **Site name for Google**: `og:site_name` and WebSite structured data say "studydough", so search results show that above the link instead of "Vercel". Google picks it up on its next crawl (Search Console → URL inspection → Request indexing speeds it up).
 - **Invite links**: `/f/<code>` adds a friend, `/r/<code>` joins a study room, `/c/<code>` opens the course import with the code filled in. "Copy invite link" buttons on the Friends page, the study room card and a course's Share button. Not signed in yet? After signing in you come back to the link.
 - **Site address** on the week recap image (bottom right), in the copied recap text, and at the bottom of the exam plan PDF ("Made with studydough · address").
 

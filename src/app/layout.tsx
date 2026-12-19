@@ -46,6 +46,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* Tells Google the site's name ("studydough", not the host), shown above the link in search results. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@type": "WebSite",
+              name: "studydough",
+              alternateName: ["Studydough", "study dough"],
+              url: `${SITE_URL}/`,
+            }),
+          }}
+        />
         {/* Open the connections to Firebase while the page's code is still downloading, so loading your
             data doesn't have to wait for that handshake. */}
         {isConfigured && !isDemo && !useEmulator && (
