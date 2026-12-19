@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, ChevronDown, ChevronRight, Play, RotateCcw, Target, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Clock, Coffee, Play, RotateCcw, Target, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { formatMinutes, studyTasks } from "@/lib/stats";
@@ -17,7 +17,7 @@ import { dateLocale, t } from "@/lib/i18n";
  * it took and ticks it off, and you pick the next one. The room's timer never stops for this.
  */
 export function RoomTaskPicker() {
-  const { task, setTask, completeTask, done, undoDone, continueDone } = useRoom();
+  const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useRoom();
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
     try {
@@ -175,6 +175,15 @@ export function RoomTaskPicker() {
         </Popover>
         {task && (
           <>
+            <span
+              className={`flex shrink-0 items-center gap-1 rounded-md bg-hover px-2 py-1 text-sm font-semibold tabular-nums ${away ? "text-muted" : ""}`}
+              title={
+                away ? t("Time on this one (paused while you're on a break)") : t("Time on this one, in this room")
+              }
+            >
+              {away ? <Coffee size={13} /> : <Clock size={13} className="text-muted" />}
+              {clock(taskSeconds)}
+            </span>
             <button
               className="btn btn-primary py-1 text-sm"
               onClick={completeTask}
@@ -254,4 +263,12 @@ export function RoomTaskPicker() {
       )}
     </div>
   );
+}
+
+/** 4:05 or 1:04:05. */
+function clock(sec: number) {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = String(sec % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }

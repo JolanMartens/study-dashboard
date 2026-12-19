@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Check,
+  Coffee,
   Copy,
   DoorOpen,
   Expand,
@@ -401,6 +402,14 @@ function RoomStatus({ center = false }: { center?: boolean }) {
         {!free && center && t(" · round {v}", { v: room.round + (room.phase === "focus" ? 1 : 0) })}
         {!r.running && (free ? (r.elapsed ? t(" · paused") : "") : t(" · paused"))}
       </div>
+      {r.away && (
+        <div
+          className="mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
+          style={{ background: "color-mix(in srgb, var(--st-ready) 18%, var(--surface))", color: "var(--st-ready-fg)" }}
+        >
+          <Coffee size={12} /> {t("You're on a break. Your time isn't counted until you're back.")}
+        </div>
+      )}
       <p className="mb-3 text-sm text-muted">
         {free
           ? r.running
@@ -454,6 +463,25 @@ function RoomButtons({ big = false }: { big?: boolean }) {
           <SkipForward size={icon} /> {t("Skip")}
         </button>
       )}
+      {r.away ? (
+        <button
+          className={`btn btn-primary ${cls}`}
+          onClick={() => r.setAway(false)}
+          title={t("End your break: your time counts again")}
+        >
+          <Play size={icon} /> {t("I'm back")}
+        </button>
+      ) : (
+        <button
+          className={`btn ${cls}`}
+          onClick={() => r.setAway(true)}
+          title={t(
+            "Only for you: the room's timer keeps going for everyone, but your time isn't counted until you're back",
+          )}
+        >
+          <Coffee size={icon} /> {t("My break")}
+        </button>
+      )}
     </>
   );
 }
@@ -464,8 +492,20 @@ function HereNow({ center = false }: { center?: boolean }) {
     <div className={`flex flex-wrap items-center gap-2 ${center ? "justify-center" : ""}`}>
       <span className="text-xs text-muted">{t("Here now ({length})", { length: r.here.length })}</span>
       {r.here.map((m) => (
-        <span key={m.uid} className="flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs">
-          <Face p={m} /> {m.name}
+        <span
+          key={m.uid}
+          className={`flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs ${m.away ? "text-muted" : ""}`}
+          title={m.away ? t("{name} is on a break", { name: m.name }) : undefined}
+        >
+          <span className={m.away ? "opacity-50" : ""}>
+            <Face p={m} />
+          </span>
+          {m.name}
+          {m.away && (
+            <span className="flex items-center gap-0.5">
+              <Coffee size={11} /> {t("break")}
+            </span>
+          )}
         </span>
       ))}
     </div>

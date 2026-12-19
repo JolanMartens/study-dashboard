@@ -47,7 +47,7 @@ interface RoomApi {
   mode: "pomodoro" | "free";
   /** Free timer: seconds counted so far. */
   elapsed: number;
-  here: { uid: string; name: string; photoURL: string | null }[];
+  here: { uid: string; name: string; photoURL: string | null; away: boolean }[];
   create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free") => Promise<void>;
   join: (code: string) => Promise<boolean>;
   leave: () => Promise<void>;
@@ -67,6 +67,14 @@ interface RoomApi {
   completeTask: () => void;
   /** What you finished in this room, newest first (kept in this browser, per room). */
   done: RoomDone[];
+  /**
+   * Your own break: the room's timer keeps going for everyone, but your time isn't counted (for your stats or for
+   * what you're working on) until you're back. Others see you're on a break.
+   */
+  away: boolean;
+  setAway: (away: boolean) => void;
+  /** Seconds you've spent on what you're working on now, in this room (breaks not counted). */
+  taskSeconds: number;
   /** Pressed Complete by accident: back to how it was, and back to working on it. */
   undoDone: (at: number) => void;
   /** Work on a finished item some more: it stays done, and its time keeps adding up from where it was. */
@@ -96,6 +104,8 @@ export type RoomTask = SessionLink & {
   againChanged?: boolean;
 };
 const TASK_STORE = "room-task";
+/** The room you're on a personal break in (its code), kept in this browser so a refresh keeps the break. */
+const AWAY_STORE = "room-away";
 /**
  * The room time you've collected but that isn't saved yet, kept in this browser (written every second), so closing
  * the browser or the tab doesn't lose it. `at` is when it was last written; the rest says which run of the timer
@@ -165,6 +175,19 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       return null;
     }
   });
+  const code = profile?.room_code ?? null;
+  const [awayCode, setAwayCode] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(AWAY_STORE);
+    } catch {
+      return null;
+    }
+  });
+  const away = !!code && awayCode === code;
+  const awayRef = useRef(away);
+  useEffect(() => {
+    awayRef.current = away;
+  }, [away]);
   // Room time spent on the current task (for the timeline), saved or not.
   const taskMs = useRef(0);
   const taskRef = useRef(task);
@@ -175,7 +198,6 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       else localStorage.removeItem(TASK_STORE);
     } catch {}
   }, [task]);
-  const code = profile?.room_code ?? null;
   const doneKey = code ? `room-done:${code}` : null;
   const [doneState, setDoneState] = useState<{ key: string | null; list: RoomDone[] }>({ key: null, list: [] });
   // The list belongs to the room you're in; read it when you enter one.
@@ -189,6 +211,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // Seconds on what you're working on now (updated with the tick).
+  const [taskSeconds, setTaskSeconds] = useState(0);
   const roomRef = useRef<StudyRoom | null>(null);
   // Focus time you were in the room for, saved as a session when the focus block ends.
   const acc = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
@@ -285,7 +309,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           // Someone stopped the free timer: save what you studied.
           flushFocus();
         }
-        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) a.since = tk;
+        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at && !awayRef.current) a.since = tk;
         roomRef.current = r;
         persistAcc();
         setRoom(r);
@@ -304,12 +328,18 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     if (!code || !user) return;
     const ping = () =>
       getBackend()
-        .setRoomMember(code, user.uid, { name: user.name || t("Friend"), photoURL: user.photoURL, seen: Date.now() })
+        .setRoomMember(code, user.uid, {
+          name: user.name || t("Friend"),
+          photoURL: user.photoURL,
+          seen: Date.now(),
+          ...(awayRef.current ? { away: true } : {}),
+        })
         .catch(() => {});
     ping();
     const tk = setInterval(ping, HEARTBEAT_MS);
     return () => clearInterval(tk);
-  }, [code, user]);
+    // Going on a break or coming back pings right away too, so the others see it.
+  }, [code, user, away]);
 
   // Tick, and move to the next phase when the time is up (only one person's write wins).
   useEffect(() => {
@@ -319,6 +349,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       setNow(n);
       persistAcc();
       const r = roomRef.current;
+      // What you're on now: its saved time, plus the room time collected since (up to the end of a focus block).
+      const a = acc.current;
+      const to = r?.phase === "focus" && r.ends_at ? Math.min(n, r.ends_at) : n;
+      setTaskSeconds(
+        taskRef.current
+          ? Math.floor((taskMs.current + a.ms + (a.since !== null ? Math.max(0, to - a.since) : 0)) / 1000)
+          : 0,
+      );
       if (r?.ends_at && r.phase !== "free" && n >= r.ends_at) {
         const toBreak = r.phase === "focus";
         getBackend()
@@ -345,7 +383,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const here = room
     ? Object.entries(room.members)
         .filter(([, m]) => now - m.seen < HERE_MS)
-        .map(([uid, m]) => ({ uid, name: m.name, photoURL: m.photoURL }))
+        .map(([uid, m]) => ({ uid, name: m.name, photoURL: m.photoURL, away: !!m.away }))
     : [];
 
   const update = (patch: Parameters<ReturnType<typeof getBackend>["updateRoom"]>[1]) => {
@@ -408,6 +446,10 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem(ACC_STORE);
       } catch {}
       setTaskState(null);
+      setAwayCode(null);
+      try {
+        localStorage.removeItem(AWAY_STORE);
+      } catch {}
       setProfile({ room_code: null, room_invite: null });
       setRoom(null);
       const b = getBackend();
@@ -453,9 +495,31 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     setTask(next) {
       splitOff();
       taskMs.current = 0;
+      setTaskSeconds(0);
       setTaskState(next);
     },
     done,
+    away,
+    setAway(on) {
+      if (!code || on === awayRef.current) return;
+      if (on) {
+        // Count your time up to now, then stop counting for you.
+        cut();
+        acc.current.since = null;
+      } else {
+        // Back: count from now, if the room is counting.
+        const r = roomRef.current;
+        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) acc.current.since = Date.now();
+      }
+      awayRef.current = on;
+      setAwayCode(on ? code : null);
+      try {
+        if (on) localStorage.setItem(AWAY_STORE, code);
+        else localStorage.removeItem(AWAY_STORE);
+      } catch {}
+      persistAcc();
+    },
+    taskSeconds,
     completeTask() {
       const t = taskRef.current;
       if (!t) return;
@@ -531,6 +595,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       // Whatever you were on gets its time first, then this one picks up with its earlier minutes.
       splitOff();
       taskMs.current = d.minutes * 60000;
+      setTaskSeconds(d.minutes * 60);
       setDone(done.filter((x) => x.at !== at));
       setTaskState({ ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed });
     },

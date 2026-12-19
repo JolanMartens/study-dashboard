@@ -112,6 +112,8 @@ export interface RoomMember {
   photoURL: string | null;
   /** Last sign of life (ms); people count as here for 2 minutes after it. */
   seen: number;
+  /** On a personal break: the room's timer keeps going, but this person's time isn't counted. */
+  away?: boolean;
 }
 
 export type Row = { id: string } & Record<string, unknown>;

@@ -1833,4 +1833,14 @@ export const NL: Record<string, string> = {
   "📚 {chapters} {v} ready{v2}": "📚 {chapters} {v} klaar{v2}",
   "🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)":
     "🔗 Plak een link om in te sluiten (Spotify, Google Agenda, YouTube…)",
+  "You're on a break. Your time isn't counted until you're back.":
+    "Je hebt pauze. Je tijd telt pas weer als je terug bent.",
+  "End your break: your time counts again": "Stop je pauze: je tijd telt weer",
+  "I'm back": "Ik ben terug",
+  "Only for you: the room's timer keeps going for everyone, but your time isn't counted until you're back":
+    "Alleen voor jou: de timer van de kamer loopt door voor iedereen, maar jouw tijd telt pas weer als je terug bent",
+  "My break": "Mijn pauze",
+  "{name} is on a break": "{name} heeft pauze",
+  "Time on this one (paused while you're on a break)": "Tijd hieraan (staat stil tijdens je pauze)",
+  "Time on this one, in this room": "Tijd hieraan, in deze kamer",
 };
