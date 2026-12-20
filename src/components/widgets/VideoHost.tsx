@@ -510,13 +510,13 @@ function usePlayerControls(p: Player, frame: () => HTMLIFrameElement | null) {
 function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | null }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const meta = useSpotifyMeta(p.kind === "spotify" ? p.uri : undefined, p.kind === "spotify" ? p.src : undefined);
+  const meta = useSpotifyMeta(undefined, p.kind === "spotify" ? p.src : undefined);
   const { playing, pos, dur, spotify, seek, toggle, previous, next } = usePlayerControls(p, frame);
   const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/15 disabled:opacity-40";
   const big = hover || pinned;
   return (
     <div
-      className={`max-w-full rounded-2xl bg-accent text-sm text-accent-fg shadow-xl ring-1 ring-black/10 transition-[width,padding] duration-200 ${
+      className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-accent-fg shadow-xl ring-1 ring-white/25 backdrop-blur-xl backdrop-saturate-150 transition-[width,padding] duration-200 [text-shadow:0_1px_2px_rgb(0_0_0/0.18)] ${
         big ? "w-72 px-3 pt-2 pb-2.5" : "w-56 px-3 py-1.5"
       }`}
       role="region"
@@ -527,6 +527,13 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
       onFocus={() => setHover(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false)}
     >
+      {/* Slow blurry color blobs drifting through each other, like one liquid moving inside another. */}
+      <div className="liquid-bg" aria-hidden>
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
       <div className="flex items-center gap-2">
         <button
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -835,7 +842,7 @@ export function ThemedSpotify({
   const list = useSyncExternalStore(subscribe, getPlayers, () => NONE);
   const p: Player = list.find((x) => x.id === id) ?? { id, kind: "spotify", src, title, state: null };
   const { playing, pos, dur, toggle, previous, next, seek } = usePlayerControls(p, () => null);
-  const meta = useSpotifyMeta(p.uri, src);
+  const meta = useSpotifyMeta(undefined, src);
   const name = meta?.title || title;
   const sub = meta?.isSong ? title : t("Spotify");
   // The controller exists once Spotify's player has loaded.

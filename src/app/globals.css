@@ -683,3 +683,85 @@ html[data-density="compact"] .card.p-4 {
 [data-settings-search]:has([data-setting]) .settings-empty {
   display: none;
 }
+
+/*
+ * The corner music player's background: see-through glass with four blurry blobs in the theme's accent color (lighter, darker and
+ * two shifted hues) drifting slowly through each other, like one liquid moving inside another.
+ */
+.liquid-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  /* A bit see-through, like light liquid glass: the page shows through, blurred (backdrop-blur on the player). */
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+  pointer-events: none;
+}
+/* The glass: a soft shine from the top and a thin bright edge. */
+.liquid-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.04) 45%, transparent 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.08);
+}
+.liquid-bg span {
+  position: absolute;
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 45% 55% 60% 40% / 50% 45% 55% 50%;
+  filter: blur(16px);
+  opacity: 0.7;
+  animation: liquid-drift 26s ease-in-out infinite alternate;
+}
+.liquid-bg span:nth-child(1) {
+  background: color-mix(in srgb, var(--accent) 65%, white);
+  left: -20%;
+  top: -60%;
+}
+.liquid-bg span:nth-child(2) {
+  background: color-mix(in srgb, var(--accent) 65%, black);
+  right: -25%;
+  bottom: -70%;
+  animation-duration: 32s;
+  animation-delay: -8s;
+}
+.liquid-bg span:nth-child(3) {
+  background: var(--accent);
+  filter: blur(16px) hue-rotate(45deg);
+  left: 30%;
+  top: -40%;
+  animation-duration: 38s;
+  animation-delay: -15s;
+  animation-direction: alternate-reverse;
+}
+.liquid-bg span:nth-child(4) {
+  background: var(--accent);
+  filter: blur(16px) hue-rotate(-40deg);
+  left: -10%;
+  bottom: -60%;
+  animation-duration: 44s;
+  animation-delay: -22s;
+}
+@keyframes liquid-drift {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  33% {
+    transform: translate(35%, 20%) rotate(60deg) scale(1.15);
+  }
+  66% {
+    transform: translate(-15%, 35%) rotate(140deg) scale(0.9);
+  }
+  100% {
+    transform: translate(25%, -10%) rotate(220deg) scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liquid-bg span {
+    animation: none;
+  }
+}
