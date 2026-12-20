@@ -516,7 +516,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
   const big = hover || pinned;
   return (
     <div
-      className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-text shadow-xl ring-1 ring-white/40 backdrop-blur-2xl backdrop-saturate-150 transition-[width,padding] duration-200 ${
+      className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-text shadow-xl ring-1 ring-white/40 backdrop-blur-[5px] backdrop-saturate-150 transition-[width,padding] duration-200 ${
         big ? "w-72 px-3 pt-2 pb-2.5" : "w-56 px-3 py-1.5"
       }`}
       role="region"
