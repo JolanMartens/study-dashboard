@@ -40,6 +40,9 @@ interface Player {
   drawn?: number;
   /** Spotify: the song or episode playing now (spotify:track:…), for its name and cover. */
   uri?: string;
+  /** Spotify: name and artist of that song, from the playlist's song list (shown before the cover loads). */
+  song?: string;
+  artist?: string;
 }
 
 let players: Player[] = [];
@@ -213,6 +216,45 @@ function loadSpotifyApi() {
 }
 const spotifyControllers = new Map<string, SpotifyController>();
 
+type ListTrack = { uri: string; title: string; artist: string; duration: number };
+/** The songs of a playlist or album, per Spotify address (from /api/spotify-track?list=…). */
+const songLists = new Map<string, ListTrack[] | null>();
+const songListLoading = new Set<string>();
+/** Which song of its list each player is on, per widget id. */
+const songIndex = new Map<string, number>();
+
+function loadSongList(src: string) {
+  const uri = spotifyUriOf(src);
+  if (!uri || !/:(playlist|album):/.test(uri) || songLists.has(uri) || songListLoading.has(uri)) return;
+  songListLoading.add(uri);
+  fetch(`/api/spotify-track?list=${encodeURIComponent(uri)}`)
+    .then((r) => (r.ok ? (r.json() as Promise<{ tracks?: ListTrack[] }>) : null))
+    .then((d) => songLists.set(uri, d?.tracks?.length ? d.tracks : null))
+    .catch(() => {})
+    .finally(() => songListLoading.delete(uri));
+}
+
+/**
+ * Which song of the playlist is playing. Spotify's embed doesn't say, so: the song it names if it's in the
+ * list; otherwise the song with this length (the next one in the list if several have it); otherwise (all
+ * 30-second previews, say) the song after the last one.
+ */
+function matchSong(p: Player, hint: string, durMs?: number): ListTrack | null {
+  const key = spotifyUriOf(p.src);
+  const list = key ? songLists.get(key) : null;
+  if (!list?.length) return null;
+  const last = songIndex.get(p.id) ?? -1;
+  let idx = hint.startsWith("spotify:track:") ? list.findIndex((t) => t.uri === hint) : -1;
+  if (idx < 0 && durMs && durMs !== 30000) {
+    const near = list.flatMap((t, i) => (t.duration && Math.abs(t.duration - durMs) < 1500 ? [i] : []));
+    if (near.length) idx = near.find((i) => i > last) ?? near[0];
+  }
+  // No way to tell: move on only if the last song had been playing a while (it ended, or you pressed next).
+  if (idx < 0) idx = last < 0 ? 0 : (p.pos ?? 0) > 5 ? (last + 1) % list.length : last;
+  songIndex.set(p.id, idx);
+  return list[idx];
+}
+
 /** The normal open.spotify.com address of a Spotify embed link (what the iFrame API wants). */
 function spotifyPageUrl(src: string) {
   return src.replace("open.spotify.com/embed/", "open.spotify.com/").split("?")[0];
@@ -239,6 +281,7 @@ function SpotifyFrame({
     const box = inner.current;
     const holder = document.createElement("div");
     box?.appendChild(holder);
+    loadSongList(p.src);
     loadSpotifyApi()
       .then((api) =>
         api.createController(holder, { url: spotifyPageUrl(p.src), width: "100%", height: "100%" }, (c) => {
@@ -246,17 +289,24 @@ function SpotifyFrame({
           ctrl = c;
           spotifyControllers.set(p.id, c);
           emit(); // the themed widget styles enable their buttons now
-          c.addListener("playback_started", (e) => {
-            if (e.data.playingURI) stateRef.current(1, undefined, undefined, e.data.playingURI);
+          // A new song started (or the length changed, also a new song): tell the host, which works out
+          // which song of the playlist it is. "*" means "a new song, Spotify didn't say which".
+          let lastDur = -1;
+          c.addListener("playback_started", () => {
+            // The next update (with the new song's length) works out which song it is.
+            lastDur = -1;
           });
-          c.addListener("playback_update", (e) =>
+          c.addListener("playback_update", (e) => {
+            const d = e.data.duration;
+            const changed = typeof d === "number" && d > 0 && d !== lastDur;
+            if (changed) lastDur = d;
             stateRef.current(
               e.data.isPaused ? 2 : e.data.isBuffering ? 3 : 1,
               e.data.position,
-              e.data.duration,
-              e.data.playingURI,
-            ),
-          );
+              d,
+              changed ? e.data.playingURI || "*" : undefined,
+            );
+          });
         }),
       )
       .catch(() => {
@@ -399,10 +449,14 @@ export function VideoHost() {
               else frames.current.delete(p.id);
             }}
             onState={(state, posMs, durMs, uri) => {
+              // uri is set when a song may have changed (see SpotifyFrame).
               const x = players.find((y) => y.id === p.id);
               if (!x) return;
-              if (uri && uri !== x.uri) {
-                x.uri = uri;
+              const track = uri ? matchSong(x, uri, durMs) : null;
+              if (track && track.uri !== x.uri) {
+                x.uri = track.uri;
+                x.song = track.title || undefined;
+                x.artist = track.artist || undefined;
                 emit();
               }
               if (typeof posMs === "number" && typeof durMs === "number") setProgress(x, posMs / 1000, durMs / 1000);
@@ -545,8 +599,10 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
             <Music size={14} className={`shrink-0 ${playing ? "" : "opacity-60"}`} aria-hidden />
           )}
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium">{meta?.title || p.title}</span>
-            {big && meta?.isSong && <span className="block truncate text-xs opacity-75">{p.title}</span>}
+            <span className="block truncate font-medium">{p.song || meta?.title || p.title}</span>
+            {big && (p.artist || meta?.isSong) && (
+              <span className="block truncate text-xs opacity-75">{p.artist || p.title}</span>
+            )}
           </span>
         </button>
         {!big && (
@@ -836,8 +892,8 @@ export function ThemedSpotify({
   const p: Player = list.find((x) => x.id === id) ?? { id, kind: "spotify", src, title, state: null };
   const { playing, pos, dur, toggle, previous, next, seek } = usePlayerControls(p, () => null);
   const meta = useSpotifyMeta(p.uri, src);
-  const name = meta?.title || title;
-  const sub = meta?.isSong ? title : t("Spotify");
+  const name = p.song || meta?.title || title;
+  const sub = p.artist || (meta?.isSong ? title : t("Spotify"));
   // The controller exists once Spotify's player has loaded.
   const ready = p.state !== null || spotifyControllers.has(id);
   const cover = meta?.cover;
