@@ -527,8 +527,9 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
       onFocus={() => setHover(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false)}
     >
-      {/* Slow blurry color blobs drifting through each other, like one liquid moving inside another. */}
+      {/* Separate soft blobs drifting slowly and changing shape, like drops of one liquid inside another. */}
       <div className="liquid-bg" aria-hidden>
+        <span />
         <span />
         <span />
         <span />
