@@ -849,6 +849,8 @@ function NotificationsSection() {
               "On an iPhone or iPad, notifications only work from the Home Screen app: tap Share › Add to Home Screen, open studydough from there and come back here.",
             )}
           </p>
+        ) : support === "not-setup" ? (
+          <p className="text-sm text-muted">{t("Notifications aren't set up on this site yet.")}</p>
         ) : support === "unsupported" ? (
           <p className="text-sm text-muted">{t("This browser can't show notifications.")}</p>
         ) : onHere ? (

@@ -99,10 +99,16 @@ Every push to `main` deploys automatically. Send the link to your friends and th
 
 Settings › Notifications sends a **morning overview** (exams, planned study blocks and tasks due today or late) and a **due soon** reminder before a task or to-do is due, at the times each person picks. They're real push notifications, so they arrive with the app closed. On Android they work in Chrome; on an iPhone or iPad (iOS 16.4 or later) only after **Share › Add to Home Screen**, opened from there.
 
-A GitHub Action (`.github/workflows/notifications.yml`) runs `scripts/notify/send.mjs` every 15 minutes and sends them. It needs two repository secrets (GitHub › Settings › Secrets and variables › Actions › New repository secret):
+A GitHub Action (`.github/workflows/notifications.yml`) runs `scripts/notify/send.mjs` every 15 minutes and sends them. Set it up once:
 
-1. `FIREBASE_SERVICE_ACCOUNT`: in the Firebase console, **Project settings › Service accounts › Generate new private key**. Paste the whole JSON file as the value. Never commit this file.
-2. `VAPID_PRIVATE_KEY`: the private half of the key pair whose public half is in `src/lib/push.ts`. To make a new pair, run `npx web-push generate-vapid-keys`, put the private key in this secret, and the public key in `src/lib/push.ts` and `scripts/notify/send.mjs` (or in the `NEXT_PUBLIC_VAPID_PUBLIC_KEY` variable on Vercel and the `VAPID_PUBLIC_KEY` secret). Everyone then turns notifications on again.
+1. Make a key pair on your computer: `npx web-push generate-vapid-keys`. It prints a public key and a private key.
+2. On Vercel (Project › Settings › Environment Variables), add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` with the **public** key, then redeploy. Until then, Settings › Notifications says notifications aren't set up yet.
+3. On GitHub (Settings › Secrets and variables › Actions › New repository secret), add:
+   - `VAPID_PUBLIC_KEY`: the same public key;
+   - `VAPID_PRIVATE_KEY`: the private key (never commit it or put it on Vercel);
+   - `FIREBASE_SERVICE_ACCOUNT`: in the Firebase console, **Project settings › Service accounts › Generate new private key**, and paste the whole JSON file. Never commit this file.
+
+If you ever make a new key pair, everyone has to turn notifications on again.
 
 Try it with **Actions › Notifications › Run workflow** (tick "Only log what would be sent" to send nothing). Without the secrets the workflow does nothing. What was sent is kept in the `push_state` collection, which the app can't read.
 

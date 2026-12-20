@@ -1898,4 +1898,5 @@ export const NL: Record<string, string> = {
     "Op een iPhone of iPad werken meldingen alleen vanuit de app op je beginscherm: tik op Deel › Zet op beginscherm, open studydough van daaruit en kom hier terug.",
   "Turn them on on every phone or computer that should get them. On an iPhone, first add studydough to your Home Screen (Share › Add to Home Screen) and open it from there.":
     "Zet ze aan op elke gsm of computer die ze moet krijgen. Op een iPhone zet je studydough eerst op je beginscherm (Deel › Zet op beginscherm) en open je het van daaruit.",
+  "Notifications aren't set up on this site yet.": "Meldingen zijn nog niet ingesteld op deze site.",
 };

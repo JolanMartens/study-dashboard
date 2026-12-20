@@ -11,26 +11,25 @@
  *
  * Needs these environment variables (GitHub secrets):
  *   FIREBASE_SERVICE_ACCOUNT  the JSON key of a Firebase service account (Project settings › Service accounts)
- *   VAPID_PRIVATE_KEY         the private half of the key pair whose public half is in src/lib/push.ts
- * Optional: VAPID_PUBLIC_KEY (when you made a new pair), DRY_RUN=1 (log instead of sending).
+ *   VAPID_PUBLIC_KEY          the public half of the key pair (same value as NEXT_PUBLIC_VAPID_PUBLIC_KEY on Vercel)
+ *   VAPID_PRIVATE_KEY         its private half
+ * Optional: DRY_RUN=1 (log instead of sending).
  */
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import * as webpush from "web-push";
 
 const SITE = "https://studydough.vercel.app";
-const PUBLIC_KEY =
-  process.env.VAPID_PUBLIC_KEY ||
-  "BLURlYTtQhLVtZVRkkZEMsOM2vfzLhTvnYSt9CA4S_7urJX8qPhqAtI-ZSb4ePl7-TG6HeIbwgNYIB6uekZsIew";
+const PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
 const DRY = process.env.DRY_RUN === "1";
 /** A late run still sends the morning overview up to this long after the chosen time. */
 const MORNING_WINDOW_MIN = 180;
 /** No due-soon reminders after this time (they wait for the next day). */
 const QUIET_FROM = "22:00";
 
-if (!process.env.FIREBASE_SERVICE_ACCOUNT || !process.env.VAPID_PRIVATE_KEY) {
+if (!process.env.FIREBASE_SERVICE_ACCOUNT || !process.env.VAPID_PRIVATE_KEY || !PUBLIC_KEY) {
   console.log(
-    "FIREBASE_SERVICE_ACCOUNT or VAPID_PRIVATE_KEY isn't set: nothing to do. See README › Phone notifications.",
+    "FIREBASE_SERVICE_ACCOUNT, VAPID_PUBLIC_KEY or VAPID_PRIVATE_KEY isn't set: nothing to do. See README › Phone notifications.",
   );
   process.exit(0);
 }

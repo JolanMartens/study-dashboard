@@ -9,19 +9,18 @@
 import type { PushSub } from "./types";
 
 /**
- * The public half of the VAPID key pair. It's public by design (every browser that subscribes sees it). The
- * private half only lives in the GitHub secret VAPID_PRIVATE_KEY. NEXT_PUBLIC_VAPID_PUBLIC_KEY overrides it
- * if you ever make a new pair.
+ * The public half of the VAPID key pair (public by design: every browser that subscribes sees it). Set it as
+ * NEXT_PUBLIC_VAPID_PUBLIC_KEY on Vercel; the private half only lives in the GitHub secret VAPID_PRIVATE_KEY.
+ * Empty: notifications aren't set up on this site yet.
  */
-export const VAPID_PUBLIC_KEY =
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ||
-  "BLURlYTtQhLVtZVRkkZEMsOM2vfzLhTvnYSt9CA4S_7urJX8qPhqAtI-ZSb4ePl7-TG6HeIbwgNYIB6uekZsIew";
+export const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
-export type PushSupport = "ok" | "ios-install" | "unsupported";
+export type PushSupport = "ok" | "ios-install" | "unsupported" | "not-setup";
 
 /** Can this browser get push notifications? On an iPhone only once the app is added to the Home Screen. */
 export function pushSupport(): PushSupport {
   if (typeof window === "undefined") return "unsupported";
+  if (!VAPID_PUBLIC_KEY) return "not-setup";
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent));
   const standalone =
