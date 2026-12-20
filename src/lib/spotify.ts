@@ -13,7 +13,7 @@
  * developer dashboard, and they need Spotify Premium.
  */
 
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 export const SPOTIFY_CLIENT_ID = process.env.NEXT_PUBLIC_SPOTIFY_CLIENT_ID ?? "";
 const SCOPES = [
@@ -26,6 +26,35 @@ const SCOPES = [
   "user-read-private",
 ].join(" ");
 const TOKENS = "sd-spotify-tokens";
+/** SHA-256 hashes of the allowed email addresses (see SPOTIFY_USERS in next.config.ts). Empty: everyone. */
+const USER_HASHES = (process.env.NEXT_PUBLIC_SPOTIFY_USER_HASHES ?? "").split(",").filter(Boolean);
+
+/**
+ * May this studydough account use the account mode? Only when logging in with Spotify is set up, and the
+ * account's email is on the site owner's list (if there is one). Null while checking.
+ */
+export function useSpotifyAllowed(email: string | null | undefined): boolean | null {
+  const [hit, setHit] = useState<{ email: string; ok: boolean } | null>(null);
+  const key = (email ?? "").trim().toLowerCase();
+  useEffect(() => {
+    if (!SPOTIFY_CLIENT_ID || !USER_HASHES.length || !key) return;
+    let live = true;
+    crypto.subtle
+      .digest("SHA-256", new TextEncoder().encode(key))
+      .then((buf) => {
+        const hex = Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+        if (live) setHit({ email: key, ok: USER_HASHES.includes(hex) });
+      })
+      .catch(() => live && setHit({ email: key, ok: false }));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+  if (!SPOTIFY_CLIENT_ID) return false;
+  if (!USER_HASHES.length) return true;
+  if (!key) return false;
+  return hit && hit.email === key ? hit.ok : null;
+}
 const PENDING = "sd-spotify-login";
 const API = "https://api.spotify.com/v1";
 

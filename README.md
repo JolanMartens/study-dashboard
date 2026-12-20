@@ -121,6 +121,7 @@ The Spotify widget can use a Spotify link (works for everyone) or **My Spotify a
 3. Under **Which API/SDKs are you planning to use?** tick **Web API** and **Web Playback SDK**, then save.
 4. Copy the **Client ID** (not the secret) and add it on Vercel as `NEXT_PUBLIC_SPOTIFY_CLIENT_ID`, then redeploy.
 5. **User Management** in the app's settings: add the name and Spotify email of everyone who may log in, yourself too.
+6. On Vercel, add `SPOTIFY_USERS`: the studydough login emails of those same people, separated by commas (for example `me@gmail.com, friend@gmail.com`), then redeploy. Only they see the **My Spotify account** choice; everyone else keeps the link mode. Only hashes of the addresses end up in the website, never the addresses. Without `SPOTIFY_USERS`, everyone sees the choice.
 
 Spotify's rules for apps like this (2026): at most **5 people** can log in, they need **Spotify Premium**, and more needs Spotify's extended access, which is only for registered businesses.
 

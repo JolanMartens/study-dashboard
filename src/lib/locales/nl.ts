@@ -1940,4 +1940,5 @@ export const NL: Record<string, string> = {
   "You didn't allow studydough to use your Spotify account.": "Je gaf studydough geen toegang tot je Spotify-account.",
   "Shows the song playing on your Spotify account, on any device (your phone, the Spotify app, this browser), with play/pause, previous, next, shuffle and a device picker. You log in once per device. Spotify only allows people the site owner added to its list, with Premium.":
     "Toont het nummer dat speelt op je Spotify-account, op elk toestel (je gsm, de Spotify-app, deze browser), met afspelen/pauze, vorige, volgende, shuffle en een toestelkiezer. Je logt één keer in per toestel. Spotify laat alleen mensen toe die de eigenaar van de site op de lijst zette, met Premium.",
+  "This Spotify widget uses a Spotify account. Open its settings to use a Spotify link instead.": "Deze Spotify-widget gebruikt een Spotify-account. Open de instellingen om een Spotify-link te gebruiken.",
 };

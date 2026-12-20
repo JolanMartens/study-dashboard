@@ -21,7 +21,7 @@ import type { WidgetConfigs } from "@/lib/types";
 import { t } from "@/lib/i18n";
 import { ProgressBar } from "./PlayerBits";
 import { SpotifyAccountMini, useAccountWidgetShown } from "./SpotifyAccount";
-import { useSpotifyLogin } from "@/lib/spotify";
+import { useSpotifyAllowed, useSpotifyLogin } from "@/lib/spotify";
 
 export type PlayerKind = "youtube" | "spotify";
 
@@ -297,7 +297,7 @@ function SpotifyFrame({
 /** Lives in the app shell: renders every YouTube player and keeps it lined up with its slot. */
 export function VideoHost() {
   const list = useSyncExternalStore(subscribe, getPlayers, () => NONE);
-  const { widgets } = useData();
+  const { widgets, user } = useData();
   const frames = useRef(new Map<string, HTMLElement>());
 
   // Forget players whose widget was deleted or no longer has a link.
@@ -389,8 +389,10 @@ export function VideoHost() {
   // Your Spotify account's corner player: when you have an account widget, but not on this page.
   const accountWidgetShown = useAccountWidgetShown();
   const spotifyLoggedIn = useSpotifyLogin();
+  const spotifyAllowed = useSpotifyAllowed(user?.email);
   const showAccount =
     spotifyLoggedIn &&
+    !!spotifyAllowed &&
     !accountWidgetShown &&
     widgets.some((w) => w.type === "spotify" && (w.config as WidgetConfigs["spotify"]).source === "account");
   const background = list.filter(

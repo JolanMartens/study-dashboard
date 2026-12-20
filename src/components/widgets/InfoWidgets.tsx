@@ -12,6 +12,7 @@ import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
 import { SpotifyAccountWidget } from "./SpotifyAccount";
+import { useSpotifyAllowed } from "@/lib/spotify";
 import { ThemedSpotify, useVideoSlot, type PlayerKind, type ThemedSpotifyStyle } from "./VideoHost";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -1014,7 +1015,7 @@ const SPOTIFY_STYLES: { id: SpotifyStyle; label: string; hint: string; height: n
 
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
   const cfg = widget.config as WidgetConfigs["spotify"];
-  if (cfg.source === "account") return <SpotifyAccountWidget title={cfg.title} />;
+  if (cfg.source === "account") return <SpotifyAccountGate title={cfg.title} />;
   const src = cfg.url ? spotifyEmbed(cfg.url) : null;
   if (!src) {
     return (
@@ -1051,25 +1052,29 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
   const current = cfg.style ?? "compact";
   const bad = !!cfg.url && !spotifyEmbed(cfg.url);
   const account = cfg.source === "account";
-  const sourcePicker = (
-    <div className="mb-3 grid grid-cols-2 gap-2">
-      {(
-        [
-          ["link", t("Spotify link"), t("A playlist, album or song. Works for everyone.")],
-          ["account", t("My Spotify account"), t("Log in: see and control what's playing on any device. Premium.")],
-        ] as const
-      ).map(([id, label, hint]) => (
-        <button
-          key={id}
-          onClick={() => set({ source: id === "link" ? undefined : id })}
-          className={`rounded-lg border px-2 py-2 text-left ${(account ? "account" : "link") === id ? "border-accent bg-hover" : "border-line"}`}
-        >
-          <span className="block text-sm font-medium">{label}</span>
-          <span className="block text-xs text-muted">{hint}</span>
-        </button>
-      ))}
-    </div>
-  );
+  const { user } = useData();
+  const allowed = useSpotifyAllowed(user?.email);
+  // Only people on the site owner's list get the choice (Spotify lets 5 accounts log in).
+  const sourcePicker =
+    !allowed && !account ? null : (
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["link", t("Spotify link"), t("A playlist, album or song. Works for everyone.")],
+            ["account", t("My Spotify account"), t("Log in: see and control what's playing on any device. Premium.")],
+          ] as const
+        ).map(([id, label, hint]) => (
+          <button
+            key={id}
+            onClick={() => set({ source: id === "link" ? undefined : id })}
+            className={`rounded-lg border px-2 py-2 text-left ${(account ? "account" : "link") === id ? "border-accent bg-hover" : "border-line"}`}
+          >
+            <span className="block text-sm font-medium">{label}</span>
+            <span className="block text-xs text-muted">{hint}</span>
+          </button>
+        ))}
+      </div>
+    );
   if (account)
     return (
       <div>
@@ -1194,4 +1199,18 @@ function PixelField({
       />
     </Field>
   );
+}
+
+/** The account mode, only for people on the list; anyone else sees a short note (and can switch to a link). */
+function SpotifyAccountGate({ title }: { title?: string }) {
+  const { user } = useData();
+  const allowed = useSpotifyAllowed(user?.email);
+  if (allowed === null) return null;
+  if (!allowed)
+    return (
+      <div className="card p-4 text-center text-sm text-muted">
+        {t("This Spotify widget uses a Spotify account. Open its settings to use a Spotify link instead.")}
+      </div>
+    );
+  return <SpotifyAccountWidget title={title} />;
 }
