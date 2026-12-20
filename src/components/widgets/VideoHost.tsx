@@ -45,6 +45,11 @@ interface Player {
 let players: Player[] = [];
 /** Slots on screen, per widget. The newest wins (the drag preview, while dragging). */
 const slots = new Map<string, HTMLElement[]>();
+/**
+ * Widgets that draw their own player (the themed Spotify styles): Spotify plays out of sight, and the widget
+ * shows its own cover, name and buttons. Counted per widget id, like slots.
+ */
+const headless = new Map<string, number>();
 const listeners = new Set<() => void>();
 const emit = () => {
   players = [...players];
@@ -69,11 +74,18 @@ function withApi(src: string) {
 }
 
 /** Called by the embed and Spotify widgets: reserve a slot for this widget's player. */
-export function useVideoSlot(id: string, src: string, title: string, kind: PlayerKind = "youtube") {
+export function useVideoSlot(
+  id: string,
+  src: string,
+  title: string,
+  kind: PlayerKind = "youtube",
+  /** The widget draws its own player: keep the real one out of sight (and out of the corner). */
+  hidden = false,
+) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el && !hidden) return;
     const existing = players.find((p) => p.id === id);
     if (!existing) players.push({ id, kind, src, title, state: null });
     else if (existing.src !== src || existing.title !== title || existing.kind !== kind) {
@@ -84,6 +96,16 @@ export function useVideoSlot(id: string, src: string, title: string, kind: Playe
     }
     const p = players.find((x) => x.id === id);
     if (p) p.barPaused = false;
+    if (hidden || !el) {
+      headless.set(id, (headless.get(id) ?? 0) + 1);
+      emit();
+      return () => {
+        const n = (headless.get(id) ?? 1) - 1;
+        if (n > 0) headless.set(id, n);
+        else headless.delete(id);
+        emit();
+      };
+    }
     slots.set(id, [...(slots.get(id) ?? []), el]);
     emit();
     return () => {
@@ -92,7 +114,7 @@ export function useVideoSlot(id: string, src: string, title: string, kind: Playe
       else slots.delete(id);
       emit();
     };
-  }, [id, src, title, kind]);
+  }, [id, src, title, kind, hidden]);
   return ref;
 }
 
@@ -149,6 +171,7 @@ function setProgress(p: Player, pos: number, dur: number) {
 
 interface SpotifyController {
   togglePlay(): void;
+  play(): void;
   seek(seconds: number): void;
   restart(): void;
   pause(): void;
@@ -222,6 +245,10 @@ function SpotifyFrame({
           if (gone) return c.destroy();
           ctrl = c;
           spotifyControllers.set(p.id, c);
+          emit(); // the themed widget styles enable their buttons now
+          c.addListener("playback_started", (e) => {
+            if (e.data.playingURI) stateRef.current(1, undefined, undefined, e.data.playingURI);
+          });
           c.addListener("playback_update", (e) =>
             stateRef.current(
               e.data.isPaused ? 2 : e.data.isBuffering ? 3 : 1,
@@ -251,12 +278,14 @@ function SpotifyFrame({
   return (
     <div
       ref={register}
-      className="fixed top-0 left-0 z-[1] block overflow-hidden rounded-xl print:hidden"
+      // A little rounder than Spotify's own 12px corners and no light canvas behind the embed, so no white
+      // specks show at the corners on a dark or colored page.
+      className="fixed top-0 left-0 z-[1] block overflow-hidden rounded-[14px] bg-transparent print:hidden"
       style={{ transform: "translate(-10000px, 0)", width: 320, height: 152, opacity: 0 }}
     >
       <div
         ref={inner}
-        className="h-full w-full [&_iframe]:block [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0"
+        className="h-full w-full [&_iframe]:block [&_iframe]:!h-full [&_iframe]:!w-full [&_iframe]:border-0 [&_iframe]:bg-transparent [&_iframe]:[color-scheme:normal]"
       />
     </div>
   );
@@ -334,7 +363,7 @@ export function VideoHost() {
           s.transform = `translate(${r.left}px, ${r.top}px)`;
           s.width = `${r.width}px`;
           s.height = `${r.height}px`;
-          s.clipPath = `inset(${Math.max(0, clip.top)}px ${Math.max(0, clip.right)}px ${Math.max(0, clip.bottom)}px ${Math.max(0, clip.left)}px)`;
+          s.clipPath = `inset(${Math.max(0, clip.top)}px ${Math.max(0, clip.right)}px ${Math.max(0, clip.bottom)}px ${Math.max(0, clip.left)}px${f.tagName === "IFRAME" ? "" : " round 14px"})`;
           s.opacity = "1";
           s.pointerEvents = slot.closest(".pointer-events-none") ? "none" : "auto";
         } else {
@@ -354,7 +383,8 @@ export function VideoHost() {
   }, [list]);
 
   const background = list.filter(
-    (p) => !slots.has(p.id) && (p.state === 1 || p.state === 3 || (p.state === 2 && p.barPaused)),
+    (p) =>
+      !slots.has(p.id) && !headless.has(p.id) && (p.state === 1 || p.state === 3 || (p.state === 2 && p.barPaused)),
   );
 
   return (
@@ -432,11 +462,9 @@ const clock = (sec: number) => {
  * The corner player for something that plays on another page: title, previous / play-pause / next, a
  * progress bar you can click to jump, and stop. Accent colored, so it doesn't melt into the page.
  */
-function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | null }) {
+/** Play, pause, previous, next and jump for one player, with where it is now (moves along while playing). */
+function usePlayerControls(p: Player, frame: () => HTMLIFrameElement | null) {
   const playing = p.state === 1 || p.state === 3;
-  const [hover, setHover] = useState(false);
-  const [pinned, setPinned] = useState(false);
-  const meta = useSpotifyMeta(p.kind === "spotify" ? p.uri : undefined);
   // While playing, move the bar along between updates from the player.
   const [now, setNow] = useState(() => p.at ?? 0);
   useEffect(() => {
@@ -457,6 +485,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
     markBarPaused(p.id, playing);
     if (spotify) {
       if (playing) ctrl()?.pause();
+      else if (p.state === null || p.state === -1) ctrl()?.play();
       else ctrl()?.resume();
     } else command(frame(), playing ? "pauseVideo" : "playVideo");
   };
@@ -475,6 +504,14 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
       if (dur > 1) seek(dur - 0.25);
     } else command(frame(), "nextVideo");
   };
+  return { playing, pos, dur, spotify, seek, toggle, previous, next };
+}
+
+function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | null }) {
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const meta = useSpotifyMeta(p.kind === "spotify" ? p.uri : undefined, p.kind === "spotify" ? p.src : undefined);
+  const { playing, pos, dur, spotify, seek, toggle, previous, next } = usePlayerControls(p, frame);
   const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/15 disabled:opacity-40";
   const big = hover || pinned;
   return (
@@ -509,7 +546,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate font-medium">{meta?.title || p.title}</span>
-            {big && meta?.title && <span className="block truncate text-xs opacity-75">{p.title}</span>}
+            {big && meta?.isSong && <span className="block truncate text-xs opacity-75">{p.title}</span>}
           </span>
         </button>
         {!big && (
@@ -565,36 +602,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
           >
             <SkipForward size={15} fill="currentColor" />
           </button>
-          <div className="ml-1.5 min-w-0 flex-1">
-            <div
-              className={`relative h-1.5 rounded-full bg-black/20 ${dur ? "cursor-pointer" : ""}`}
-              onClick={(e) => {
-                if (!dur) return;
-                const r = e.currentTarget.getBoundingClientRect();
-                seek(((e.clientX - r.left) / r.width) * dur);
-              }}
-              role="slider"
-              aria-label={t("Position")}
-              aria-valuemin={0}
-              aria-valuemax={Math.round(dur)}
-              aria-valuenow={Math.round(pos)}
-              tabIndex={dur ? 0 : -1}
-              onKeyDown={(e) => {
-                if (!dur) return;
-                if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
-                if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
-              }}
-            >
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-accent-fg"
-                style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
-              />
-            </div>
-            <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
-              <span>{dur ? clock(pos) : "–:––"}</span>
-              <span>{dur ? clock(dur) : "–:––"}</span>
-            </div>
-          </div>
+          <ProgressBar pos={pos} dur={dur} seek={seek} className="ml-1.5 min-w-0 flex-1" />
         </div>
       )}
     </div>
@@ -604,32 +612,61 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
 // --- Song name and cover art ------------------------------------------------------------------
 
 type SongMeta = { title: string | null; cover: string | null };
-const songMeta = new Map<string, SongMeta | Promise<SongMeta | null>>();
+const songMeta = new Map<string, Promise<SongMeta | null>>();
 
-/** Name and cover of a Spotify song or episode, through /api/spotify-track (cached for this visit). */
-function useSpotifyMeta(uri: string | undefined) {
-  const [got, setGot] = useState<{ uri: string; meta: SongMeta } | null>(null);
+/** spotify:track:… for a Spotify embed or page address (the playlist or album itself). */
+export function spotifyUriOf(src: string | undefined) {
+  const m =
+    src && /open\.spotify\.com\/(?:embed\/)?(track|album|playlist|artist|episode|show)\/([A-Za-z0-9]+)/.exec(src);
+  return m ? `spotify:${m[1]}:${m[2]}` : undefined;
+}
+
+/**
+ * Name and cover through our server (/api/spotify-track). If that doesn't answer, ask Spotify's oEmbed
+ * address straight from the browser.
+ */
+function lookupSong(uri: string): Promise<SongMeta | null> {
+  let job = songMeta.get(uri);
+  if (job) return job;
+  const [, kind, id] = uri.split(":");
+  const direct = () =>
+    fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(`https://open.spotify.com/${kind}/${id}`)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { title?: string; thumbnail_url?: string } | null) =>
+        d?.title ? { title: d.title, cover: d.thumbnail_url ?? null } : null,
+      )
+      .catch(() => null);
+  job = fetch(`/api/spotify-track?uri=${encodeURIComponent(uri)}`)
+    .then((r) => (r.ok ? (r.json() as Promise<SongMeta>) : null))
+    .catch(() => null)
+    .then((m) => (m?.title ? m : direct()));
+  songMeta.set(uri, job);
+  job.then((m) => !m && songMeta.delete(uri));
+  return job;
+}
+
+/**
+ * Name and cover of what a Spotify player plays: the song once Spotify says which one, otherwise the
+ * playlist or album of the widget (cached for this visit).
+ */
+export function useSpotifyMeta(uri: string | undefined, src?: string) {
+  const fallback = spotifyUriOf(src);
+  const [got, setGot] = useState<Record<string, SongMeta>>({});
   useEffect(() => {
-    if (!uri) return;
     let live = true;
-    const known = songMeta.get(uri);
-    const job =
-      known instanceof Promise || !known
-        ? ((known as Promise<SongMeta | null> | undefined) ??
-          fetch(`/api/spotify-track?uri=${encodeURIComponent(uri)}`)
-            .then((r) => (r.ok ? (r.json() as Promise<SongMeta>) : null))
-            .catch(() => null))
-        : Promise.resolve(known);
-    if (!known) {
-      songMeta.set(uri, job);
-      job.then((m) => (m ? songMeta.set(uri, m) : songMeta.delete(uri)));
+    for (const u of [uri, fallback]) {
+      if (!u) continue;
+      lookupSong(u).then((m) => live && m && setGot((g) => (g[u] ? g : { ...g, [u]: m })));
     }
-    job.then((m) => live && m && setGot({ uri, meta: m }));
     return () => {
       live = false;
     };
-  }, [uri]);
-  return got && got.uri === uri ? got.meta : null;
+  }, [uri, fallback]);
+  const song = uri ? got[uri] : undefined;
+  const list = fallback && fallback !== uri ? got[fallback] : undefined;
+  return song || list
+    ? { title: song?.title ?? list?.title ?? null, cover: song?.cover ?? list?.cover ?? null, isSong: !!song }
+    : null;
 }
 
 // --- Where the corner player sits ------------------------------------------------------------
@@ -718,6 +755,194 @@ function CornerDock({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+    </div>
+  );
+}
+
+/** Where the song is, as a bar you can click (or use the arrow keys on) to jump. */
+function ProgressBar({
+  pos,
+  dur,
+  seek,
+  className = "",
+  track = "bg-black/20",
+  fill = "bg-accent-fg",
+}: {
+  pos: number;
+  dur: number;
+  seek: (sec: number) => void;
+  className?: string;
+  track?: string;
+  fill?: string;
+}) {
+  return (
+    <div className={className}>
+      <div
+        className={`relative h-1.5 rounded-full ${track} ${dur ? "cursor-pointer" : ""}`}
+        onClick={(e) => {
+          if (!dur) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          seek(((e.clientX - r.left) / r.width) * dur);
+        }}
+        role="slider"
+        aria-label={t("Position")}
+        aria-valuemin={0}
+        aria-valuemax={Math.round(dur)}
+        aria-valuenow={Math.round(pos)}
+        tabIndex={dur ? 0 : -1}
+        onKeyDown={(e) => {
+          if (!dur) return;
+          if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
+          if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
+        }}
+      >
+        <div
+          className={`absolute inset-y-0 left-0 rounded-full ${fill}`}
+          style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
+        />
+      </div>
+      <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
+        <span>{dur ? clock(pos) : "–:––"}</span>
+        <span>{dur ? clock(dur) : "–:––"}</span>
+      </div>
+    </div>
+  );
+}
+
+// --- Themed Spotify widget styles ------------------------------------------------------------
+
+export type ThemedSpotifyStyle = "bar" | "cover" | "vinyl";
+
+/**
+ * A Spotify widget drawn in the app's own colors instead of Spotify's player: the song's cover and name with
+ * play/pause, previous, next and a progress bar. Spotify itself plays out of sight (the same player that
+ * keeps going on other pages), so it works like the normal styles.
+ */
+export function ThemedSpotify({
+  id,
+  src,
+  title,
+  look,
+  height,
+}: {
+  id: string;
+  src: string;
+  title: string;
+  look: ThemedSpotifyStyle;
+  height?: number;
+}) {
+  useVideoSlot(id, src, title, "spotify", true);
+  const list = useSyncExternalStore(subscribe, getPlayers, () => NONE);
+  const p: Player = list.find((x) => x.id === id) ?? { id, kind: "spotify", src, title, state: null };
+  const { playing, pos, dur, toggle, previous, next, seek } = usePlayerControls(p, () => null);
+  const meta = useSpotifyMeta(p.uri, src);
+  const name = meta?.title || title;
+  const sub = meta?.isSong ? title : t("Spotify");
+  // The controller exists once Spotify's player has loaded.
+  const ready = p.state !== null || spotifyControllers.has(id);
+  const cover = meta?.cover;
+
+  const playBtn = (size: number, cls: string) => (
+    <button
+      className={`flex shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${cls}`}
+      style={{ width: size, height: size }}
+      onClick={toggle}
+      disabled={!ready}
+      aria-label={playing ? t("Pause") : t("Play")}
+      title={ready ? (playing ? t("Pause") : t("Play")) : t("Loading…")}
+    >
+      {playing ? (
+        <Pause size={Math.round(size * 0.42)} fill="currentColor" />
+      ) : (
+        <Play size={Math.round(size * 0.42)} fill="currentColor" className="ml-0.5" />
+      )}
+    </button>
+  );
+  const back = (cls: string) => (
+    <button className={cls} onClick={previous} disabled={!ready} aria-label={t("Previous")} title={t("Previous")}>
+      <SkipBack size={16} fill="currentColor" />
+    </button>
+  );
+  const fwd = (cls: string) => (
+    <button className={cls} onClick={next} disabled={!ready || dur <= 1} aria-label={t("Next")} title={t("Next")}>
+      <SkipForward size={16} fill="currentColor" />
+    </button>
+  );
+  const art = (cls: string) =>
+    cover ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={cover} alt="" className={`object-cover ${cls}`} />
+    ) : (
+      <div className={`flex items-center justify-center bg-hover text-accent ${cls}`}>
+        <Music size={22} />
+      </div>
+    );
+  const small = "flex h-9 w-9 items-center justify-center rounded-full hover:bg-hover disabled:opacity-40";
+
+  if (look === "cover") {
+    // The cover fills the widget; name and buttons sit on a dark fade at the bottom.
+    const light = "flex h-9 w-9 items-center justify-center rounded-full hover:bg-white/15 disabled:opacity-40";
+    return (
+      <div className="relative overflow-hidden rounded-xl bg-black text-white" style={{ height: height ?? 300 }}>
+        {art("absolute inset-0 h-full w-full")}
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-3 pt-10 pb-2.5">
+          <div className="truncate font-semibold">{name}</div>
+          <div className="truncate text-xs opacity-75">{sub}</div>
+          <ProgressBar pos={pos} dur={dur} seek={seek} className="mt-2" track="bg-white/25" fill="bg-white" />
+          <div className="mt-1 flex items-center justify-center gap-3">
+            {back(light)}
+            {playBtn(44, "bg-white text-black transition-transform hover:scale-105")}
+            {fwd(light)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (look === "vinyl") {
+    // A record that turns while it plays, with the cover as its label.
+    return (
+      <div className="card flex items-center gap-4 p-4">
+        <div
+          className="relative h-24 w-24 shrink-0 animate-spin rounded-full shadow-md"
+          style={{
+            background: "repeating-radial-gradient(circle, #161616 0 2px, #2a2a2a 2px 3px)",
+            animationDuration: "4s",
+            animationPlayState: playing ? "running" : "paused",
+          }}
+        >
+          <div className="absolute inset-[30%] overflow-hidden rounded-full ring-2 ring-black/40">
+            {art("h-full w-full")}
+          </div>
+          <div className="absolute top-1/2 left-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-bg" />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-semibold">{name}</div>
+          <div className="truncate text-xs text-muted">{sub}</div>
+          <ProgressBar pos={pos} dur={dur} seek={seek} className="mt-2" track="bg-line" fill="bg-accent" />
+          <div className="mt-1 flex items-center gap-1">
+            {back(small)}
+            {playBtn(40, "bg-accent text-accent-fg hover:opacity-90")}
+            {fwd(small)}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // "bar": one slim row in the theme's colors.
+  return (
+    <div className="card flex items-center gap-3 p-2.5">
+      {art("h-12 w-12 shrink-0 rounded-lg")}
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-semibold">{name}</div>
+        <ProgressBar pos={pos} dur={dur} seek={seek} className="mt-1" track="bg-line" fill="bg-accent" />
+      </div>
+      <div className="flex shrink-0 items-center">
+        {back(small)}
+        {playBtn(38, "bg-accent text-accent-fg hover:opacity-90")}
+        {fwd(small)}
+      </div>
     </div>
   );
 }

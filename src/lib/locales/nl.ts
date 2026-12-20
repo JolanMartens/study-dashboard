@@ -1901,4 +1901,11 @@ export const NL: Record<string, string> = {
   "Notifications aren't set up on this site yet.": "Meldingen zijn nog niet ingesteld op deze site.",
   Smaller: "Kleiner",
   "Show controls": "Toon bediening",
+  "Theme bar": "Themabalk",
+  "Slim, in your theme's colors": "Smal, in de kleuren van je thema",
+  Vinyl: "Vinyl",
+  "A record that turns while it plays": "Een plaat die draait terwijl hij speelt",
+  "Cover art": "Albumhoes",
+  "The cover fills the widget": "De hoes vult de widget",
+  Auto: "Automatisch",
 };

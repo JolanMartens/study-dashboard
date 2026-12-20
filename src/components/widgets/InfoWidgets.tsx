@@ -11,7 +11,7 @@ import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
-import { useVideoSlot, type PlayerKind } from "./VideoHost";
+import { ThemedSpotify, useVideoSlot, type PlayerKind, type ThemedSpotifyStyle } from "./VideoHost";
 import { dateLocale, t } from "@/lib/i18n";
 
 // =====================================================================
@@ -997,10 +997,18 @@ export function EmbedEditor({ widget }: { widget: Widget }) {
 // =====================================================================
 
 /** Spotify's embed comes in three heights; each one shows more. */
-const SPOTIFY_STYLES: { id: "mini" | "compact" | "full"; label: string; hint: string; height: number }[] = [
+type SpotifyStyle = NonNullable<WidgetConfigs["spotify"]["style"]>;
+/**
+ * Spotify's own player in three heights, and three styles in your theme's colors that draw their own cover,
+ * song name and buttons (Spotify plays out of sight). Height 0: the style sizes itself.
+ */
+const SPOTIFY_STYLES: { id: SpotifyStyle; label: string; hint: string; height: number; themed?: boolean }[] = [
   { id: "mini", label: t("Mini"), hint: t("One slim bar"), height: 80 },
   { id: "compact", label: t("Compact"), hint: t("Cover and progress"), height: 152 },
   { id: "full", label: t("Next up"), hint: t("Big cover and the song list"), height: 352 },
+  { id: "bar", label: t("Theme bar"), hint: t("Slim, in your theme's colors"), height: 0, themed: true },
+  { id: "vinyl", label: t("Vinyl"), hint: t("A record that turns while it plays"), height: 0, themed: true },
+  { id: "cover", label: t("Cover art"), hint: t("The cover fills the widget"), height: 300, themed: true },
 ];
 
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
@@ -1015,12 +1023,22 @@ export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdi
       </button>
     );
   }
-  const style = SPOTIFY_STYLES.find((s) => s.id === (cfg.style ?? "compact"))!;
+  const style = SPOTIFY_STYLES.find((s) => s.id === (cfg.style ?? "compact")) ?? SPOTIFY_STYLES[1];
   const height = liveH ?? widget.h ?? style.height;
   return (
     <div>
       {cfg.title && <div className="px-1 pb-1.5 text-sm font-semibold">{cfg.title}</div>}
-      <VideoSlot id={widget.id} src={src} title={cfg.title || t("Spotify")} style={{ height }} kind="spotify" />
+      {style.themed ? (
+        <ThemedSpotify
+          id={widget.id}
+          src={src}
+          title={cfg.title || t("Spotify")}
+          look={style.id as ThemedSpotifyStyle}
+          height={height || undefined}
+        />
+      ) : (
+        <VideoSlot id={widget.id} src={src} title={cfg.title || t("Spotify")} style={{ height }} kind="spotify" />
+      )}
     </div>
   );
 }
@@ -1042,7 +1060,7 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
       </Field>
       {bad && <p className="-mt-2 mb-3 text-xs text-danger">{t("Use a link from Spotify: Share › Copy link.")}</p>}
       <span className="mb-1 block text-xs font-medium text-muted">{t("Style")}</span>
-      <div className="mb-3 grid grid-cols-3 gap-2">
+      <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {SPOTIFY_STYLES.map((s) => (
           <button
             key={s.id}
@@ -1069,7 +1087,7 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
         />
         <PixelField
           label={t("Height (pixels)")}
-          placeholder={String(SPOTIFY_STYLES.find((s) => s.id === current)!.height)}
+          placeholder={String(SPOTIFY_STYLES.find((s) => s.id === current)?.height || t("Auto"))}
           min={60}
           max={1200}
           value={widget.h}
