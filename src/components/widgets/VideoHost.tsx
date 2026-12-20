@@ -422,6 +422,8 @@ const clock = (sec: number) => {
  */
 function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | null }) {
   const playing = p.state === 1 || p.state === 3;
+  const [hover, setHover] = useState(false);
+  const [pinned, setPinned] = useState(false);
   // While playing, move the bar along between updates from the player.
   const [now, setNow] = useState(() => p.at ?? 0);
   useEffect(() => {
@@ -461,17 +463,42 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
     } else command(frame(), "nextVideo");
   };
   const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/15 disabled:opacity-40";
+  const big = hover || pinned;
   return (
     <div
-      className="w-72 max-w-full rounded-2xl bg-accent px-3 pt-2 pb-2.5 text-sm text-accent-fg shadow-xl ring-1 ring-black/10"
+      className={`max-w-full rounded-2xl bg-accent text-sm text-accent-fg shadow-xl ring-1 ring-black/10 transition-[width,padding] duration-200 ${
+        big ? "w-72 px-3 pt-2 pb-2.5" : "w-56 px-3 py-1.5"
+      }`}
       role="region"
       aria-label={t("Now playing")}
+      // Small by default; full size while the mouse is over it (or after a tap on a phone, which has no hover).
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
+      onFocus={() => setHover(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false)}
     >
       <div className="flex items-center gap-2">
-        <Music size={14} className={`shrink-0 ${playing ? "" : "opacity-60"}`} aria-hidden />
-        <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
         <button
-          className="-mr-1 flex h-7 w-7 items-center justify-center rounded-full opacity-80 hover:bg-black/15 hover:opacity-100"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          onClick={() => setPinned((v) => !v)}
+          aria-expanded={big}
+          title={big ? t("Smaller") : t("Show controls")}
+        >
+          <Music size={14} className={`shrink-0 ${playing ? "" : "opacity-60"}`} aria-hidden />
+          <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
+        </button>
+        {!big && (
+          <button
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-black/15"
+            onClick={toggle}
+            aria-label={playing ? t("Pause") : t("Play")}
+            title={playing ? t("Pause") : t("Play")}
+          >
+            {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+          </button>
+        )}
+        <button
+          className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full opacity-80 hover:bg-black/15 hover:opacity-100"
           onClick={() => {
             players = players.filter((x) => x.id !== p.id);
             emit();
@@ -482,56 +509,69 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
           <X size={14} />
         </button>
       </div>
-      <div className="mt-1 flex items-center gap-1">
-        <button className={btn} onClick={previous} aria-label={t("Previous")} title={t("Previous")}>
-          <SkipBack size={15} fill="currentColor" />
-        </button>
-        <button
-          className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-fg text-accent hover:opacity-90"
-          onClick={toggle}
-          aria-label={playing ? t("Pause") : t("Play")}
-          title={playing ? t("Pause") : t("Play")}
-        >
-          {playing ? (
-            <Pause size={16} fill="currentColor" />
-          ) : (
-            <Play size={16} fill="currentColor" className="ml-0.5" />
-          )}
-        </button>
-        <button className={btn} onClick={next} disabled={spotify && dur <= 1} aria-label={t("Next")} title={t("Next")}>
-          <SkipForward size={15} fill="currentColor" />
-        </button>
-        <div className="ml-1.5 min-w-0 flex-1">
-          <div
-            className={`relative h-1.5 rounded-full bg-black/20 ${dur ? "cursor-pointer" : ""}`}
-            onClick={(e) => {
-              if (!dur) return;
-              const r = e.currentTarget.getBoundingClientRect();
-              seek(((e.clientX - r.left) / r.width) * dur);
-            }}
-            role="slider"
-            aria-label={t("Position")}
-            aria-valuemin={0}
-            aria-valuemax={Math.round(dur)}
-            aria-valuenow={Math.round(pos)}
-            tabIndex={dur ? 0 : -1}
-            onKeyDown={(e) => {
-              if (!dur) return;
-              if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
-              if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
-            }}
+      {!big && dur > 0 && (
+        <div className="mt-1 h-0.5 rounded-full bg-black/20" aria-hidden>
+          <div className="h-full rounded-full bg-accent-fg" style={{ width: `${(pos / dur) * 100}%` }} />
+        </div>
+      )}
+      {big && (
+        <div className="mt-1 flex items-center gap-1">
+          <button className={btn} onClick={previous} aria-label={t("Previous")} title={t("Previous")}>
+            <SkipBack size={15} fill="currentColor" />
+          </button>
+          <button
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-fg text-accent hover:opacity-90"
+            onClick={toggle}
+            aria-label={playing ? t("Pause") : t("Play")}
+            title={playing ? t("Pause") : t("Play")}
           >
+            {playing ? (
+              <Pause size={16} fill="currentColor" />
+            ) : (
+              <Play size={16} fill="currentColor" className="ml-0.5" />
+            )}
+          </button>
+          <button
+            className={btn}
+            onClick={next}
+            disabled={spotify && dur <= 1}
+            aria-label={t("Next")}
+            title={t("Next")}
+          >
+            <SkipForward size={15} fill="currentColor" />
+          </button>
+          <div className="ml-1.5 min-w-0 flex-1">
             <div
-              className="absolute inset-y-0 left-0 rounded-full bg-accent-fg"
-              style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
-            />
-          </div>
-          <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
-            <span>{dur ? clock(pos) : "–:––"}</span>
-            <span>{dur ? clock(dur) : "–:––"}</span>
+              className={`relative h-1.5 rounded-full bg-black/20 ${dur ? "cursor-pointer" : ""}`}
+              onClick={(e) => {
+                if (!dur) return;
+                const r = e.currentTarget.getBoundingClientRect();
+                seek(((e.clientX - r.left) / r.width) * dur);
+              }}
+              role="slider"
+              aria-label={t("Position")}
+              aria-valuemin={0}
+              aria-valuemax={Math.round(dur)}
+              aria-valuenow={Math.round(pos)}
+              tabIndex={dur ? 0 : -1}
+              onKeyDown={(e) => {
+                if (!dur) return;
+                if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
+                if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
+              }}
+            >
+              <div
+                className="absolute inset-y-0 left-0 rounded-full bg-accent-fg"
+                style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
+              />
+            </div>
+            <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
+              <span>{dur ? clock(pos) : "–:––"}</span>
+              <span>{dur ? clock(dur) : "–:––"}</span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

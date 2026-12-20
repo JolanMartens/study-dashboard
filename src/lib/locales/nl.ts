@@ -1899,4 +1899,6 @@ export const NL: Record<string, string> = {
   "Turn them on on every phone or computer that should get them. On an iPhone, first add studydough to your Home Screen (Share › Add to Home Screen) and open it from there.":
     "Zet ze aan op elke gsm of computer die ze moet krijgen. Op een iPhone zet je studydough eerst op je beginscherm (Deel › Zet op beginscherm) en open je het van daaruit.",
   "Notifications aren't set up on this site yet.": "Meldingen zijn nog niet ingesteld op deze site.",
+  Smaller: "Kleiner",
+  "Show controls": "Toon bediening",
 };
