@@ -82,9 +82,9 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <strong>Phone notifications (only if you turn them on):</strong> for each device, the push address your
-            browser gives us and a short device name (like &quot;Android&quot;), your time zone and the times you picked.
-            To write the notifications, a scheduled job reads your tasks, exams and plan for that day and remembers which
-            reminders it already sent. Turn them off or remove a device in Settings › Notifications.
+            browser gives us and a short device name (like &quot;Android&quot;), your time zone and the times you
+            picked. To write the notifications, a scheduled job reads your tasks, exams and plan for that day and
+            remembers which reminders it already sent. Turn them off or remove a device in Settings › Notifications.
           </li>
           <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
@@ -137,10 +137,9 @@ export default function PrivacyPolicyPage() {
             </a>
           </li>
           <li>
-            <strong>GitHub Actions</strong> and your browser&apos;s push service (Google for Chrome and Android,
-            Apple for iPhone, Mozilla for Firefox): only if you turn on phone notifications. The scheduled job that sends
-            them runs on GitHub; the text of each notification passes, encrypted, through the push service of your
-            browser.
+            <strong>GitHub Actions</strong> and your browser&apos;s push service (Google for Chrome and Android, Apple
+            for iPhone, Mozilla for Firefox): only if you turn on phone notifications. The scheduled job that sends them
+            runs on GitHub; the text of each notification passes, encrypted, through the push service of your browser.
           </li>
           <li>
             <strong>Open-Meteo</strong>: only if you add the weather widget. Your browser sends the place you typed (and
@@ -149,7 +148,9 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Embedded content</strong> (for example YouTube, Spotify or Google Calendar): only if you add an
             embed widget yourself. That provider then loads in your browser and its own privacy policy applies. YouTube
-            videos use the privacy-enhanced youtube-nocookie.com address.
+            videos use the privacy-enhanced youtube-nocookie.com address. For the small music player, our server asks
+            Spotify for the name and cover of the song that&apos;s playing (only the song&apos;s id is sent; nothing is
+            stored).
           </li>
           <li>
             <strong>Lofi radio</strong>: only if you add the lofi radio widget. Your browser asks the open Radio Browser
