@@ -112,6 +112,18 @@ If you ever make a new key pair, everyone has to turn notifications on again.
 
 Try it with **Actions › Notifications › Run workflow** (tick "Only log what would be sent" to send nothing). Without the secrets the workflow does nothing. What was sent is kept in the `push_state` collection, which the app can't read.
 
+### 8. Spotify account in the Spotify widget (optional)
+
+The Spotify widget can use a Spotify link (works for everyone) or **My Spotify account**: log in with Spotify and the widget shows what's playing on any of your devices (phone, desktop app, this browser) and controls it, and it can play in the browser itself (Spotify's Web Playback SDK). It uses Spotify's login for browser apps (PKCE), so there's no secret and no server; the login stays in the browser.
+
+1. Go to the [Spotify developer dashboard](https://developer.spotify.com/dashboard), log in and click **Create app**. Any name and description.
+2. **Redirect URI:** `https://studydough.vercel.app/spotify-callback` (your own address + `/spotify-callback`). For trying it on your computer, also add `http://127.0.0.1:3000/spotify-callback` and open the app on 127.0.0.1 instead of localhost.
+3. Under **Which API/SDKs are you planning to use?** tick **Web API** and **Web Playback SDK**, then save.
+4. Copy the **Client ID** (not the secret) and add it on Vercel as `NEXT_PUBLIC_SPOTIFY_CLIENT_ID`, then redeploy.
+5. **User Management** in the app's settings: add the name and Spotify email of everyone who may log in, yourself too.
+
+Spotify's rules for apps like this (2026): at most **5 people** can log in, they need **Spotify Premium**, and more needs Spotify's extended access, which is only for registered businesses.
+
 ## Privacy and GDPR
 
 - A privacy policy lives at `/privacypolicy` and is linked from the sign-in page, the account menu and Settings. Set `NEXT_PUBLIC_PRIVACY_OWNER` (your name) and `NEXT_PUBLIC_PRIVACY_CONTACT` (an email address for privacy requests) in Vercel so the page shows who runs the app. The text is a template that matches how the app works; it isn't legal advice.

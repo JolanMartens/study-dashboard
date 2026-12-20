@@ -137,6 +137,12 @@ export default function PrivacyPolicyPage() {
             </a>
           </li>
           <li>
+            <strong>Spotify account (only if you log in with Spotify in a Spotify widget):</strong> your browser talks
+            to Spotify directly to show and control what you&apos;re playing. The login is kept only in that browser; we
+            never see or store it, or what you listen to. Log out with the button in the widget, or remove studydough
+            under Apps in your Spotify account settings. Spotify&apos;s own privacy policy applies.
+          </li>
+          <li>
             <strong>GitHub Actions</strong> and your browser&apos;s push service (Google for Chrome and Android, Apple
             for iPhone, Mozilla for Firefox): only if you turn on phone notifications. The scheduled job that sends them
             runs on GitHub; the text of each notification passes, encrypted, through the push service of your browser.

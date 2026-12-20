@@ -19,6 +19,9 @@ import { Music, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import type { WidgetConfigs } from "@/lib/types";
 import { t } from "@/lib/i18n";
+import { ProgressBar } from "./PlayerBits";
+import { SpotifyAccountMini, useAccountWidgetShown } from "./SpotifyAccount";
+import { useSpotifyLogin } from "@/lib/spotify";
 
 export type PlayerKind = "youtube" | "spotify";
 
@@ -304,7 +307,8 @@ export function VideoHost() {
       return (
         w &&
         (w.type === "embed" || w.type === "spotify") &&
-        !!(w.config as WidgetConfigs["embed"] | WidgetConfigs["spotify"]).url
+        !!(w.config as WidgetConfigs["embed"] | WidgetConfigs["spotify"]).url &&
+        (w.config as WidgetConfigs["spotify"]).source !== "account"
       );
     });
     if (keep.length !== players.length) {
@@ -382,6 +386,13 @@ export function VideoHost() {
     return () => cancelAnimationFrame(raf);
   }, [list]);
 
+  // Your Spotify account's corner player: when you have an account widget, but not on this page.
+  const accountWidgetShown = useAccountWidgetShown();
+  const spotifyLoggedIn = useSpotifyLogin();
+  const showAccount =
+    spotifyLoggedIn &&
+    !accountWidgetShown &&
+    widgets.some((w) => w.type === "spotify" && (w.config as WidgetConfigs["spotify"]).source === "account");
   const background = list.filter(
     (p) =>
       !slots.has(p.id) && !headless.has(p.id) && (p.state === 1 || p.state === 3 || (p.state === 2 && p.barPaused)),
@@ -432,8 +443,9 @@ export function VideoHost() {
           />
         ),
       )}
-      {background.length > 0 && (
+      {(background.length > 0 || showAccount) && (
         <CornerDock>
+          {showAccount && <SpotifyAccountMini />}
           {background.map((p) => (
             <MiniPlayer
               key={p.id}
@@ -452,11 +464,6 @@ function markBarPaused(id: string, paused: boolean) {
   const x = players.find((y) => y.id === id);
   if (x) x.barPaused = paused;
 }
-
-const clock = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-};
 
 /**
  * The corner player for something that plays on another page: title, previous / play-pause / next, a
@@ -764,56 +771,6 @@ function CornerDock({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-    </div>
-  );
-}
-
-/** Where the song is, as a bar you can click (or use the arrow keys on) to jump. */
-function ProgressBar({
-  pos,
-  dur,
-  seek,
-  className = "",
-  track = "bg-black/20",
-  fill = "bg-accent-fg",
-}: {
-  pos: number;
-  dur: number;
-  seek: (sec: number) => void;
-  className?: string;
-  track?: string;
-  fill?: string;
-}) {
-  return (
-    <div className={className}>
-      <div
-        className={`relative h-1.5 rounded-full ${track} ${dur ? "cursor-pointer" : ""}`}
-        onClick={(e) => {
-          if (!dur) return;
-          const r = e.currentTarget.getBoundingClientRect();
-          seek(((e.clientX - r.left) / r.width) * dur);
-        }}
-        role="slider"
-        aria-label={t("Position")}
-        aria-valuemin={0}
-        aria-valuemax={Math.round(dur)}
-        aria-valuenow={Math.round(pos)}
-        tabIndex={dur ? 0 : -1}
-        onKeyDown={(e) => {
-          if (!dur) return;
-          if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
-          if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
-        }}
-      >
-        <div
-          className={`absolute inset-y-0 left-0 rounded-full ${fill}`}
-          style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
-        />
-      </div>
-      <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
-        <span>{dur ? clock(pos) : "–:––"}</span>
-        <span>{dur ? clock(dur) : "–:––"}</span>
-      </div>
     </div>
   );
 }

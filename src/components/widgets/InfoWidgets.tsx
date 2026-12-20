@@ -11,6 +11,7 @@ import { dayISO } from "@/lib/stats";
 import type { Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
+import { SpotifyAccountWidget } from "./SpotifyAccount";
 import { ThemedSpotify, useVideoSlot, type PlayerKind, type ThemedSpotifyStyle } from "./VideoHost";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -1013,6 +1014,7 @@ const SPOTIFY_STYLES: { id: SpotifyStyle; label: string; hint: string; height: n
 
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
   const cfg = widget.config as WidgetConfigs["spotify"];
+  if (cfg.source === "account") return <SpotifyAccountWidget title={cfg.title} />;
   const src = cfg.url ? spotifyEmbed(cfg.url) : null;
   if (!src) {
     return (
@@ -1048,8 +1050,41 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
   const { update } = useData();
   const current = cfg.style ?? "compact";
   const bad = !!cfg.url && !spotifyEmbed(cfg.url);
+  const account = cfg.source === "account";
+  const sourcePicker = (
+    <div className="mb-3 grid grid-cols-2 gap-2">
+      {(
+        [
+          ["link", t("Spotify link"), t("A playlist, album or song. Works for everyone.")],
+          ["account", t("My Spotify account"), t("Log in: see and control what's playing on any device. Premium.")],
+        ] as const
+      ).map(([id, label, hint]) => (
+        <button
+          key={id}
+          onClick={() => set({ source: id === "link" ? undefined : id })}
+          className={`rounded-lg border px-2 py-2 text-left ${(account ? "account" : "link") === id ? "border-accent bg-hover" : "border-line"}`}
+        >
+          <span className="block text-sm font-medium">{label}</span>
+          <span className="block text-xs text-muted">{hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+  if (account)
+    return (
+      <div>
+        {sourcePicker}
+        <WidgetTitle widget={widget} label={t("Title (optional)")} />
+        <p className="text-xs text-muted">
+          {t(
+            "Shows the song playing on your Spotify account, on any device (your phone, the Spotify app, this browser), with play/pause, previous, next, shuffle and a device picker. You log in once per device. Spotify only allows people the site owner added to its list, with Premium.",
+          )}
+        </p>
+      </div>
+    );
   return (
     <div>
+      {sourcePicker}
       <Field label={t("Spotify link")}>
         <input
           className="input"

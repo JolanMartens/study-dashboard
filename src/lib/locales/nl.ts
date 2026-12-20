@@ -1908,4 +1908,36 @@ export const NL: Record<string, string> = {
   "Cover art": "Albumhoes",
   "The cover fills the widget": "De hoes vult de widget",
   Auto: "Automatisch",
+  "A playlist, album or song. Works for everyone.": "Een playlist, album of nummer. Werkt voor iedereen.",
+  "Back to studydough": "Terug naar studydough",
+  "Choose a device": "Kies een toestel",
+  "Choose where it plays": "Kies waar het speelt",
+  "Connecting your Spotify account…": "Je Spotify-account koppelen…",
+  "Couldn't reach Spotify. Trying again…": "Kon Spotify niet bereiken. Opnieuw proberen…",
+  "Couldn't start Spotify in this browser.": "Kon Spotify niet starten in deze browser.",
+  "Log in with Spotify": "Inloggen met Spotify",
+  "Log in: see and control what's playing on any device. Premium.":
+    "Log in: zie en bedien wat er speelt op elk toestel. Premium.",
+  "Log out of Spotify": "Uitloggen bij Spotify",
+  "Logging in with Spotify didn't work. Try again from the Spotify widget.":
+    "Inloggen met Spotify is niet gelukt. Probeer opnieuw vanuit de Spotify-widget.",
+  "Logging in with Spotify isn't set up on this site yet.": "Inloggen met Spotify is nog niet ingesteld op deze site.",
+  "My Spotify account": "Mijn Spotify-account",
+  "Needs Spotify Premium.": "Vereist Spotify Premium.",
+  "Nothing playing": "Er speelt niets",
+  "Now playing on Spotify": "Speelt nu op Spotify",
+  "Play on": "Afspelen op",
+  "Playing in the browser needs Spotify Premium.": "Afspelen in de browser vereist Spotify Premium.",
+  "See and control what you're playing on your phone, computer or here.":
+    "Zie en bedien wat je afspeelt op je gsm, computer of hier.",
+  Shuffle: "Shuffle",
+  "Spotify is busy. Trying again in a moment…": "Spotify is druk bezet. Zo meteen opnieuw…",
+  "Spotify said no. Your Spotify account has to be on this site's list of allowed users (ask whoever runs studydough) and have Premium.":
+    "Spotify weigert. Je Spotify-account moet op de lijst van toegelaten gebruikers van deze site staan (vraag het aan wie studydough beheert) en Premium hebben.",
+  "Start music in Spotify on any device, or play it here.":
+    "Start muziek in Spotify op eender welk toestel, of speel hier af.",
+  "This browser": "Deze browser",
+  "You didn't allow studydough to use your Spotify account.": "Je gaf studydough geen toegang tot je Spotify-account.",
+  "Shows the song playing on your Spotify account, on any device (your phone, the Spotify app, this browser), with play/pause, previous, next, shuffle and a device picker. You log in once per device. Spotify only allows people the site owner added to its list, with Premium.":
+    "Toont het nummer dat speelt op je Spotify-account, op elk toestel (je gsm, de Spotify-app, deze browser), met afspelen/pauze, vorige, volgende, shuffle en een toestelkiezer. Je logt één keer in per toestel. Spotify laat alleen mensen toe die de eigenaar van de site op de lijst zette, met Premium.",
 };
