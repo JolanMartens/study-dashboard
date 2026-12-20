@@ -1,0 +1,13 @@
+{
+  "name": "studydough-notify",
+  "private": true,
+  "type": "module",
+  "description": "Sends the phone notifications (morning overview, due soon). Run by .github/workflows/notifications.yml.",
+  "scripts": {
+    "send": "node send.mjs"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.7.0",
+    "web-push": "^4.0.0"
+  }
+}

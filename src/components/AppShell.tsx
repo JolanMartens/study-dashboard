@@ -23,6 +23,7 @@ import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
 import { getLang, setLanguage, t } from "@/lib/i18n";
 import { useT } from "@/lib/useT";
+import { localTimeZone } from "@/lib/push";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
@@ -39,6 +40,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (language && language !== getLang()) setLanguage(language);
   }, [language]);
+
+  // Notifications come at your local time: keep the time zone up to date when you travel (or move).
+  const pushTz = profile?.push_on ? profile.tz : null;
+  useEffect(() => {
+    if (pushTz === null) return;
+    const here = localTimeZone();
+    if (pushTz !== here) setProfile({ tz: here });
+  }, [pushTz, setProfile]);
 
   if (!authReady || loading || !user) {
     return (

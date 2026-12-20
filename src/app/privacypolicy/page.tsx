@@ -81,6 +81,12 @@ export default function PrivacyPolicyPage() {
             you leave; the room is deleted when its creator leaves last or deletes their account.
           </li>
           <li>
+            <strong>Phone notifications (only if you turn them on):</strong> for each device, the push address your
+            browser gives us and a short device name (like &quot;Android&quot;), your time zone and the times you picked.
+            To write the notifications, a scheduled job reads your tasks, exams and plan for that day and remembers which
+            reminders it already sent. Turn them off or remove a device in Settings › Notifications.
+          </li>
+          <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
             details to deliver the site and keep it secure.
           </li>
@@ -129,6 +135,12 @@ export default function PrivacyPolicyPage() {
             >
               Vercel privacy policy
             </a>
+          </li>
+          <li>
+            <strong>GitHub Actions</strong> and your browser&apos;s push service (Google for Chrome and Android,
+            Apple for iPhone, Mozilla for Firefox): only if you turn on phone notifications. The scheduled job that sends
+            them runs on GitHub; the text of each notification passes, encrypted, through the push service of your
+            browser.
           </li>
           <li>
             <strong>Open-Meteo</strong>: only if you add the weather widget. Your browser sends the place you typed (and

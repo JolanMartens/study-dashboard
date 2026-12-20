@@ -167,6 +167,30 @@ export interface Profile {
   layout_preset_active?: string | null;
   /** Top bar tabs you turned off in Settings (their paths, like "/timetable"). */
   hidden_tabs?: string[];
+  /**
+   * Phone notifications (Settings > Notifications). The devices that get them, and what they get.
+   * scripts/notify/send.mjs reads these and sends the pushes; push_on tells it this profile has any.
+   */
+  push_subs?: PushSub[];
+  push_on?: boolean;
+  /** Morning overview of today: on (default once notifications are on) and when ("07:30", local time). */
+  notify_morning?: boolean;
+  notify_morning_at?: string;
+  /** Tasks and to-dos coming up: on, how many days before the due date (0 = on the day), and at what time. */
+  notify_due?: boolean;
+  notify_due_days?: number;
+  notify_due_at?: string;
+  /** Your time zone (like "Europe/Brussels"), so notifications come at your local time. */
+  tz?: string;
+}
+
+/** One device's push subscription (what the browser gives us when you allow notifications). */
+export interface PushSub {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  /** A short device name to recognize it by ("iPhone", "Android", "Mac"). */
+  device: string;
+  added: string;
 }
 
 /** Layout settings a preset remembers. */

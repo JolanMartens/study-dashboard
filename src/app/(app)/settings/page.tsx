@@ -4,6 +4,7 @@ import { askConfirm, confirmDelete } from "@/components/Dialogs";
 import { createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Bell,
   BookOpen,
   CalendarCheck,
   CalendarDays,
@@ -33,7 +34,17 @@ import { shrinkImage } from "@/lib/image";
 import { useData, nextSort } from "@/lib/data";
 import { CONTEXT_TYPES } from "@/lib/constants";
 import { FONTS, THEMES } from "@/lib/themes";
-import type { Context, ContextType, TagColor } from "@/lib/types";
+import type { Context, ContextType, Profile, TagColor } from "@/lib/types";
+import {
+  currentPush,
+  localTimeZone,
+  pushOn,
+  pushSupport,
+  subscribePush,
+  testNotification,
+  unsubscribePush,
+  type PushSupport,
+} from "@/lib/push";
 import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, Help, InlineEdit, Modal, Popover, SettingTitle, Tag } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
@@ -296,6 +307,8 @@ export default function SettingsPage() {
               <ContextsSection />
             </Group>
 
+            <NotificationsSection />
+
             <TimerSection />
             <PlanSection />
 
@@ -407,6 +420,7 @@ const GROUPS = [
   ["appearance", t("Appearance"), Palette],
   ["dashboard", t("Layout"), LayoutDashboard],
   ["courses", t("Courses & tasks"), BookOpen],
+  ["notifications", t("Notifications"), Bell],
   ["timer", t("Timer"), Timer],
   ["plan", t("Plan settings"), CalendarClock],
   ["elsewhere", t("On other pages"), ExternalLink],
@@ -740,6 +754,179 @@ function PlanSection() {
           label={t("Time estimates per chapter")}
           hint={t("Time estimates per chapter, and progress in time.")}
         />
+      </Row>
+    </Group>
+  );
+}
+
+const TIMES = Array.from({ length: 34 }, (_, i) => {
+  // 05:00 to 21:30, every half hour.
+  const m = 5 * 60 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+});
+
+/** Phone notifications: a morning overview of today and reminders before tasks are due. */
+function NotificationsSection() {
+  const { profile, setProfile } = useData();
+  const [support, setSupport] = useState<PushSupport>("unsupported");
+  const [here, setHere] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    // Only known in the browser (the page is also drawn on the server), so read it after the first render.
+    Promise.resolve()
+      .then(() => setSupport(pushSupport()))
+      .then(() => currentPush())
+      .then((s) => setHere(s?.endpoint ?? null))
+      .catch(() => {});
+  }, []);
+  const subs = profile?.push_subs ?? [];
+  const onHere = !!here && subs.some((s) => s.endpoint === here);
+  const morning = profile?.notify_morning !== false;
+  const due = profile?.notify_due !== false;
+  const save = (patch: Partial<Profile>) => {
+    const next = { ...profile, ...patch };
+    setProfile({ ...patch, push_on: pushOn(next), tz: localTimeZone() });
+  };
+  const enable = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const sub = await subscribePush();
+      if (!sub) {
+        setErr(
+          typeof Notification !== "undefined" && Notification.permission === "denied"
+            ? t(
+                "Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.",
+              )
+            : t("This browser can't show notifications."),
+        );
+        return;
+      }
+      setHere(sub.endpoint);
+      save({ push_subs: [...subs.filter((s) => s.endpoint !== sub.endpoint), sub] });
+    } catch {
+      setErr(t("Couldn't turn on notifications. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (endpoint: string) => {
+    if (endpoint === here) {
+      await unsubscribePush().catch(() => null);
+      setHere(null);
+    }
+    save({ push_subs: subs.filter((s) => s.endpoint !== endpoint) });
+  };
+  const timeSelect = (value: string, onChange: (v: string) => void, disabled: boolean) => (
+    <select
+      className="input w-24 py-1 text-sm"
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {TIMES.includes(value) ? null : <option value={value}>{value}</option>}
+      {TIMES.map((tm) => (
+        <option key={tm} value={tm}>
+          {tm}
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <Group id="notifications" title={t("Notifications")}>
+      <Row
+        title={t("Phone notifications")}
+        keywords={t("push reminder morning due phone alert")}
+        help={t("Get a notification every morning with what's on today, and a reminder before a task is due.")}
+        more={t(
+          "Turn them on on every phone or computer that should get them. On an iPhone, first add studydough to your Home Screen (Share › Add to Home Screen) and open it from there.",
+        )}
+      >
+        {support === "ios-install" ? (
+          <p className="text-sm text-muted">
+            {t(
+              "On an iPhone or iPad, notifications only work from the Home Screen app: tap Share › Add to Home Screen, open studydough from there and come back here.",
+            )}
+          </p>
+        ) : support === "unsupported" ? (
+          <p className="text-sm text-muted">{t("This browser can't show notifications.")}</p>
+        ) : onHere ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1.5 text-sm">
+              <Check size={15} className="text-accent" /> {t("On for this device")}
+            </span>
+            <button
+              className="btn ml-auto text-sm"
+              onClick={() =>
+                testNotification(
+                  t("studydough"),
+                  t("This is what your notifications look like. See you tomorrow morning!"),
+                ).catch(() => setErr(t("Couldn't show a test notification.")))
+              }
+            >
+              {t("Send a test")}
+            </button>
+          </div>
+        ) : (
+          <button className="btn btn-primary text-sm" onClick={enable} disabled={busy}>
+            <Bell size={14} /> {busy ? t("One moment…") : t("Turn on for this device")}
+          </button>
+        )}
+        {err && <p className="mt-2 text-xs text-danger">{err}</p>}
+        {subs.length > 0 && (
+          <ul className="mt-3 space-y-1 text-sm">
+            {subs.map((s) => (
+              <li key={s.endpoint} className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-muted">
+                  {s.device}
+                  {s.endpoint === here ? ` · ${t("this device")}` : ""}
+                </span>
+                <button
+                  className="icon-btn"
+                  onClick={() => remove(s.endpoint)}
+                  title={t("Remove")}
+                  aria-label={t("Remove")}
+                >
+                  <X size={13} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Row>
+      <Row
+        title={t("Morning overview")}
+        keywords={t("today plan wake up daily summary")}
+        help={t("What's on today: exams, planned study blocks and tasks that are due or late.")}
+      >
+        <div className="flex flex-wrap items-center gap-x-3">
+          <Toggle on={morning} onChange={(v) => save({ notify_morning: v })} label={t("Every morning at")} />
+          {timeSelect(profile?.notify_morning_at ?? "07:30", (v) => save({ notify_morning_at: v }), !morning)}
+        </div>
+      </Row>
+      <Row
+        title={t("Due soon")}
+        keywords={t("deadline task to-do reminder")}
+        help={t("A reminder for each task or to-do that's coming up, once per due date.")}
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Toggle on={due} onChange={(v) => save({ notify_due: v })} label={t("Remind me")} />
+          <select
+            className="input w-auto py-1 text-sm"
+            value={profile?.notify_due_days ?? 1}
+            disabled={!due}
+            onChange={(e) => save({ notify_due_days: Number(e.target.value) })}
+          >
+            <option value={0}>{t("on the day it's due")}</option>
+            <option value={1}>{t("1 day before")}</option>
+            <option value={2}>{t("2 days before")}</option>
+            <option value={3}>{t("3 days before")}</option>
+            <option value={7}>{t("a week before")}</option>
+          </select>
+          <span className="text-sm">{t("at")}</span>
+          {timeSelect(profile?.notify_due_at ?? "18:00", (v) => save({ notify_due_at: v }), !due)}
+        </div>
       </Row>
     </Group>
   );

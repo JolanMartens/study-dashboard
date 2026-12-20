@@ -1862,4 +1862,40 @@ export const NL: Record<string, string> = {
   Online: "Online",
   "on a break": "op pauze",
   "timer paused": "timer gepauzeerd",
+  "A reminder for each task or to-do that's coming up, once per due date.":
+    "Een herinnering voor elke taak of to-do die eraan komt, één keer per deadline.",
+  "Couldn't show a test notification.": "Kon geen testmelding tonen.",
+  "Couldn't turn on notifications. Try again.": "Kon meldingen niet aanzetten. Probeer opnieuw.",
+  "Every morning at": "Elke ochtend om",
+  "Get a notification every morning with what's on today, and a reminder before a task is due.":
+    "Krijg elke ochtend een melding met wat er vandaag op het programma staat, en een herinnering voor een taak af moet zijn.",
+  "Morning overview": "Ochtendoverzicht",
+  Notifications: "Meldingen",
+  "Notifications are blocked for this site. Allow them in your browser or phone settings, then try again.":
+    "Meldingen zijn geblokkeerd voor deze site. Sta ze toe in de instellingen van je browser of gsm en probeer opnieuw.",
+  "Now playing": "Speelt nu",
+  "On for this device": "Aan op dit toestel",
+  "One moment…": "Even geduld…",
+  "Phone notifications": "Meldingen op je gsm",
+  Previous: "Vorige",
+  "Remind me": "Herinner me",
+  "Send a test": "Stuur een test",
+  Stop: "Stop",
+  "This browser can't show notifications.": "Deze browser kan geen meldingen tonen.",
+  "This is what your notifications look like. See you tomorrow morning!":
+    "Zo zien je meldingen eruit. Tot morgenochtend!",
+  "Turn on for this device": "Aanzetten op dit toestel",
+  "What's on today: exams, planned study blocks and tasks that are due or late.":
+    "Wat er vandaag is: examens, geplande studieblokken en taken die vandaag af moeten of te laat zijn.",
+  "a week before": "een week op voorhand",
+  at: "om",
+  "deadline task to-do reminder": "deadline taak to-do herinnering",
+  "on the day it's due": "op de dag zelf",
+  "push reminder morning due phone alert": "push herinnering ochtend deadline gsm melding",
+  "this device": "dit toestel",
+  "today plan wake up daily summary": "vandaag plan opstaan dagelijks overzicht",
+  "On an iPhone or iPad, notifications only work from the Home Screen app: tap Share › Add to Home Screen, open studydough from there and come back here.":
+    "Op een iPhone of iPad werken meldingen alleen vanuit de app op je beginscherm: tik op Deel › Zet op beginscherm, open studydough van daaruit en kom hier terug.",
+  "Turn them on on every phone or computer that should get them. On an iPhone, first add studydough to your Home Screen (Share › Add to Home Screen) and open it from there.":
+    "Zet ze aan op elke gsm of computer die ze moet krijgen. Op een iPhone zet je studydough eerst op je beginscherm (Deel › Zet op beginscherm) en open je het van daaruit.",
 };

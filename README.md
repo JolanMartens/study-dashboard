@@ -10,6 +10,7 @@ A website version of my Notion study dashboard: tasks, courses with chapters and
 
 - **Tasks & To-dos:** status (To-do, Active, Done), one **Context** field (your courses plus your own contexts like Personal, Chores, Lab prep, Bachelor project), priority (Urgent, High, Normal, Low) and a due date with Overdue / Today / Tomorrow labels. Done tasks are hidden; "Show done" lets you move one back.
 - **Due soon** strip above the tasks for anything overdue, due today or tomorrow.
+- **Phone notifications:** a morning overview of your day and a reminder before tasks are due (see [Phone notifications](#7-phone-notifications-optional)).
 - **Courses:** each course has an icon, a color, a semester (S1, S2 or whole year) and chapters. Click a chapter's label to move it along To-do → Active → Ready → Mastered (red, blue, green, gold). Right-click the label to pick a status directly. Drag the grip to reorder. Each course also has one note.
 - **Years and semesters:** adding a year creates Semester 1 and Semester 2. Whole-year courses show in both. Add a resit period (herexamens) and tick which courses are in it. The selector at the top of the dashboard picks which one you see.
 - **Sidebar widgets:** image (upload or link, optional polaroid style), semester countdown (same design as the Countdown embed; quick styles, theme colors that follow your theme, or your own color for the background, gradient, numbers, text and bar), link buttons, progress chart per course, checklist, **focus timer** (Pomodoro, or a Stopwatch for free study that counts hours and minutes; both save your study time per course), **study streak**, **weekly study time per course**, **daily goal ring** (count focus minutes, sessions, tasks or chapters, with your own target, days and color), **quick notes** (a scratchpad that saves itself), **quote or study tip**, **timeline** (upcoming deadlines as dots colored by priority; hover to see the tasks), **photo slideshow** (up to 5 photos), **clock**, **weather** (Open-Meteo, no account needed), **embed** (Spotify, YouTube, calendars…), **habit tracker**, **reading progress** (current books and page), **today's plan** (what your exam plan says for today, tick blocks off right there), **next exams** (days left and how ready you are), **friends** (who is studying now and this week's ranking) and **focus sounds** (rain, waves, fireplace, wind, brown and white noise, made in the browser so nothing is downloaded).
@@ -93,6 +94,17 @@ Open http://localhost:3000 and sign in with Google, or create an account with em
 4. Back in Firebase, open **Authentication → Settings → Authorized domains** and add your Vercel address (for example `study-dashboard.vercel.app`). Without this, Google sign-in won't work on the live site.
 
 Every push to `main` deploys automatically. Send the link to your friends and they can make an account.
+
+### 7. Phone notifications (optional)
+
+Settings › Notifications sends a **morning overview** (exams, planned study blocks and tasks due today or late) and a **due soon** reminder before a task or to-do is due, at the times each person picks. They're real push notifications, so they arrive with the app closed. On Android they work in Chrome; on an iPhone or iPad (iOS 16.4 or later) only after **Share › Add to Home Screen**, opened from there.
+
+A GitHub Action (`.github/workflows/notifications.yml`) runs `scripts/notify/send.mjs` every 15 minutes and sends them. It needs two repository secrets (GitHub › Settings › Secrets and variables › Actions › New repository secret):
+
+1. `FIREBASE_SERVICE_ACCOUNT`: in the Firebase console, **Project settings › Service accounts › Generate new private key**. Paste the whole JSON file as the value. Never commit this file.
+2. `VAPID_PRIVATE_KEY`: the private half of the key pair whose public half is in `src/lib/push.ts`. To make a new pair, run `npx web-push generate-vapid-keys`, put the private key in this secret, and the public key in `src/lib/push.ts` and `scripts/notify/send.mjs` (or in the `NEXT_PUBLIC_VAPID_PUBLIC_KEY` variable on Vercel and the `VAPID_PUBLIC_KEY` secret). Everyone then turns notifications on again.
+
+Try it with **Actions › Notifications › Run workflow** (tick "Only log what would be sent" to send nothing). Without the secrets the workflow does nothing. What was sent is kept in the `push_state` collection, which the app can't read.
 
 ## Privacy and GDPR
 

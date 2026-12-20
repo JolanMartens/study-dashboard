@@ -7,14 +7,15 @@
  * reloads, so the video would stop. Instead, every YouTube player lives here, once, in the app shell,
  * which stays put across pages. An embed widget only leaves an empty slot; the player is laid over
  * that slot. When the slot is gone (another page) the player keeps running out of sight, and a small
- * bar in the corner shows what's playing, with pause and stop.
+ * player in the corner shows what's playing, with previous, play/pause, next, a progress bar you can click to
+ * jump, and stop. It's drawn in the theme's accent color so it stands out from the page.
  *
  * We talk to the player through YouTube's iframe API messages (enablejsapi=1) to know if it's playing.
  * Spotify embeds work the same way, through Spotify's own iFrame API (a controller per player).
  */
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { Music, Pause, Play, X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Music, Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import type { WidgetConfigs } from "@/lib/types";
 import { t } from "@/lib/i18n";
@@ -31,6 +32,12 @@ interface Player {
   state: number | null;
   /** Paused from the corner bar: keep the bar so you can press play again. */
   barPaused?: boolean;
+  /** Where it is in the song or video, and how long that is (seconds), as of `at` (ms). */
+  pos?: number;
+  dur?: number;
+  at?: number;
+  /** When the corner player last redrew for a new position (ms). */
+  drawn?: number;
 }
 
 let players: Player[] = [];
@@ -117,16 +124,38 @@ function visibleBox(el: HTMLElement) {
 function post(frame: HTMLIFrameElement | null, msg: object) {
   frame?.contentWindow?.postMessage(JSON.stringify(msg), "*");
 }
-const command = (frame: HTMLIFrameElement | null, func: string) => post(frame, { event: "command", func, args: [] });
+const command = (frame: HTMLIFrameElement | null, func: string, args: unknown[] = []) =>
+  post(frame, { event: "command", func, args });
+
+/** Store a new position. Only redraws when the corner player shows it (no slot on this page). */
+function setProgress(p: Player, pos: number, dur: number) {
+  const now = Date.now();
+  const expected = (p.pos ?? 0) + (p.state === 1 && p.at ? (now - p.at) / 1000 : 0);
+  // The players report many times a second; the corner player fills in between, so redraw only on a change
+  // of song, a jump, or every few seconds.
+  const redraw = dur !== p.dur || Math.abs(pos - expected) > 1.5 || now - (p.drawn ?? 0) > 3000;
+  p.pos = pos;
+  p.dur = dur;
+  p.at = now;
+  if (redraw && !slots.has(p.id)) {
+    p.drawn = now;
+    emit();
+  }
+}
 
 // --- Spotify's iFrame API -------------------------------------------------------------------
 
 interface SpotifyController {
   togglePlay(): void;
+  seek(seconds: number): void;
+  restart(): void;
   pause(): void;
   resume(): void;
   destroy(): void;
-  addListener(event: string, cb: (e: { data: { isPaused?: boolean; isBuffering?: boolean } }) => void): void;
+  addListener(
+    event: string,
+    cb: (e: { data: { isPaused?: boolean; isBuffering?: boolean; position?: number; duration?: number } }) => void,
+  ): void;
 }
 interface SpotifyIframeApi {
   createController(
@@ -170,7 +199,7 @@ function SpotifyFrame({
 }: {
   p: Player;
   register: (el: HTMLDivElement | null) => void;
-  onState: (state: number) => void;
+  onState: (state: number, posMs?: number, durMs?: number) => void;
 }) {
   const inner = useRef<HTMLDivElement>(null);
   const stateRef = useRef(onState);
@@ -189,7 +218,9 @@ function SpotifyFrame({
           if (gone) return c.destroy();
           ctrl = c;
           spotifyControllers.set(p.id, c);
-          c.addListener("playback_update", (e) => stateRef.current(e.data.isPaused ? 2 : e.data.isBuffering ? 3 : 1));
+          c.addListener("playback_update", (e) =>
+            stateRef.current(e.data.isPaused ? 2 : e.data.isBuffering ? 3 : 1, e.data.position, e.data.duration),
+          );
         }),
       )
       .catch(() => {
@@ -248,7 +279,10 @@ export function VideoHost() {
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin)) return;
-      let data: { event?: string; info?: { playerState?: number } | number };
+      let data: {
+        event?: string;
+        info?: { playerState?: number; currentTime?: number; duration?: number } | number;
+      };
       try {
         data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
       } catch {
@@ -260,11 +294,14 @@ export function VideoHost() {
           : typeof data.info === "object" && typeof data.info?.playerState === "number"
             ? data.info.playerState
             : undefined;
-      if (state === undefined) return;
+      const info = typeof data.info === "object" ? data.info : undefined;
       for (const [id, f] of frames.current) {
         if ((f as HTMLIFrameElement).contentWindow === e.source) {
           const p = players.find((x) => x.id === id);
-          if (p && p.state !== state) {
+          if (!p) continue;
+          if (info && (typeof info.currentTime === "number" || typeof info.duration === "number"))
+            setProgress(p, info.currentTime ?? p.pos ?? 0, info.duration ?? p.dur ?? 0);
+          if (state !== undefined && p.state !== state) {
             p.state = state;
             emit();
           }
@@ -322,9 +359,11 @@ export function VideoHost() {
               if (el) frames.current.set(p.id, el);
               else frames.current.delete(p.id);
             }}
-            onState={(state) => {
+            onState={(state, posMs, durMs) => {
               const x = players.find((y) => y.id === p.id);
-              if (x && x.state !== state) {
+              if (!x) return;
+              if (typeof posMs === "number" && typeof durMs === "number") setProgress(x, posMs / 1000, durMs / 1000);
+              if (x.state !== state) {
                 x.state = state;
                 emit();
               }
@@ -351,51 +390,148 @@ export function VideoHost() {
         ),
       )}
       {background.length > 0 && (
-        <div className="fixed bottom-4 left-4 z-40 flex flex-col gap-2 print:hidden">
-          {background.map((p) => {
-            const playing = p.state === 1 || p.state === 3;
-            return (
-              <div
-                key={p.id}
-                className="flex max-w-72 items-center gap-2 rounded-full border border-line bg-surface py-1 pr-1 pl-3 text-sm shadow-lg"
-              >
-                <Music size={14} className={`shrink-0 ${playing ? "text-accent" : "text-muted"}`} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                <button
-                  className="rounded-full p-1.5 hover:bg-hover"
-                  onClick={() => {
-                    p.barPaused = playing;
-                    if (p.kind === "spotify") {
-                      const c = spotifyControllers.get(p.id);
-                      if (playing) c?.pause();
-                      else c?.resume();
-                    } else
-                      command(
-                        (frames.current.get(p.id) as HTMLIFrameElement | undefined) ?? null,
-                        playing ? "pauseVideo" : "playVideo",
-                      );
-                  }}
-                  aria-label={playing ? t("Pause") : t("Play")}
-                  title={playing ? t("Pause") : t("Play")}
-                >
-                  {playing ? <Pause size={14} /> : <Play size={14} />}
-                </button>
-                <button
-                  className="rounded-full p-1.5 text-muted hover:bg-hover"
-                  onClick={() => {
-                    players = players.filter((x) => x.id !== p.id);
-                    emit();
-                  }}
-                  aria-label={t("Stop")}
-                  title={t("Stop")}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-            );
-          })}
+        // On phones it sits above the tab bar at the bottom.
+        <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col gap-2 md:bottom-4 md:left-4 print:hidden">
+          {background.map((p) => (
+            <MiniPlayer
+              key={p.id}
+              p={p}
+              frame={() => (frames.current.get(p.id) as HTMLIFrameElement | undefined) ?? null}
+            />
+          ))}
         </div>
       )}
     </>
+  );
+}
+
+/** Paused from the corner player: keep it showing so you can press play again. */
+function markBarPaused(id: string, paused: boolean) {
+  const x = players.find((y) => y.id === id);
+  if (x) x.barPaused = paused;
+}
+
+const clock = (sec: number) => {
+  const s = Math.max(0, Math.floor(sec));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/**
+ * The corner player for something that plays on another page: title, previous / play-pause / next, a
+ * progress bar you can click to jump, and stop. Accent colored, so it doesn't melt into the page.
+ */
+function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | null }) {
+  const playing = p.state === 1 || p.state === 3;
+  // While playing, move the bar along between updates from the player.
+  const [now, setNow] = useState(() => p.at ?? 0);
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, [playing]);
+  const dur = p.dur ?? 0;
+  const pos = Math.min(dur, (p.pos ?? 0) + (playing && p.at ? Math.max(0, now - p.at) / 1000 : 0));
+  const spotify = p.kind === "spotify";
+  const ctrl = () => spotifyControllers.get(p.id);
+  const seek = (sec: number) => {
+    if (spotify) ctrl()?.seek(sec);
+    else command(frame(), "seekTo", [sec, true]);
+    setProgress(p, sec, dur);
+  };
+  const toggle = () => {
+    markBarPaused(p.id, playing);
+    if (spotify) {
+      if (playing) ctrl()?.pause();
+      else ctrl()?.resume();
+    } else command(frame(), playing ? "pauseVideo" : "playVideo");
+  };
+  const previous = () => {
+    // Like every music player: back to the start of this song, or to the previous video near its start.
+    if (spotify) {
+      ctrl()?.restart();
+      setProgress(p, 0, dur);
+    } else if (pos > 3) seek(0);
+    else command(frame(), "previousVideo");
+  };
+  const next = () => {
+    if (spotify) {
+      // Spotify's embed has no "next" command: jumping to the very end makes a playlist or album go on to
+      // its next song, the same as when a song ends by itself.
+      if (dur > 1) seek(dur - 0.25);
+    } else command(frame(), "nextVideo");
+  };
+  const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/15 disabled:opacity-40";
+  return (
+    <div
+      className="w-72 max-w-full rounded-2xl bg-accent px-3 pt-2 pb-2.5 text-sm text-accent-fg shadow-xl ring-1 ring-black/10"
+      role="region"
+      aria-label={t("Now playing")}
+    >
+      <div className="flex items-center gap-2">
+        <Music size={14} className={`shrink-0 ${playing ? "" : "opacity-60"}`} aria-hidden />
+        <span className="min-w-0 flex-1 truncate font-medium">{p.title}</span>
+        <button
+          className="-mr-1 flex h-7 w-7 items-center justify-center rounded-full opacity-80 hover:bg-black/15 hover:opacity-100"
+          onClick={() => {
+            players = players.filter((x) => x.id !== p.id);
+            emit();
+          }}
+          aria-label={t("Stop")}
+          title={t("Stop")}
+        >
+          <X size={14} />
+        </button>
+      </div>
+      <div className="mt-1 flex items-center gap-1">
+        <button className={btn} onClick={previous} aria-label={t("Previous")} title={t("Previous")}>
+          <SkipBack size={15} fill="currentColor" />
+        </button>
+        <button
+          className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-fg text-accent hover:opacity-90"
+          onClick={toggle}
+          aria-label={playing ? t("Pause") : t("Play")}
+          title={playing ? t("Pause") : t("Play")}
+        >
+          {playing ? (
+            <Pause size={16} fill="currentColor" />
+          ) : (
+            <Play size={16} fill="currentColor" className="ml-0.5" />
+          )}
+        </button>
+        <button className={btn} onClick={next} disabled={spotify && dur <= 1} aria-label={t("Next")} title={t("Next")}>
+          <SkipForward size={15} fill="currentColor" />
+        </button>
+        <div className="ml-1.5 min-w-0 flex-1">
+          <div
+            className={`relative h-1.5 rounded-full bg-black/20 ${dur ? "cursor-pointer" : ""}`}
+            onClick={(e) => {
+              if (!dur) return;
+              const r = e.currentTarget.getBoundingClientRect();
+              seek(((e.clientX - r.left) / r.width) * dur);
+            }}
+            role="slider"
+            aria-label={t("Position")}
+            aria-valuemin={0}
+            aria-valuemax={Math.round(dur)}
+            aria-valuenow={Math.round(pos)}
+            tabIndex={dur ? 0 : -1}
+            onKeyDown={(e) => {
+              if (!dur) return;
+              if (e.key === "ArrowRight") seek(Math.min(dur, pos + 10));
+              if (e.key === "ArrowLeft") seek(Math.max(0, pos - 10));
+            }}
+          >
+            <div
+              className="absolute inset-y-0 left-0 rounded-full bg-accent-fg"
+              style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
+            />
+          </div>
+          <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
+            <span>{dur ? clock(pos) : "–:––"}</span>
+            <span>{dur ? clock(dur) : "–:––"}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
