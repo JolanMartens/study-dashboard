@@ -512,11 +512,11 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
   const [pinned, setPinned] = useState(false);
   const meta = useSpotifyMeta(undefined, p.kind === "spotify" ? p.src : undefined);
   const { playing, pos, dur, spotify, seek, toggle, previous, next } = usePlayerControls(p, frame);
-  const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-black/15 disabled:opacity-40";
+  const btn = "flex h-8 w-8 items-center justify-center rounded-full hover:bg-text/10 disabled:opacity-40";
   const big = hover || pinned;
   return (
     <div
-      className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-accent-fg shadow-xl ring-1 ring-white/25 backdrop-blur-xl backdrop-saturate-150 transition-[width,padding] duration-200 [text-shadow:0_1px_2px_rgb(0_0_0/0.18)] ${
+      className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-text shadow-xl ring-1 ring-white/40 backdrop-blur-2xl backdrop-saturate-150 transition-[width,padding] duration-200 ${
         big ? "w-72 px-3 pt-2 pb-2.5" : "w-56 px-3 py-1.5"
       }`}
       role="region"
@@ -527,14 +527,8 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
       onFocus={() => setHover(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setHover(false)}
     >
-      {/* Separate soft blobs drifting slowly and changing shape, like drops of one liquid inside another. */}
-      <div className="liquid-bg" aria-hidden>
-        <span />
-        <span />
-        <span />
-        <span />
-        <span />
-      </div>
+      {/* Liquid glass: see-through and blurred, with a light tint of the theme color. */}
+      <div className="liquid-glass" aria-hidden />
       <div className="flex items-center gap-2">
         <button
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -559,7 +553,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
         </button>
         {!big && (
           <button
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-black/15"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-text/10"
             onClick={toggle}
             aria-label={playing ? t("Pause") : t("Play")}
             title={playing ? t("Pause") : t("Play")}
@@ -568,7 +562,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
           </button>
         )}
         <button
-          className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full opacity-80 hover:bg-black/15 hover:opacity-100"
+          className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full opacity-80 hover:bg-text/10 hover:opacity-100"
           onClick={() => {
             players = players.filter((x) => x.id !== p.id);
             emit();
@@ -580,8 +574,8 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
         </button>
       </div>
       {!big && dur > 0 && (
-        <div className="mt-1 h-0.5 rounded-full bg-black/20" aria-hidden>
-          <div className="h-full rounded-full bg-accent-fg" style={{ width: `${(pos / dur) * 100}%` }} />
+        <div className="mt-1 h-0.5 rounded-full bg-text/15" aria-hidden>
+          <div className="h-full rounded-full bg-accent" style={{ width: `${(pos / dur) * 100}%` }} />
         </div>
       )}
       {big && (
@@ -590,7 +584,7 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
             <SkipBack size={15} fill="currentColor" />
           </button>
           <button
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-fg text-accent hover:opacity-90"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-accent-fg shadow-sm hover:opacity-90"
             onClick={toggle}
             aria-label={playing ? t("Pause") : t("Play")}
             title={playing ? t("Pause") : t("Play")}
@@ -610,7 +604,14 @@ function MiniPlayer({ p, frame }: { p: Player; frame: () => HTMLIFrameElement | 
           >
             <SkipForward size={15} fill="currentColor" />
           </button>
-          <ProgressBar pos={pos} dur={dur} seek={seek} className="ml-1.5 min-w-0 flex-1" />
+          <ProgressBar
+            pos={pos}
+            dur={dur}
+            seek={seek}
+            className="ml-1.5 min-w-0 flex-1"
+            track="bg-text/15"
+            fill="bg-accent"
+          />
         </div>
       )}
     </div>
