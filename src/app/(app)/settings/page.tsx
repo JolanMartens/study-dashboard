@@ -204,7 +204,7 @@ export default function SettingsPage() {
                             {(["accent", "text", "muted", "line"] as const).map((s) => (
                               <span
                                 key={s}
-                                className="h-3 flex-1 rounded-sm ring-1 ring-line ring-inset"
+                                className="h-3 flex-1 rounded-sm"
                                 style={{ background: `var(--${s})` }}
                               />
                             ))}
