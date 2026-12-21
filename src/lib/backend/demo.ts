@@ -549,6 +549,7 @@ function demoFriends(): Record<string, PublicProfile> {
     weekMinutes: week,
     todayMinutes: today,
     streak,
+    term: "Semester 1",
     courses: [
       {
         name: "Complex Digitaal Ontwerp",

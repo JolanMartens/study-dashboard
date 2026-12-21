@@ -69,6 +69,8 @@ export interface PublicProfile {
   weekMinutes: number;
   todayMinutes: number;
   streak: number;
+  /** The semester the courses below are from (the one you're in now). Older profiles have none. */
+  term?: string | null;
   courses: {
     name: string;
     icon: string;

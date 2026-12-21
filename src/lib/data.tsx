@@ -1266,6 +1266,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       () => {
         const s = stateRef.current;
         const today = todayISO();
+        // Friends see the courses of the semester you're in now: the one whose dates hold today, else the one
+        // you picked. Without semesters, all your courses.
+        const terms = [...s.terms].sort(bySort);
+        const shareTerm =
+          terms.find(
+            (x) => x.kind !== "custom" && x.start_date && x.end_date && x.start_date <= today && today <= x.end_date,
+          ) ??
+          terms.find((x) => x.start_date && x.end_date && x.start_date <= today && today <= x.end_date) ??
+          terms.find((x) => x.id === profile.active_term_id) ??
+          null;
+        const allCourses = [...s.courses].sort(bySort);
+        const shareCourses = !shareTerm
+          ? allCourses
+          : shareTerm.kind === "custom"
+            ? allCourses.filter((c) => (shareTerm.course_ids ?? []).includes(c.id))
+            : allCourses.filter(
+                (c) => c.year_id === shareTerm.year_id && (c.period === shareTerm.kind || c.period === "year"),
+              );
         const pub: PublicProfile = {
           uid: user.uid,
           name: profile.display_name || user.name || user.email?.split("@")[0] || t("Student"),
@@ -1274,27 +1292,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           weekMinutes: weekMinutes(s.sessions),
           todayMinutes: minutesOn(s.sessions, today),
           streak: streak(s.sessions, studyTasks(s.tasks, s.contexts), 1, true, s.blocks).days,
-          courses: [...s.courses]
-            .sort(bySort)
-            .slice(0, 30)
-            .map((c) => {
-              const ch = s.chapters.filter((x) => x.course_id === c.id);
-              const ls = tracksLessons(c, profile) ? s.lessons.filter((x) => x.course_id === c.id) : [];
-              return {
-                name: c.name,
-                icon: c.icon.startsWith("img:") ? "📘" : c.icon,
-                total: ch.length,
-                ready: ch.filter((x) => x.status === "ready").length,
-                mastered: ch.filter((x) => x.status === "mastered").length,
-                lessons: ls.length
-                  ? {
-                      total: ls.length,
-                      done: ls.filter((x) => x.status === "done").length,
-                      reviewed: ls.filter((x) => x.status === "reviewed").length,
-                    }
-                  : null,
-              };
-            }),
+          term: shareTerm?.name ?? null,
+          courses: shareCourses.slice(0, 30).map((c) => {
+            const ch = s.chapters.filter((x) => x.course_id === c.id);
+            const ls = tracksLessons(c, profile) ? s.lessons.filter((x) => x.course_id === c.id) : [];
+            return {
+              name: c.name,
+              icon: c.icon.startsWith("img:") ? "📘" : c.icon,
+              total: ch.length,
+              ready: ch.filter((x) => x.status === "ready").length,
+              mastered: ch.filter((x) => x.status === "mastered").length,
+              lessons: ls.length
+                ? {
+                    total: ls.length,
+                    done: ls.filter((x) => x.status === "done").length,
+                    reviewed: ls.filter((x) => x.status === "reviewed").length,
+                  }
+                : null,
+            };
+          }),
           exams: profile.share_exams
             ? [...s.exams]
                 .filter((e) => e.date >= today)
@@ -1335,7 +1351,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       urgent ? 150 : 3000,
     );
     return () => clearTimeout(tk);
-  }, [user, profile, studying, roomStatus, state.sessions, state.chapters, state.lessons, state.courses, state.exams]);
+  }, [
+    user,
+    profile,
+    studying,
+    roomStatus,
+    state.sessions,
+    state.chapters,
+    state.lessons,
+    state.courses,
+    state.exams,
+    state.terms,
+  ]);
 
   const addFriend = useCallback(
     async (code: string) => {

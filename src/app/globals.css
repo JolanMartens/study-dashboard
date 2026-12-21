@@ -702,3 +702,58 @@ html[data-density="compact"] .card.p-4 {
     inset 0 0 0 1px rgb(255 255 255 / 0.12),
     inset 0 -1px 1px rgb(0 0 0 / 0.06);
 }
+
+/* Study room: on your own break. The room's time is crossed out, steam rises from a cup, the ring breathes. */
+.room-away > circle + circle {
+  opacity: 0.35;
+  animation: room-breathe 4s ease-in-out infinite;
+}
+.room-strike {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: room-strike 0.5s 0.15s ease-out forwards;
+}
+.room-steam {
+  animation: room-steam 2.4s ease-in-out infinite;
+  opacity: 0;
+}
+.room-steam-2 {
+  animation-delay: 0.8s;
+}
+.room-steam-3 {
+  animation-delay: 1.6s;
+}
+@keyframes room-breathe {
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes room-strike {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes room-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-away > circle + circle,
+  .room-steam {
+    animation: none;
+    opacity: 0.6;
+  }
+  .room-strike {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

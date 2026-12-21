@@ -273,7 +273,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
             onClick={() => r.leave()}
             title={t("Leave the room: your time so far is saved, and the timer keeps going for the others")}
           >
-            <DoorOpen size={14} /> {t("Leave")}
+            <DoorOpen size={14} /> {t("Save & leave")}
           </button>
         </div>
       </div>
@@ -416,21 +416,21 @@ function RoomStatus({ center = false }: { center?: boolean }) {
           <Coffee size={12} /> {t("You're on a break. Your time isn't counted until you're back.")}
         </div>
       )}
-      <p className="mb-3 text-sm text-muted">
-        {free
-          ? r.running
-            ? t(
-                "Counting up for everyone. Done for today? Leave saves your time; Stop & save for all ends it for the whole room.",
-              )
-            : r.elapsed
+      {free && r.running ? (
+        <div className="mb-3" />
+      ) : (
+        <p className="mb-3 text-sm text-muted">
+          {free
+            ? r.elapsed
               ? t("Paused. Start again, or Stop to save the time.")
               : t("Press start when everyone is ready. It counts up until someone stops it.")
-          : room.phase === "focus"
-            ? r.running
-              ? t("Heads down. The break starts by itself.")
-              : t("Press start when everyone is ready.")
-            : t("Stretch, drink some water. Focus waits for someone to press start.")}
-      </p>
+            : room.phase === "focus"
+              ? r.running
+                ? t("Heads down. The break starts by itself.")
+                : t("Press start when everyone is ready.")
+              : t("Stretch, drink some water. Focus waits for someone to press start.")}
+        </p>
+      )}
     </div>
   );
 }
@@ -464,7 +464,7 @@ function RoomButtons({ big = false }: { big?: boolean }) {
               others &&
               !(await askConfirm(t("Stop the timer for everyone?"), {
                 body: t(
-                  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Leave instead: your time is saved and the timer keeps going for the others.",
+                  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Save & leave instead: your time is saved and the timer keeps going for the others.",
                   { n: others + 1 },
                 ),
                 ok: t("Stop for everyone"),
@@ -475,7 +475,7 @@ function RoomButtons({ big = false }: { big?: boolean }) {
           }}
           disabled={!r.elapsed}
           title={t(
-            "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Leave: your time is saved and the timer keeps going for the others.",
+            "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Save & leave: your time is saved and the timer keeps going for the others.",
           )}
         >
           <Square size={icon - 1} /> {t("Stop & save for all")}

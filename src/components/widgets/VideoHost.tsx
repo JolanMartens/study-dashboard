@@ -35,6 +35,8 @@ interface Player {
   state: number | null;
   /** Paused from the corner bar: keep the bar so you can press play again. */
   barPaused?: boolean;
+  /** Has played since it was loaded: the corner player stays (paused too) until you close it with the cross. */
+  started?: boolean;
   /** Where it is in the song or video, and how long that is (seconds), as of `at` (ms). */
   pos?: number;
   dur?: number;
@@ -92,7 +94,10 @@ export function useVideoSlot(
     const existing = players.find((p) => p.id === id);
     if (!existing) players.push({ id, kind, src, title, state: null });
     else if (existing.src !== src || existing.title !== title || existing.kind !== kind) {
-      if (existing.src !== src) existing.state = null;
+      if (existing.src !== src) {
+        existing.state = null;
+        existing.started = false;
+      }
       existing.src = src;
       existing.title = title;
       existing.kind = kind;
@@ -343,6 +348,7 @@ export function VideoHost() {
           if (!p) continue;
           if (info && (typeof info.currentTime === "number" || typeof info.duration === "number"))
             setProgress(p, info.currentTime ?? p.pos ?? 0, info.duration ?? p.dur ?? 0);
+          if (state === 1 || state === 3) p.started = true;
           if (state !== undefined && p.state !== state) {
             p.state = state;
             emit();
@@ -397,7 +403,9 @@ export function VideoHost() {
     widgets.some((w) => w.type === "spotify" && (w.config as WidgetConfigs["spotify"]).source === "account");
   const background = list.filter(
     (p) =>
-      !slots.has(p.id) && !headless.has(p.id) && (p.state === 1 || p.state === 3 || (p.state === 2 && p.barPaused)),
+      !slots.has(p.id) &&
+      !headless.has(p.id) &&
+      (p.started || p.state === 1 || p.state === 3 || (p.state === 2 && p.barPaused)),
   );
 
   return (
@@ -419,6 +427,7 @@ export function VideoHost() {
                 emit();
               }
               if (typeof posMs === "number" && typeof durMs === "number") setProgress(x, posMs / 1000, durMs / 1000);
+              if (state === 1 || state === 3) x.started = true;
               if (x.state !== state) {
                 x.state = state;
                 emit();

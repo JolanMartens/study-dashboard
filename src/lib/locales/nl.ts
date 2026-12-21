@@ -1833,6 +1833,7 @@ export const NL: Record<string, string> = {
   "📚 {chapters} {v} ready{v2}": "📚 {chapters} {v} klaar{v2}",
   "🔗 Paste a link to embed (Spotify, Google Calendar, YouTube…)":
     "🔗 Plak een link om in te sluiten (Spotify, Google Agenda, YouTube…)",
+  "You're on a break": "Je hebt pauze",
   "You're on a break. Your time isn't counted until you're back.":
     "Je hebt pauze. Je tijd telt pas weer als je terug bent.",
   "End your break: your time counts again": "Stop je pauze: je tijd telt weer",
@@ -1848,16 +1849,16 @@ export const NL: Record<string, string> = {
     "{name} zit nog in de kamer, maar heeft ze nu niet open",
   "not looking": "niet aan het kijken",
   "Stop the timer for everyone?": "De timer voor iedereen stoppen?",
-  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Leave instead: your time is saved and the timer keeps going for the others.":
-    "Ieders tijd wordt opgeslagen en de timer van de kamer gaat terug naar 0:00 voor alle {n} mensen. Wil je alleen zelf weg? Druk dan op Verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
+  "Everyone's time is saved and the room's timer goes back to 0:00 for all {n} people. Only leaving yourself? Press Save & leave instead: your time is saved and the timer keeps going for the others.":
+    "Ieders tijd wordt opgeslagen en de timer van de kamer gaat terug naar 0:00 voor alle {n} mensen. Wil je alleen zelf weg? Druk dan op Opslaan & verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
   "Stop for everyone": "Stop voor iedereen",
-  "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Leave: your time is saved and the timer keeps going for the others.":
-    "Stopt de timer voor iedereen in de kamer en slaat ieders tijd op. Ga je alleen weg? Druk op Verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
+  "Stops the timer for everyone in the room and saves everyone's time. Leaving on your own? Press Save & leave: your time is saved and the timer keeps going for the others.":
+    "Stopt de timer voor iedereen in de kamer en slaat ieders tijd op. Ga je alleen weg? Druk op Opslaan & verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
   "Stop & save for all": "Stop & opslaan voor iedereen",
   "Leave the room: your time so far is saved, and the timer keeps going for the others":
     "Verlaat de kamer: je tijd tot nu wordt opgeslagen en de timer loopt door voor de anderen",
-  "Counting up for everyone. Done for today? Leave saves your time; Stop & save for all ends it for the whole room.":
-    "Telt op voor iedereen. Klaar voor vandaag? Verlaten slaat jouw tijd op; Stop & opslaan voor iedereen stopt het voor de hele kamer.",
+  "Save & leave": "Opslaan & verlaten",
+  "ON A BREAK": "PAUZE",
   "In study room {name}": "In studieruimte {name}",
   Online: "Online",
   "on a break": "op pauze",

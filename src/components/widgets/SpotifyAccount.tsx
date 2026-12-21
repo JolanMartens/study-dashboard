@@ -19,6 +19,7 @@ import {
   SkipForward,
   Smartphone,
   Speaker,
+  X,
 } from "lucide-react";
 import {
   SPOTIFY_CLIENT_ID,
@@ -303,12 +304,42 @@ export function SpotifyAccountWidget({ title }: { title?: string }) {
   );
 }
 
+/**
+ * The account corner player stays once something played in this tab, paused too, until you close it with the
+ * cross. Closed, it comes back the next time Spotify starts playing. Kept outside the component: it's mounted
+ * again on every page.
+ */
+const mini = { seen: false, closed: false, wasPlaying: false };
+const miniListeners = new Set<() => void>();
+let miniVersion = 0;
+const setMini = (patch: Partial<typeof mini>) => {
+  Object.assign(mini, patch);
+  miniVersion++;
+  miniListeners.forEach((l) => l());
+};
+const subscribeMini = (l: () => void) => {
+  miniListeners.add(l);
+  return () => {
+    miniListeners.delete(l);
+  };
+};
+
 /** The corner player for your Spotify account, while no account widget is on the page. */
 export function SpotifyAccountMini() {
   const { now } = useSpotifyNow();
   const pos = useProgress(now);
   const [hover, setHover] = useState(false);
-  if (!now || (!now.playing && !hover)) return null;
+  useSyncExternalStore(
+    subscribeMini,
+    () => miniVersion,
+    () => 0,
+  );
+  const playing = !!now?.playing;
+  useEffect(() => {
+    if (playing && !mini.wasPlaying) setMini({ seen: true, closed: false, wasPlaying: true });
+    else if (!playing && mini.wasPlaying) setMini({ wasPlaying: false });
+  }, [playing]);
+  if (!now || mini.closed || (!playing && !mini.seen && !hover)) return null;
   return (
     <div
       className={`relative isolate max-w-full overflow-hidden rounded-2xl text-sm text-text shadow-xl ring-1 ring-white/40 backdrop-blur-[5px] backdrop-saturate-150 transition-[width] duration-200 ${
@@ -349,6 +380,18 @@ export function SpotifyAccountMini() {
             {now.playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
           </button>
         )}
+        <button
+          className="-mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full opacity-80 hover:bg-text/10 hover:opacity-100"
+          onClick={(e) => {
+            e.stopPropagation();
+            setHover(false);
+            setMini({ closed: true });
+          }}
+          aria-label={t("Close")}
+          title={t("Close")}
+        >
+          <X size={14} />
+        </button>
       </div>
       {hover ? (
         <div onClick={(e) => e.stopPropagation()}>

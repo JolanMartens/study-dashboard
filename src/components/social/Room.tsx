@@ -78,6 +78,8 @@ interface RoomApi {
    * what you're working on) until you're back. Others see you're on a break.
    */
   away: boolean;
+  /** How long you've been on your break (seconds), for the break clock. */
+  awaySeconds: number;
   setAway: (away: boolean) => void;
   /** Seconds you've spent on what you're working on now, in this room (breaks not counted). */
   taskSeconds: number;
@@ -112,6 +114,8 @@ export type RoomTask = SessionLink & {
 const TASK_STORE = "room-task";
 /** The room you're on a personal break in (its code), kept in this browser so a refresh keeps the break. */
 const AWAY_STORE = "room-away";
+/** When that break started (ms). */
+const AWAY_SINCE_STORE = "room-away-since";
 /**
  * The room time you've collected but that isn't saved yet, kept in this browser (written every second), so closing
  * the browser or the tab doesn't lose it. `at` is when it was last written; the rest says which run of the timer
@@ -192,6 +196,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const away = !!code && awayCode === code;
+  const [awaySince, setAwaySince] = useState<number | null>(() => {
+    try {
+      // A break from before we kept its start: its clock starts now.
+      return Number(localStorage.getItem(AWAY_SINCE_STORE)) || Date.now();
+    } catch {
+      return null;
+    }
+  });
   const awayRef = useRef(away);
   useEffect(() => {
     awayRef.current = away;
@@ -219,6 +231,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const awaySeconds = away && awaySince ? Math.max(0, Math.floor((now - awaySince) / 1000)) : 0;
   // Seconds on what you're working on now (updated with the tick).
   const [taskSeconds, setTaskSeconds] = useState(0);
   const roomRef = useRef<StudyRoom | null>(null);
@@ -539,6 +552,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     done,
     away,
+    awaySeconds,
     setAway(on) {
       if (!code || on === awayRef.current) return;
       if (on) {
@@ -552,9 +566,16 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       }
       awayRef.current = on;
       setAwayCode(on ? code : null);
+      const since = on ? Date.now() : null;
+      setAwaySince(since);
       try {
-        if (on) localStorage.setItem(AWAY_STORE, code);
-        else localStorage.removeItem(AWAY_STORE);
+        if (on) {
+          localStorage.setItem(AWAY_STORE, code);
+          localStorage.setItem(AWAY_SINCE_STORE, String(since));
+        } else {
+          localStorage.removeItem(AWAY_STORE);
+          localStorage.removeItem(AWAY_SINCE_STORE);
+        }
       } catch {}
       persistAcc();
     },
@@ -742,9 +763,9 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
 
 /** A ring showing how much of the room's phase is done. */
 export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
-  const { room, left, total } = useRoom();
+  const { room, left, total, away, awaySeconds } = useRoom();
   const pct = total ? 1 - left / total : 0;
-  const color = room?.phase === "break" ? "var(--st-ready)" : "var(--st-todo)";
+  const color = away ? "var(--muted)" : room?.phase === "break" ? "var(--st-ready)" : "var(--st-todo)";
   const c = size / 2;
   const R = c - stroke / 2 - 1;
   const C = 2 * Math.PI * R;
@@ -755,9 +776,13 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className="shrink-0"
+      className={`shrink-0 ${away ? "room-away" : ""}`}
       role="img"
-      aria-label={t("{mm}:{ss} left", { mm: mm, ss: ss })}
+      aria-label={
+        away
+          ? t("You're on a break") + " · " + t("{mm}:{ss} left", { mm: mm, ss: ss })
+          : t("{mm}:{ss} left", { mm: mm, ss: ss })
+      }
     >
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
@@ -773,24 +798,28 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
         transform={`rotate(-90 ${c} ${c})`}
         style={{ transition: "stroke-dashoffset .5s linear" }}
       />
-      <text
-        x={c}
-        y={c + size * 0.07}
-        textAnchor="middle"
-        fontSize={size * 0.2}
-        fontWeight="700"
-        fill="var(--text)"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {mm}:{ss}
-      </text>
+      {away ? (
+        <BreakFace size={size} secs={awaySeconds} time={`${mm}:${ss}`} />
+      ) : (
+        <text
+          x={c}
+          y={c + size * 0.07}
+          textAnchor="middle"
+          fontSize={size * 0.2}
+          fontWeight="700"
+          fill="var(--text)"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {mm}:{ss}
+        </text>
+      )}
     </svg>
   );
 }
 
 /** The room's free timer: hours and minutes big, seconds small; the ring fills once per hour. */
 export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
-  const { elapsed: e } = useRoom();
+  const { elapsed: e, away, awaySeconds } = useRoom();
   const pct = (e % 3600) / 3600;
   const c = size / 2;
   const R = c - stroke / 2 - 1;
@@ -803,9 +832,13 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className="shrink-0"
+      className={`shrink-0 ${away ? "room-away" : ""}`}
       role="img"
-      aria-label={t("{h} hours {m} minutes", { h: h, m: m })}
+      aria-label={
+        away
+          ? t("You're on a break") + " · " + t("{h} hours {m} minutes", { h: h, m: m })
+          : t("{h} hours {m} minutes", { h: h, m: m })
+      }
     >
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
@@ -813,7 +846,7 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
         cy={c}
         r={R}
         fill="none"
-        stroke="var(--accent)"
+        stroke={away ? "var(--muted)" : "var(--accent)"}
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
@@ -821,17 +854,105 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
         transform={`rotate(-90 ${c} ${c})`}
         style={{ transition: "stroke-dashoffset .5s linear" }}
       />
+      {away ? (
+        <BreakFace
+          size={size}
+          secs={awaySeconds}
+          time={`${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`}
+        />
+      ) : (
+        <text
+          x={c}
+          y={c + size * 0.06}
+          textAnchor="middle"
+          fontSize={size * (h >= 10 ? 0.15 : 0.17)}
+          fontWeight="700"
+          fill="var(--text)"
+          style={{ fontVariantNumeric: "tabular-nums" }}
+        >
+          {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+/**
+ * Inside a room ring while you're on your own break: the room's time, small and crossed out (it isn't counting
+ * for you), a steaming cup, and how long your break has been going.
+ */
+function BreakFace({ size, secs, time }: { size: number; secs: number; time: string }) {
+  const c = size / 2;
+  const brk = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  const fs = size * 0.11;
+  const ty = c - size * 0.2;
+  // Width of the room time, roughly (tabular digits are about 0.6em; the colon less).
+  const half = (time.length * 0.5 * fs) / 2 + size * 0.015;
+  // The cup: a 24-unit drawing scaled to the ring.
+  const k = (size * 0.2) / 24;
+  return (
+    <g aria-hidden>
       <text
         x={c}
-        y={c + size * 0.06}
+        y={ty}
         textAnchor="middle"
-        fontSize={size * (h >= 10 ? 0.15 : 0.17)}
+        fontSize={fs}
         fontWeight="700"
-        fill="var(--text)"
+        fill="var(--muted)"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
-        {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
+        {time}
       </text>
-    </svg>
+      <line
+        className="room-strike"
+        x1={c - half}
+        y1={ty - fs * 0.33}
+        x2={c + half}
+        y2={ty - fs * 0.33}
+        stroke="var(--st-ready-fg)"
+        strokeWidth={Math.max(2, size * 0.012)}
+        strokeLinecap="round"
+        pathLength={1}
+      />
+      <g
+        transform={`translate(${c - 12 * k} ${c - size * 0.1}) scale(${k})`}
+        fill="none"
+        stroke="var(--st-ready-fg)"
+        strokeWidth={1.8}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path className="room-steam" d="M8 7c-1-1.2 1-2.2 0-3.6" />
+        <path className="room-steam room-steam-2" d="M12 7c-1-1.2 1-2.2 0-3.6" />
+        <path className="room-steam room-steam-3" d="M16 7c-1-1.2 1-2.2 0-3.6" />
+        <path
+          d="M4 10h14v5a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6z"
+          fill="color-mix(in srgb, var(--st-ready) 25%, transparent)"
+        />
+        <path d="M18 12h1.5a2.5 2.5 0 0 1 0 5H18" />
+      </g>
+      <text
+        x={c}
+        y={c + size * 0.2}
+        textAnchor="middle"
+        fontSize={size * 0.13}
+        fontWeight="700"
+        fill="var(--st-ready-fg)"
+        style={{ fontVariantNumeric: "tabular-nums" }}
+      >
+        {brk}
+      </text>
+      <text
+        x={c}
+        y={c + size * 0.3}
+        textAnchor="middle"
+        fontSize={size * 0.065}
+        fontWeight="600"
+        fill="var(--muted)"
+        letterSpacing="0.08em"
+      >
+        {t("ON A BREAK")}
+      </text>
+    </g>
   );
 }

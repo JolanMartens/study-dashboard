@@ -543,6 +543,7 @@ function FriendCard({
 
       {/* Courses */}
       <div className="flex flex-col gap-3 border-t border-line px-4 py-3.5">
+        {f.term && <div className="-mb-1 text-[11px] font-medium tracking-wide text-muted uppercase">{f.term}</div>}
         {f.courses.length === 0 && <p className="text-sm text-muted">{t("No courses yet.")}</p>}
         {f.courses.map((c) => {
           const hasChapters = c.total > 0;
