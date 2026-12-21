@@ -199,12 +199,13 @@ export default function SettingsPage() {
                           className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
                           style={{ background: "var(--bg)", color: "var(--text)" }}
                         >
+                          {/* The theme's own colors: its accent, text, soft text and lines. */}
                           <div className="mb-2 flex gap-1">
-                            {(["todo", "active", "ready", "mastered"] as const).map((s) => (
+                            {(["accent", "text", "muted", "line"] as const).map((s) => (
                               <span
                                 key={s}
-                                className="h-3 flex-1 rounded-sm"
-                                style={{ background: `var(--st-${s})` }}
+                                className="h-3 flex-1 rounded-sm ring-1 ring-line ring-inset"
+                                style={{ background: `var(--${s})` }}
                               />
                             ))}
                           </div>

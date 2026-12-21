@@ -796,11 +796,9 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
         strokeDasharray={C}
         strokeDashoffset={C * (1 - pct)}
         transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear" }}
+        style={{ transition: "stroke-dashoffset .5s linear, stroke .6s ease" }}
       />
-      {away ? (
-        <BreakFace size={size} secs={awaySeconds} time={`${mm}:${ss}`} />
-      ) : (
+      <g className={`room-face ${away ? "" : "room-face-on"}`}>
         <text
           x={c}
           y={c + size * 0.07}
@@ -812,7 +810,8 @@ export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: 
         >
           {mm}:{ss}
         </text>
-      )}
+      </g>
+      <BreakFace size={size} secs={awaySeconds} on={away} />
     </svg>
   );
 }
@@ -852,15 +851,9 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
         strokeDasharray={C}
         strokeDashoffset={C * (1 - pct)}
         transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear" }}
+        style={{ transition: "stroke-dashoffset .5s linear, stroke .6s ease" }}
       />
-      {away ? (
-        <BreakFace
-          size={size}
-          secs={awaySeconds}
-          time={`${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`}
-        />
-      ) : (
+      <g className={`room-face ${away ? "" : "room-face-on"}`}>
         <text
           x={c}
           y={c + size * 0.06}
@@ -872,50 +865,26 @@ export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; 
         >
           {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
         </text>
-      )}
+      </g>
+      <BreakFace size={size} secs={awaySeconds} on={away} />
     </svg>
   );
 }
 
 /**
- * Inside a room ring while you're on your own break: the room's time, small and crossed out (it isn't counting
- * for you), a steaming cup, and how long your break has been going.
+ * Inside a room ring while you're on your own break: a steaming cup and how long your break has been going.
+ * The room's time slides away and this comes in (and back again when you return).
  */
-function BreakFace({ size, secs, time }: { size: number; secs: number; time: string }) {
+function BreakFace({ size, secs, on }: { size: number; secs: number; on: boolean }) {
   const c = size / 2;
   const brk = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  const fs = size * 0.11;
-  const ty = c - size * 0.2;
-  // Width of the room time, roughly (tabular digits are about 0.6em; the colon less).
-  const half = (time.length * 0.5 * fs) / 2 + size * 0.015;
   // The cup: a 24-unit drawing scaled to the ring.
-  const k = (size * 0.2) / 24;
+  const k = (size * 0.24) / 24;
   return (
-    <g aria-hidden>
-      <text
-        x={c}
-        y={ty}
-        textAnchor="middle"
-        fontSize={fs}
-        fontWeight="700"
-        fill="var(--muted)"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {time}
-      </text>
-      <line
-        className="room-strike"
-        x1={c - half}
-        y1={ty - fs * 0.33}
-        x2={c + half}
-        y2={ty - fs * 0.33}
-        stroke="var(--st-ready-fg)"
-        strokeWidth={Math.max(2, size * 0.012)}
-        strokeLinecap="round"
-        pathLength={1}
-      />
+    <g className={`room-face room-face-break ${on ? "room-face-on" : ""}`} aria-hidden>
       <g
-        transform={`translate(${c - 12 * k} ${c - size * 0.1}) scale(${k})`}
+        className="room-cup"
+        transform={`translate(${c - 12 * k} ${c - size * 0.27}) scale(${k})`}
         fill="none"
         stroke="var(--st-ready-fg)"
         strokeWidth={1.8}
@@ -933,9 +902,9 @@ function BreakFace({ size, secs, time }: { size: number; secs: number; time: str
       </g>
       <text
         x={c}
-        y={c + size * 0.2}
+        y={c + size * 0.13}
         textAnchor="middle"
-        fontSize={size * 0.13}
+        fontSize={size * 0.15}
         fontWeight="700"
         fill="var(--st-ready-fg)"
         style={{ fontVariantNumeric: "tabular-nums" }}
@@ -944,7 +913,7 @@ function BreakFace({ size, secs, time }: { size: number; secs: number; time: str
       </text>
       <text
         x={c}
-        y={c + size * 0.3}
+        y={c + size * 0.24}
         textAnchor="middle"
         fontSize={size * 0.065}
         fontWeight="600"

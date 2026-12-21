@@ -399,7 +399,7 @@ function RoomStatus({ center = false }: { center?: boolean }) {
   return (
     <div className={center ? "text-center" : ""}>
       <div
-        className="mb-1 text-sm font-semibold uppercase tracking-wide"
+        className="mb-1 h-5 text-sm leading-5 font-semibold uppercase tracking-wide"
         style={{
           color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
         }}
@@ -407,15 +407,17 @@ function RoomStatus({ center = false }: { center?: boolean }) {
         {free ? t("Free timer") : room.phase === "focus" ? t("Focus") : t("Break")}
         {!free && center && t(" · round {v}", { v: room.round + (room.phase === "focus" ? 1 : 0) })}
         {!r.running && (free ? (r.elapsed ? t(" · paused") : "") : t(" · paused"))}
+        {/* Your own break, on the same line, so nothing below moves. */}
+        {r.away && (
+          <span
+            className="room-break-tag ml-2 inline-flex items-center gap-1 align-top leading-5 normal-case tracking-normal"
+            style={{ color: "var(--st-ready-fg)" }}
+            title={t("You're on a break. Your time isn't counted until you're back.")}
+          >
+            <Coffee size={13} className="shrink-0" /> {t("You're on a break")}
+          </span>
+        )}
       </div>
-      {r.away && (
-        <div
-          className="mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium"
-          style={{ background: "color-mix(in srgb, var(--st-ready) 18%, var(--surface))", color: "var(--st-ready-fg)" }}
-        >
-          <Coffee size={12} /> {t("You're on a break. Your time isn't counted until you're back.")}
-        </div>
-      )}
       {free && r.running ? (
         <div className="mb-3" />
       ) : (
