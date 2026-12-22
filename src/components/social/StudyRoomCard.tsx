@@ -16,15 +16,18 @@ import {
   Settings2,
   SkipForward,
   Square,
+  UserCheck,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
 import { RoomRing, RoomStopwatchRing, useRoom } from "./Room";
 import { RoomTaskPicker } from "./RoomTask";
-import { Popover } from "../ui";
+import { MenuItem, Popover } from "../ui";
 import { askConfirm } from "../Dialogs";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
+import { isSharing } from "@/lib/types";
 import { t } from "@/lib/i18n";
 
 function Face({ p }: { p: { name: string; photoURL: string | null } }) {
@@ -520,35 +523,111 @@ function HereNow({ center = false }: { center?: boolean }) {
     <div className={`flex flex-wrap items-center gap-2 ${center ? "justify-center" : ""}`}>
       <span className="text-xs text-muted">{t("In the room ({length})", { length: r.here.length })}</span>
       {r.here.map((m) => (
-        <span
-          key={m.uid}
-          className={`flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs ${m.away || m.idle ? "text-muted" : ""}`}
-          title={
-            m.away
-              ? t("{name} is on a break", { name: m.name })
-              : m.idle
-                ? t("{name} is still in the room, but doesn't have it open right now", { name: m.name })
-                : undefined
-          }
-        >
-          <span className={m.away || m.idle ? "opacity-50" : ""}>
-            <Face p={m} />
-          </span>
-          {m.name}
-          {m.away ? (
-            <span className="flex items-center gap-0.5">
-              <Coffee size={11} /> {t("break")}
-            </span>
-          ) : (
-            m.idle && (
-              <span className="flex items-center gap-0.5">
-                <EyeOff size={11} /> {t("not looking")}
-              </span>
-            )
-          )}
-        </span>
+        <RoomPerson key={m.uid} m={m} />
       ))}
     </div>
+  );
+}
+
+/** Someone in the room. Click anyone but yourself to add them as a friend, without needing their code. */
+function RoomPerson({ m }: { m: ReturnType<typeof useRoom>["here"][number] }) {
+  const { user, profile, addFriend } = useData();
+  const [state, setState] = useState<"idle" | "busy" | "added" | "notSharing" | "failed">("idle");
+  const isFriend = !!profile?.friends?.includes(m.uid);
+  const cls = `flex items-center gap-1.5 rounded-full bg-hover py-0.5 pr-2.5 pl-0.5 text-xs ${m.away || m.idle ? "text-muted" : ""}`;
+  const title = m.away
+    ? t("{name} is on a break", { name: m.name })
+    : m.idle
+      ? t("{name} is still in the room, but doesn't have it open right now", { name: m.name })
+      : undefined;
+  const chip = (
+    <>
+      <span className={m.away || m.idle ? "opacity-50" : ""}>
+        <Face p={m} />
+      </span>
+      {m.name}
+      {m.away ? (
+        <span className="flex items-center gap-0.5">
+          <Coffee size={11} /> {t("break")}
+        </span>
+      ) : (
+        m.idle && (
+          <span className="flex items-center gap-0.5">
+            <EyeOff size={11} /> {t("not looking")}
+          </span>
+        )
+      )}
+    </>
+  );
+
+  if (m.uid === user?.uid)
+    return (
+      <span className={cls} title={title}>
+        {chip}
+      </span>
+    );
+
+  const add = async () => {
+    // Offline, a lookup comes back empty, which would wrongly read as "not sharing".
+    if (!navigator.onLine) return setState("failed");
+    setState("busy");
+    try {
+      setState((await addFriend(m.uid)) ? "added" : "notSharing");
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <Popover
+      width={240}
+      trigger={({ toggle, open }) => (
+        <button
+          type="button"
+          className={`${cls} cursor-pointer hover:brightness-95 ${open ? "ring-1 ring-accent" : ""}`}
+          title={title}
+          aria-haspopup="true"
+          aria-expanded={open}
+          onClick={() => {
+            // Opening it again starts fresh, so an earlier "couldn't add" doesn't stick.
+            if (!open && state !== "busy") setState("idle");
+            toggle();
+          }}
+        >
+          {chip}
+        </button>
+      )}
+    >
+      {() => (
+        <>
+          <div className="flex items-center gap-2 px-2 py-1.5 text-sm font-medium">
+            <Face p={m} /> <span className="min-w-0 truncate">{m.name}</span>
+          </div>
+          {isFriend ? (
+            <div className="flex items-center gap-2 px-2 py-1.5 text-sm text-muted">
+              <UserCheck size={14} /> {t("You're friends")}
+            </div>
+          ) : (
+            <MenuItem onClick={() => state !== "busy" && add()}>
+              <UserPlus size={14} /> {state === "busy" ? t("Adding…") : t("Add friend")}
+            </MenuItem>
+          )}
+          {(state === "added" || state === "notSharing" || state === "failed") && (
+            <p className="px-2 pt-0.5 pb-1.5 text-xs text-muted" role="status">
+              {state === "added"
+                ? isSharing(profile)
+                  ? t("You show up on their Friends tab too, the next time they open the app.")
+                  : t("Turn on sharing on your Friends page so they can see you too.")
+                : state === "notSharing"
+                  ? t("{name} isn't sharing their progress. Ask them to turn on sharing on their Friends page first.", {
+                      name: m.name,
+                    })
+                  : t("That didn't work. Check your connection and try again.")}
+            </p>
+          )}
+        </>
+      )}
+    </Popover>
   );
 }
 

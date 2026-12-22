@@ -1844,6 +1844,16 @@ export const NL: Record<string, string> = {
   "{name} is on a break": "{name} heeft pauze",
   "Time on this one (paused while you're on a break)": "Tijd hieraan (staat stil tijdens je pauze)",
   "Time on this one, in this room": "Tijd hieraan, in deze kamer",
+  "You're friends": "Jullie zijn vrienden",
+  "You show up on their Friends tab too, the next time they open the app.":
+    "Jij verschijnt ook op hun Vrienden-tabblad, de volgende keer dat ze de app openen.",
+  "Turn on sharing on your Friends page so they can see you too.":
+    "Zet delen aan op je Vrienden-pagina zodat ze jou ook kunnen zien.",
+  "{name} isn't sharing their progress. Ask them to turn on sharing on their Friends page first.":
+    "{name} deelt geen voortgang. Vraag om eerst delen aan te zetten op hun Vrienden-pagina.",
+  "That didn't work. Check your connection and try again.":
+    "Dat lukte niet. Controleer je verbinding en probeer opnieuw.",
+  "Adding…": "Toevoegen…",
   "In the room ({length})": "In de kamer ({length})",
   "{name} is still in the room, but doesn't have it open right now":
     "{name} zit nog in de kamer, maar heeft ze nu niet open",
