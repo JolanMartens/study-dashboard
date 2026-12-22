@@ -569,8 +569,8 @@ export const NL: Record<string, string> = {
   "Friend options": "Opties voor vriend",
   Friends: "Vrienden",
   "Friends shown": "Getoonde vrienden",
-  "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes.":
-    "Vrienden met jouw code zien je naam, of je nu aan het studeren bent, je studietijd en reeks, en hoe ver je bent met de hoofdstukken en lessen van elk vak. Nooit je taken of notities.",
+  "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course, and your upcoming exams (you can turn those off under Share on the Exams page). Never your tasks or notes.":
+    "Vrienden met jouw code zien je naam, of je nu aan het studeren bent, je studietijd en reeks, en hoe ver je bent met de hoofdstukken en lessen van elk vak, en je komende examens (die zet je uit onder Delen op de Examens-pagina). Nooit je taken of notities.",
   From: "Van",
   "From the calendar link “{name}”. Change it in that calendar.":
     "Uit de agendalink “{name}”. Wijzig het in die agenda.",

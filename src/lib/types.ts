@@ -45,6 +45,9 @@ export type TagColor = NamedColor | `#${string}`;
 /** Is "Share my progress with friends" on? It is unless you switched it off yourself. */
 export const isSharing = (p: { share_profile?: boolean } | null | undefined) => !!p && p.share_profile !== false;
 
+/** Whether friends see your upcoming exam dates (only while you share your progress at all). On unless you switched it off. */
+export const isSharingExams = (p: { share_exams?: boolean } | null | undefined) => !!p && p.share_exams !== false;
+
 export interface Profile {
   theme: string;
   /** App language. Missing means English. */
@@ -133,7 +136,7 @@ export interface Profile {
   lessons_from_timetable?: boolean;
   /** Exam day color; null means the theme accent. */
   plan_exam_color?: TagColor | null;
-  /** Show your upcoming exam dates to friends on the Friends tab. */
+  /** Show your upcoming exam dates to friends on the Friends tab. On unless you switched it off (undefined counts as on). */
   share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */
   privacy_accepted_at?: string;

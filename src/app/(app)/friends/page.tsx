@@ -172,7 +172,7 @@ export default function FriendsPage() {
                 <span className="font-medium">{t("Share my progress with friends")}</span>
                 <Help more={t("Turn it off any time and it disappears.")}>
                   {t(
-                    "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course. Never your tasks or notes.",
+                    "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course, and your upcoming exams (you can turn those off under Share on the Exams page). Never your tasks or notes.",
                   )}
                 </Help>
               </label>

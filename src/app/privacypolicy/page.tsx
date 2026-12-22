@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
-const UPDATED = "13 December 2026";
+const UPDATED = "22 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 mt-8 text-lg font-semibold">{children}</h2>;
@@ -62,7 +62,8 @@ export default function PrivacyPolicyPage() {
           <li>
             <strong>Friends tab (on unless you turn it off):</strong> a summary that friends with your friend code can
             see: your name, photo, study time this week and today, streak, chapter counts per course, and whether your
-            focus timer is running. If you quick-invite friends to a study room, the room code and name are added too.
+            focus timer is running. Your upcoming exams (course, date, time and place) are shown too, unless you turn that off
+            under Share on the Exams page. If you quick-invite friends to a study room, the room code and name are added too.
             Your tasks, notes and plan are never shared.
           </li>
           <li>

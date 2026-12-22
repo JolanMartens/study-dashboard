@@ -39,7 +39,7 @@ import type {
   LessonStatus,
   SessionLink,
 } from "./types";
-import { isSharing } from "./types";
+import { isSharing, isSharingExams } from "./types";
 import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
@@ -1311,7 +1311,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 : null,
             };
           }),
-          exams: profile.share_exams
+          exams: isSharingExams(profile)
             ? [...s.exams]
                 .filter((e) => e.date >= today)
                 .sort((a, b) => a.date.localeCompare(b.date))

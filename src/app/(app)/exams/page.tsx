@@ -24,7 +24,7 @@ import { useData } from "@/lib/data";
 import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, autoFill, isRestDay, planDays, restWeekdays, slotsFor, studyItems } from "@/lib/plan";
 import { formatMinutes } from "@/lib/stats";
-import { isSharing, type Exam, type TagColor } from "@/lib/types";
+import { isSharing, isSharingExams, type Exam, type TagColor } from "@/lib/types";
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
@@ -685,7 +685,7 @@ function ShareExams() {
             <input
               type="checkbox"
               className="mt-0.5"
-              checked={!!profile?.share_exams}
+              checked={isSharingExams(profile)}
               onChange={(e) => setProfile({ share_exams: e.target.checked })}
             />
             <span>
