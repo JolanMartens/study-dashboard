@@ -447,11 +447,14 @@ function CardCount({
   );
 }
 
-/** A thin bar split by chapter status, shown on a folded course card. In time mode, by estimated time. */
+/**
+ * A thin bar split by chapter status, shown on a folded course card. In time mode, by estimated time.
+ * Fills from the left like the other progress bars: mastered first, to do last.
+ */
 function MiniProgress({ chapters, time }: { chapters: Chapter[]; time?: ReturnType<typeof timeSplit> | null }) {
   return (
     <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={t("Chapter progress")}>
-      {CHAPTER_STATUSES.map((s) => {
+      {[...CHAPTER_STATUSES].reverse().map((s) => {
         const n = time ? time[s.id] : chapters.filter((c) => c.status === s.id).length;
         return n ? (
           <div
