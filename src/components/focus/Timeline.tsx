@@ -10,7 +10,6 @@ import { useRoomLook } from "../social/RoomLook";
 import { Tip } from "./Poster";
 import { clock } from "./clock";
 import { useData } from "@/lib/data";
-import { tagFg } from "@/lib/constants";
 import { formatMinutes } from "@/lib/stats";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -37,7 +36,7 @@ export function Timeline() {
   const total = r.done.reduce((a, d) => a + d.minutes, 0);
   const dot = (bg: string, children: React.ReactNode, cls = "") => (
     <span
-      className={`relative z-10 flex shrink-0 items-center justify-center rounded-full text-white ring-surface ${
+      className={`relative z-10 flex shrink-0 items-center justify-center rounded-full text-accent-fg ring-surface ${
         small ? "h-[18px] w-[18px] ring-2" : "h-7 w-7 ring-4"
       } ${cls}`}
       style={{ background: bg }}
@@ -60,13 +59,13 @@ export function Timeline() {
       </div>
       <ol className="relative">
         <span
-          className={`absolute rounded-full bg-line ${small ? "top-2 bottom-2 left-[8.5px] w-px" : "top-3 bottom-3 left-[13px] w-0.5"}`}
+          className={`absolute rounded-full bg-[color-mix(in_srgb,var(--accent)_35%,var(--line))] ${small ? "top-2 bottom-2 left-[8.5px] w-px" : "top-3 bottom-3 left-[13px] w-0.5"}`}
           aria-hidden
         />
         <li className={`relative flex ${small ? "gap-2.5 pb-3" : "gap-3 pb-5"}`}>
           {r.task
             ? dot(
-                cur ? tagFg(cur.color) : "var(--accent)",
+                "var(--accent)",
                 <Clock size={small ? 10 : 14} />,
                 r.away || !counting ? "" : "room-dot-now",
               )
@@ -152,7 +151,7 @@ export function Timeline() {
               key={d.at + ":" + i}
               className={`room-done-item group relative flex items-center last:pb-0 ${small ? "gap-2.5 pb-1.5" : "gap-3 pb-3"}`}
             >
-              {dot(c ? tagFg(c.color) : "var(--st-ready)", <Check size={small ? 10 : 14} strokeWidth={3} />)}
+              {dot("var(--accent)", <Check size={small ? 10 : 14} strokeWidth={3} />)}
               <div className={`flex min-w-0 flex-1 items-center gap-2 ${small ? "text-[13px]" : "text-sm"}`}>
                 {c && <Icon value={c.icon} size={small ? 12 : 14} />}
                 <span className={`min-w-0 flex-1 truncate ${small ? "" : "font-medium"}`} title={d.label}>
