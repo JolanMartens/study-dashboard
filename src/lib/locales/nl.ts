@@ -1872,6 +1872,7 @@ export const NL: Record<string, string> = {
   "In study room {name}": "In studieruimte {name}",
   Online: "Online",
   "on a break": "op pauze",
+  "in the room": "in de ruimte",
   "timer paused": "timer gepauzeerd",
   "A reminder for each task or to-do that's coming up, once per due date.":
     "Een herinnering voor elke taak of to-do die eraan komt, één keer per deadline.",
@@ -1978,7 +1979,6 @@ export const NL: Record<string, string> = {
   you: "jij",
   "{n} full hours": "{n} volle uren",
   "Skip to the break": "Naar de pauze",
-  "Study room {name}": "Studieruimte {name}",
   "Stop working on this for now. Nothing is deleted or ticked off: its time is saved.":
     "Stop voorlopig hiermee. Er wordt niets verwijderd of afgevinkt: de tijd is opgeslagen.",
   "Done with it: ticks it off and saves the time it took. Then pick the next one.":

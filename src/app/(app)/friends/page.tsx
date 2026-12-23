@@ -21,9 +21,10 @@ import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
-import { isInRoom, isOnline, isStudying } from "@/lib/presence";
+import { isInRoom, isOnline, isRoomTimerUnknown, isStudying, withLiveRoom } from "@/lib/presence";
 import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
+import { useRoom } from "@/components/social/Room";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -61,6 +62,7 @@ function activity(
   if (!isInRoom(p, now)) return null;
   const r = p.inRoom!;
   const room = t("In study room {name}", { name: r.name });
+  if (!r.away && isRoomTimerUnknown(p, now)) return { kind: "room", text: room, course: r.course, resting: false };
   if (r.away) return { kind: "room", text: `${room} · ${t("on a break")}`, course: null, resting: true };
   if (r.phase === "break" && r.running)
     return { kind: "room", text: `${room} · ${t("on a break")}`, course: null, resting: true };
@@ -104,6 +106,8 @@ function rowStatus(p: PublicProfile, now: number): Status | null {
     };
   if (!isInRoom(p, now)) return null;
   const r = p.inRoom!;
+  if (!r.away && isRoomTimerUnknown(p, now))
+    return { room: r.name, course: r.course, status: t("in the room"), resting: false };
   if (r.away || (r.phase === "break" && r.running))
     return { room: r.name, course: null, status: t("on a break"), resting: true };
   if (!r.running || r.since === null)
@@ -113,11 +117,13 @@ function rowStatus(p: PublicProfile, now: number): Status | null {
 
 export default function FriendsPage() {
   const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks } = useData();
-  const [friends, setFriends] = useState<PublicProfile[]>([]);
+  const { room } = useRoom();
+  const [profiles, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const friends = profiles.map((f) => withLiveRoom(f, room, now));
   const friendKey = (profile?.friends ?? []).join(",");
   const sharing = isSharing(profile);
 
@@ -292,9 +298,7 @@ export default function FriendsPage() {
               <div key={g.key}>
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
                   {g.room ? <Users size={12} /> : <Timer size={12} />}
-                  <span className="truncate">
-                    {g.room ? t("Study room {name}", { name: g.room }) : t("On their own timer")}
-                  </span>
+                  <span className="truncate">{g.room ?? t("On their own timer")}</span>
                   <span className="ml-auto shrink-0 tabular-nums">{g.people.length}</span>
                 </div>
                 <div className="divide-y divide-line rounded-lg border border-line">

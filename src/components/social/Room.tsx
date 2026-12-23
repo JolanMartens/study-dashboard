@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
 import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
@@ -17,11 +18,6 @@ import { t } from "@/lib/i18n";
 
 // Every heartbeat is a write, and a read for everyone in the room, so keep them a couple of minutes apart.
 const HERE_MS = 5 * 60000;
-/**
- * Someone whose page is closed or asleep stops sending heartbeats, but they're still in the room until they press
- * Leave. Keep showing them (as "not on the page") for this long, so the room doesn't look emptier than it is.
- */
-const STAY_MS = 12 * 3600000;
 const HEARTBEAT_MS = 2 * 60000;
 
 function chime() {
@@ -426,7 +422,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     room && free ? (room.ends_at ? Math.max(0, Math.floor((now - room.ends_at) / 1000)) : room.remaining) : 0;
   const here = room
     ? Object.entries(room.members)
-        .filter(([uid, m]) => uid === user?.uid || now - m.seen < STAY_MS)
+        .filter(([uid, m]) => uid === user?.uid || now - m.seen < ROOM_STAY_MS)
         .map(([uid, m]) => ({
           uid,
           name: m.name,
