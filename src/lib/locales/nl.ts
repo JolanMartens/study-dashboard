@@ -1978,4 +1978,12 @@ export const NL: Record<string, string> = {
   you: "jij",
   "{n} full hours": "{n} volle uren",
   "Skip to the break": "Naar de pauze",
+  "Study room {name}": "Studieruimte {name}",
+  "Stop working on this for now. Nothing is deleted or ticked off: its time is saved.":
+    "Stop voorlopig hiermee. Er wordt niets verwijderd of afgevinkt: de tijd is opgeslagen.",
+  "Done with it: ticks it off and saves the time it took. Then pick the next one.":
+    "Klaar ermee: vinkt het af en slaat de tijd op. Kies daarna de volgende.",
+  "On their own timer": "Met hun eigen timer",
+  "Go on with something else. This one isn't ticked off: its time is saved and you can pick it again later.":
+    "Ga verder met iets anders. Deze wordt niet afgevinkt: de tijd is opgeslagen en je kan hem later opnieuw kiezen.",
 };

@@ -486,7 +486,8 @@ function PosterRing() {
   const size = 180;
   const stroke = 10;
   const c = size / 2;
-  const R = c - stroke / 2 - 2;
+  // Room for the glowing knob, so it never touches the edge.
+  const R = c - stroke - 8;
   const C = 2 * Math.PI * R;
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
@@ -613,17 +614,36 @@ function PosterButtons({ onBig }: { onBig: () => void }) {
     </div>
   );
 }
-/** A label that rises above a control while you hover or focus it. */
-function Tip({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
+/** A label that rises above a control while you hover or focus it. `wide` wraps a longer explanation. */
+function Tip({
+  label,
+  className = "",
+  wide = false,
+  align = "center",
+  children,
+}: {
+  label: string;
+  className?: string;
+  wide?: boolean;
+  align?: "center" | "right";
+  children: React.ReactNode;
+}) {
+  const pos = align === "right" ? "right-0" : "left-1/2 -translate-x-1/2";
   return (
     <span className={`group/tip relative inline-flex ${className}`}>
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 translate-y-1 scale-95 rounded-md bg-black/80 px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition duration-150 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100"
+        className={`pointer-events-none absolute bottom-full z-20 mb-2 translate-y-1 scale-95 rounded-md bg-black/85 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition duration-150 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 ${pos} ${
+          wide ? "w-56 text-center leading-snug whitespace-normal" : "whitespace-nowrap"
+        }`}
       >
         {label}
-        <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-black/80" />
+        <span
+          className={`absolute top-full border-4 border-transparent border-t-black/85 ${
+            align === "right" ? "right-3" : "left-1/2 -translate-x-1/2"
+          }`}
+        />
       </span>
     </span>
   );
@@ -692,23 +712,35 @@ function Timeline() {
                   </span>
                 </div>
                 <div className="mt-2.5 flex items-center gap-2">
-                  <button
-                    className="btn btn-primary py-1 text-sm"
-                    onClick={r.completeTask}
-                    title={t("Save the time it took, tick it off and pick the next one. The room timer keeps going.")}
+                  <Tip wide label={t("Done with it: ticks it off and saves the time it took. Then pick the next one.")}>
+                    <button className="btn btn-primary py-1 text-sm" onClick={r.completeTask}>
+                      <Check size={14} /> {t("Complete")}
+                    </button>
+                  </Tip>
+                  <Tip
+                    wide
+                    className="min-w-0 flex-1"
+                    label={t(
+                      "Go on with something else. This one isn't ticked off: its time is saved and you can pick it again later.",
+                    )}
                   >
-                    <Check size={14} /> {t("Complete")}
-                  </button>
-                  <div className="min-w-0 flex-1">
-                    <RoomTaskPicker plain pickOnly showDone={false} />
-                  </div>
-                  <button
-                    className="icon-btn"
-                    onClick={() => r.setTask(null)}
-                    title={t("Stop working on this (time so far is saved)")}
+                    <div className="w-full min-w-0">
+                      <RoomTaskPicker plain pickOnly showDone={false} />
+                    </div>
+                  </Tip>
+                  <Tip
+                    wide
+                    align="right"
+                    label={t("Stop working on this for now. Nothing is deleted or ticked off: its time is saved.")}
                   >
-                    <X size={14} />
-                  </button>
+                    <button
+                      className="icon-btn"
+                      onClick={() => r.setTask(null)}
+                      aria-label={t("Stop working on this (time so far is saved)")}
+                    >
+                      <X size={14} />
+                    </button>
+                  </Tip>
                 </div>
               </div>
             ) : (
