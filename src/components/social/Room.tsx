@@ -434,8 +434,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           away: !!m.away,
           idle: uid !== user?.uid && now - m.seen >= HERE_MS,
         }))
-        // On the page first, then the ones who aren't.
-        .sort((a, b) => Number(a.idle) - Number(b.idle))
+        // A fixed order, so faces don't jump around: you first, then by name (status changes don't move anyone).
+        .sort((a, b) =>
+          a.uid === user?.uid
+            ? -1
+            : b.uid === user?.uid
+              ? 1
+              : a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid),
+        )
     : [];
 
   const update = (patch: Parameters<ReturnType<typeof getBackend>["updateRoom"]>[1]) => {

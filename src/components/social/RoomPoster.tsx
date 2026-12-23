@@ -61,6 +61,7 @@ export function RoomPoster({
         <ModeSwitch mode={r.mode} onChange={r.setMode} small />
         {!free && <LengthsButton />}
         <div className="ml-auto flex items-center gap-3">
+          <CodeButton />
           <People friends={friends} sharing={sharing} />
           <SaveAndLeave />
         </div>
@@ -91,12 +92,10 @@ function People({ friends, sharing }: { friends: PublicProfile[]; sharing: boole
             aria-expanded={open}
             title={t("In the room ({length})", { length: r.here.length })}
           >
-            <span className="flex -space-x-2">
+            <span className="flex -space-x-1.5">
               {shown.map((m) => (
-                <span key={m.uid} className="relative rounded-full ring-2 ring-surface">
-                  <span className={m.away || m.idle ? "opacity-50" : ""}>
-                    <Face p={m} />
-                  </span>
+                <span key={m.uid} className="relative flex rounded-full bg-surface ring-2 ring-surface">
+                  <Face p={m} />
                   <StatusDot m={m} />
                 </span>
               ))}
@@ -122,6 +121,33 @@ function StatusDot({ m }: { m: Member }) {
       className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-surface"
       style={{ background: m.away ? "var(--st-mastered)" : m.idle ? "var(--muted)" : "var(--st-ready)" }}
     />
+  );
+}
+
+/** The room code, clearly a button: click to copy it. */
+function CodeButton() {
+  const r = useRoom();
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="group flex items-center gap-2 rounded-lg border border-line bg-surface py-1 pr-2 pl-2.5 text-sm transition hover:border-accent hover:bg-hover"
+      title={t("Copy the code")}
+      onClick={() => {
+        navigator.clipboard?.writeText(r.code!);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      }}
+    >
+      <span className="text-xs text-muted">{t("Code")}</span>
+      <code className="font-mono font-semibold tracking-wider">{r.code}</code>
+      <span
+        className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-xs font-medium transition ${
+          copied ? "bg-accent text-accent-fg" : "bg-hover text-muted group-hover:text-text"
+        }`}
+      >
+        {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? t("Copied") : t("Copy")}
+      </span>
+    </button>
   );
 }
 
@@ -175,10 +201,8 @@ function PersonRow({ m }: { m: Member }) {
   return (
     <div className="rounded-md px-1 py-1">
       <div className="flex items-center gap-2 text-sm">
-        <span className="relative shrink-0">
-          <span className={m.away || m.idle ? "opacity-50" : ""}>
-            <Face p={m} />
-          </span>
+        <span className="relative flex shrink-0">
+          <Face p={m} />
           <StatusDot m={m} />
         </span>
         <span className="min-w-0 flex-1 truncate">
@@ -407,7 +431,7 @@ function Poster({ onBig }: { onBig: () => void }) {
   const hours = free ? Math.floor(r.elapsed / 3600) : 0;
   return (
     <div
-      className="relative isolate flex min-h-[400px] flex-col overflow-hidden rounded-2xl p-5 text-white transition-colors duration-700"
+      className="relative isolate flex flex-col overflow-hidden rounded-2xl p-5 text-white transition-colors duration-700"
       style={{ background: color }}
     >
       <div className="absolute -top-16 -right-16 -z-10 h-48 w-48 rounded-full bg-white/10" />
@@ -432,7 +456,7 @@ function Poster({ onBig }: { onBig: () => void }) {
         )}
       </div>
       {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
-      <div className="relative my-4 grid flex-1 place-items-center">
+      <div className="relative my-3 grid place-items-center">
         <div className={`poster-face col-start-1 row-start-1 ${r.away ? "" : "poster-face-on"}`}>
           <PosterRing />
         </div>
@@ -443,8 +467,8 @@ function Poster({ onBig }: { onBig: () => void }) {
           aria-hidden={!r.away}
         >
           <div className="leading-[0.85] font-black tracking-tighter tabular-nums">
-            <Coffee size={64} className="poster-cup" />
-            <div className="mt-2 text-7xl">{clock(r.awaySeconds)}</div>
+            <Coffee size={52} className="poster-cup" />
+            <div className="mt-2 text-6xl">{clock(r.awaySeconds)}</div>
           </div>
         </div>
       </div>
@@ -459,8 +483,8 @@ function PosterRing() {
   const free = r.mode === "free";
   const sec = free ? r.elapsed : r.left;
   const pct = free ? (r.elapsed % 3600) / 3600 : r.total ? 1 - r.left / r.total : 0;
-  const size = 230;
-  const stroke = 12;
+  const size = 180;
+  const stroke = 10;
   const c = size / 2;
   const R = c - stroke / 2 - 2;
   const C = 2 * Math.PI * R;
@@ -503,30 +527,18 @@ function PosterRing() {
       )}
       <text
         x={c}
-        y={c + (h ? 4 : 18)}
+        y={c + (h ? 13 : 16)}
         textAnchor="middle"
         fill="white"
         fontWeight="900"
-        fontSize={h ? 50 : 62}
-        letterSpacing="-2"
+        fontSize={h ? 38 : 46}
+        letterSpacing="-1.5"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >
-        {h ? `${h}:${String(m).padStart(2, "0")}` : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`}
+        {h
+          ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+          : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`}
       </text>
-      {h > 0 && (
-        <text
-          x={c}
-          y={c + 40}
-          textAnchor="middle"
-          fill="white"
-          fillOpacity={0.65}
-          fontWeight="800"
-          fontSize={28}
-          style={{ fontVariantNumeric: "tabular-nums" }}
-        >
-          {String(s).padStart(2, "0")}
-        </text>
-      )}
     </svg>
   );
 }
