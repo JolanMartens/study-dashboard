@@ -5,6 +5,7 @@ import { useData } from "@/lib/data";
 import type { SessionLink, WidgetConfigs } from "@/lib/types";
 import { useSaveSession } from "./SessionReview";
 import { todayISO } from "@/lib/dates";
+import { LIVE_MAX_MS } from "@/lib/presence";
 import { t } from "@/lib/i18n";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "./taskFlow";
 
@@ -157,7 +158,7 @@ export function useTimerSettings() {
 }
 
 export function TimerProvider({ children }: { children: React.ReactNode }) {
-  const { setStudying, tasks, chapters, lessons } = useData();
+  const { setStudying, setLive, tasks, chapters, lessons } = useData();
   const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
   const [cfg] = useTimerSettings();
@@ -227,6 +228,27 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     stateRef.current = state;
     localStorage.setItem(STORE, JSON.stringify(state));
   }, [state]);
+
+  // What's on the clock but not saved yet, so the leaderboard moves while you study.
+  useEffect(() => {
+    const s = state;
+    const len = (s.len ?? 0) * 1000;
+    setLive(
+      "pomodoro",
+      s.phase !== "focus" || !s.startedAt
+        ? null
+        : s.endsAt
+          ? { ms: -(s.saved ?? 0), since: s.endsAt - len, until: s.endsAt }
+          : { ms: len - s.remaining * 1000 - (s.saved ?? 0), since: null, until: null },
+    );
+  }, [state, setLive]);
+  useEffect(() => {
+    setLive("stopwatch", {
+      ms: sw.acc - (sw.saved ?? 0),
+      since: sw.startedAt,
+      until: sw.startedAt && sw.startedAt + LIVE_MAX_MS,
+    });
+  }, [sw, setLive]);
 
   const running = state.endsAt !== null;
   const left = running ? Math.max(0, Math.round((state.endsAt! - now) / 1000)) : state.remaining;

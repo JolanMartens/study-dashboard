@@ -2,9 +2,9 @@
 
 /**
  * The poster around a timer: a ring with the time (or the break clock) and the controls. It shows whatever
- * useTimer() gives: your own timer, or the room's while you're in a study room. There's no block
- * behind it: only the ring, label and buttons are colored (the --poster-* colors in globals.css). `big` is focus
- * mode, otherwise it's the study room card.
+ * useTimer() gives: your own timer, or the room's while you're in a study room. The ring, label
+ * and buttons are colored, or with `block` they're white on a colored block (the --poster-* colors in globals.css).
+ * `big` is focus mode, otherwise it's the study room card.
  */
 import { Coffee, Pause, Play, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
@@ -21,21 +21,38 @@ export const POSTER_BTN_MAIN =
 export const POSTER_BTN_ON = "bg-(--poster-main)! text-(--poster-main-ink)!";
 
 /** Its color follows the state: accent while you study, green on a break. The controls go in as children. */
-export function Poster({ big = false, children }: { big?: boolean; children: React.ReactNode }) {
+export function Poster({
+  big = false,
+  block = false,
+  children,
+}: {
+  big?: boolean;
+  block?: boolean;
+  children: React.ReactNode;
+}) {
   const { mode, stopwatch, state, running, rounds, room, flow } = useTimer();
   const free = mode === "stopwatch";
   const on = free ? stopwatch.running : running;
   const resting = flow.away || (!free && state.phase !== "focus");
-  const hours = free ? Math.floor(stopwatch.elapsed / 3600) : 0;
   // A Pomodoro that hasn't started yet isn't "paused".
   const paused = !on && !flow.away && (free ? stopwatch.elapsed > 0 : !!room || !!state.startedAt);
   const round = room ? String(state.round + 1) : `${(state.round % rounds) + 1}/${rounds}`;
   return (
     <div
       data-resting={resting || undefined}
-      className={`poster flex flex-col items-center justify-center ${big ? "gap-8 py-6" : "gap-4 py-2"}`}
+      className={`poster flex flex-col justify-center transition-colors duration-700 ${
+        block
+          ? "poster-block relative isolate gap-3 overflow-hidden rounded-2xl p-5"
+          : `items-center ${big ? "gap-8 py-6" : "gap-4 py-2"}`
+      }`}
     >
-      <div className="flex items-center justify-center gap-3 text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700">
+      {block && (
+        <>
+          <div className="absolute -top-16 -right-16 -z-10 h-48 w-48 rounded-full bg-white/10" />
+          <div className="absolute -bottom-20 -left-10 -z-10 h-56 w-56 rounded-full bg-black/10" />
+        </>
+      )}
+      <div className="text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700">
         <span className="opacity-85">
           {flow.away
             ? t("Break")
@@ -50,26 +67,21 @@ export function Poster({ big = false, children }: { big?: boolean; children: Rea
                   : PHASE_LABEL[state.phase]}
           {paused && t(" · paused")}
         </span>
-        {!flow.away && hours > 0 && (
-          <span className="flex gap-1" title={t("{n} full hours", { n: hours })}>
-            {Array.from({ length: Math.min(hours, 8) }, (_, i) => (
-              <span key={i} className="h-2.5 w-2.5 rounded-full bg-(--poster-ink)" />
-            ))}
-          </span>
-        )}
       </div>
       {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
       <div className="relative grid w-full place-items-center">
         <div
           className={`poster-face col-start-1 row-start-1 flex w-full justify-center ${flow.away ? "" : "poster-face-on"}`}
         >
-          <PosterRing big={big} />
+          <PosterRing big={big} block={block} />
         </div>
         <div
-          className={`poster-face poster-face-break col-start-1 row-start-1 ${flow.away ? "poster-face-on" : ""}`}
+          className={`poster-face poster-face-break col-start-1 row-start-1 ${block ? "self-end justify-self-start" : ""} ${flow.away ? "poster-face-on" : ""}`}
           aria-hidden={!flow.away}
         >
-          <div className="flex flex-col items-center leading-[0.85] font-black tracking-tighter tabular-nums">
+          <div
+            className={`flex flex-col leading-[0.85] font-black tracking-tighter tabular-nums ${block ? "" : "items-center"}`}
+          >
             <Coffee size={big ? 96 : 52} className="poster-cup text-(--poster-ink)" />
             <div className={big ? "mt-6 text-7xl sm:text-8xl" : "mt-2 text-6xl"}>{clock(flow.awaySeconds)}</div>
           </div>
@@ -149,7 +161,7 @@ export function SoloButtons() {
 }
 
 /** The time in a ring: the free timer goes round once an hour; Pomodoro shows the phase. */
-function PosterRing({ big }: { big: boolean }) {
+function PosterRing({ big, block }: { big: boolean; block: boolean }) {
   const { mode, stopwatch, left, total } = useTimer();
   const free = mode === "stopwatch";
   const sec = free ? stopwatch.elapsed : left;
@@ -166,7 +178,7 @@ function PosterRing({ big }: { big: boolean }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className={`poster-glow overflow-visible ${big ? "w-[min(100%,54vh)] max-w-[460px]" : "w-[200px] max-w-full"}`}
+      className={`overflow-visible ${block ? "" : "poster-glow"} ${big ? "w-[min(100%,54vh)] max-w-[460px]" : "w-[200px] max-w-full"}`}
       role="img"
       aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
     >

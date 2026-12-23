@@ -49,6 +49,15 @@ export const isSharing = (p: { share_profile?: boolean } | null | undefined) => 
 /** Whether friends see your upcoming exam dates (only while you share your progress at all). On unless you switched it off. */
 export const isSharingExams = (p: { share_exams?: boolean } | null | undefined) => !!p && p.share_exams !== false;
 
+/** Your own look for study rooms (the gear in the room). */
+export interface RoomLook {
+  design?: "new" | "classic";
+  /** The colored block behind the timer (new design). */
+  block?: boolean;
+  /** The size of the timeline with what you're on and what you finished. */
+  timeline?: "small" | "large";
+}
+
 export interface Profile {
   theme: string;
   /** App language. Missing means English. */
@@ -163,6 +172,8 @@ export interface Profile {
   focus_widgets?: boolean;
   /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
   timer?: WidgetConfigs["pomodoro"];
+  /** How study rooms look for you. Without it: the new design, with the colored block and the small timeline. */
+  room_look?: RoomLook;
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */

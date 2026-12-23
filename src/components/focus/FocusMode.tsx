@@ -10,6 +10,7 @@ import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { Poster, SoloButtons } from "./Poster";
 import { Timeline } from "./Timeline";
 import { RoomButtons, RoomFaces } from "../social/RoomPoster";
+import { RoomSettingsButton } from "../social/RoomLook";
 
 import { t } from "@/lib/i18n";
 
@@ -132,6 +133,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
           )}
           <div className="ml-auto flex items-center gap-1">
             {room && <RoomFaces />}
+            <RoomSettingsButton focus />
             <button
               className={`btn ${pipSupported ? "" : "hidden sm:inline-flex"}`}
               title={pipSupported ? t("Keep a small timer on top of other windows") : t("Works in Chrome and Edge")}

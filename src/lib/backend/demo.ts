@@ -548,6 +548,7 @@ function demoFriends(): Record<string, PublicProfile> {
       : null,
     weekMinutes: week,
     todayMinutes: today,
+    live: studying ? [{ ms: 0, since: now.getTime() - 9 * 60000, until: now.getTime() + 16 * 60000 }] : [],
     streak,
     term: "Semester 1",
     courses: [
@@ -589,6 +590,7 @@ function demoFriends(): Record<string, PublicProfile> {
     DEMOFRIEND3: {
       ...mk("DEMOFRIEND3", "Lotte", 260, 40, 5, false),
       seen: now.getTime() - 30000,
+      live: [{ ms: 0, since: now.getTime() - 14 * 60000, until: now.getTime() + 36 * 60000 }],
       inRoom: {
         name: "Blok week",
         phase: "focus",

@@ -18,6 +18,9 @@ export function isOnline(p: PublicProfile, now: number) {
  */
 export const ROOM_STAY_MS = 12 * 3600000;
 
+/** A timer that counts up stops adding to the leaderboard after this long (a forgotten one doesn't go on forever). */
+export const LIVE_MAX_MS = 12 * 3600000;
+
 /** In a study room, also while they're not looking at the page. */
 export function isInRoom(p: PublicProfile, now: number) {
   return !!p.inRoom && typeof p.seen === "number" && now - p.seen < ROOM_STAY_MS;

@@ -22,7 +22,8 @@ export function RoomTaskPicker({
   showDone = true,
   plain = false,
   pickOnly = false,
-}: { showDone?: boolean; plain?: boolean; pickOnly?: boolean } = {}) {
+  small = false,
+}: { showDone?: boolean; plain?: boolean; pickOnly?: boolean; small?: boolean } = {}) {
   const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useTimer().flow;
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
@@ -121,10 +122,10 @@ export function RoomTaskPicker({
         {/* min-w-0 + flex-1 on the wrapper too, or a long name pushes the button out of the room box */}
         <Popover
           width={360}
-          className="min-w-0 flex-1 basis-40"
+          className="flex min-w-0 flex-1 basis-40"
           trigger={({ toggle }) => (
             <button
-              className="btn w-full min-w-0 justify-between py-1 text-sm"
+              className={`btn w-full min-w-0 justify-between ${small ? "h-6 py-0 text-xs" : "py-1 text-sm"}`}
               onClick={() => {
                 setQ("");
                 toggle();

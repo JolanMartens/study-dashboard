@@ -717,6 +717,20 @@ html[data-density="compact"] .card.p-4 {
   --poster-tone: var(--st-ready);
   --poster-main-ink: white;
 }
+/* On a colored block, with white on top. */
+.poster-block {
+  --poster-ink: white;
+  --poster-track: rgb(255 255 255 / 0.22);
+  --poster-btn: rgb(255 255 255 / 0.2);
+  --poster-btn-hover: rgb(255 255 255 / 0.3);
+  --poster-main: white;
+  --poster-main-ink: black;
+  background: var(--poster-tone);
+  color: white;
+}
+.poster-block[data-resting] {
+  --poster-main-ink: black;
+}
 .poster-glow {
   border-radius: 9999px;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--poster-tone) 13%, transparent), transparent 88%);
@@ -790,5 +804,87 @@ html[data-density="compact"] .card.p-4 {
   .room-now-card,
   .room-done-item:first-of-type {
     animation: none;
+  }
+}
+
+/* The classic study room: on your own break. The room's time slides away and a steaming cup drops in; the ring breathes. */
+.room-away > circle + circle {
+  opacity: 0.35;
+  animation: room-breathe 4s ease-in-out infinite;
+}
+.room-face {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translateY(-18%) scale(0.75);
+  filter: blur(3px);
+  transition:
+    opacity 0.4s ease,
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.4s ease;
+}
+.room-face-break {
+  transform: translateY(22%) scale(0.7);
+}
+.room-face.room-face-on {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+/* Coming in waits for the other face to leave first. */
+.room-face.room-face-on {
+  transition-delay: 0.15s;
+}
+.room-steam {
+  animation: room-steam 2.4s ease-in-out infinite;
+  opacity: 0;
+}
+.room-steam-2 {
+  animation-delay: 0.8s;
+}
+.room-steam-3 {
+  animation-delay: 1.6s;
+}
+.room-break-tag {
+  animation: room-tag-in 0.4s ease-out;
+}
+@keyframes room-breathe {
+  50% {
+    opacity: 0.15;
+  }
+}
+@keyframes room-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes room-tag-in {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-away > circle + circle,
+  .room-steam,
+  .room-break-tag {
+    animation: none;
+    opacity: 0.6;
+  }
+  .room-break-tag {
+    opacity: 1;
+  }
+  .room-face {
+    transition: opacity 0.2s;
+    transform: none;
+    filter: none;
   }
 }

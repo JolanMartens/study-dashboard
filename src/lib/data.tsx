@@ -6,6 +6,7 @@ import {
   type AppUser,
   type PublicProfile,
   type RoomStatus,
+  type LiveTime,
   type Row,
   type TableName,
   type WriteOp,
@@ -91,6 +92,9 @@ export function nextSort(list: { sort: number }[]) {
   return list.length ? Math.max(...list.map((r) => r.sort)) + 1 : 1;
 }
 
+/** Where unsaved study time comes from: your own timers, a study room, or a session waiting for your review. */
+type LiveSource = "pomodoro" | "stopwatch" | "room" | "review";
+
 interface DataApi extends State {
   user: AppUser | null;
   /** false until we know whether someone is signed in */
@@ -127,6 +131,9 @@ interface DataApi extends State {
   setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
   /** Tells friends which study room you're in (and what its timer is doing), or null when you're in none. */
   setRoomStatus: (status: RoomStatus | null) => void;
+  /** Study time that isn't saved yet, per timer: it counts on the leaderboard right away. */
+  live: LiveTime[];
+  setLive: (from: LiveSource, time: LiveTime | null) => void;
   shareCourse: (courseId: string) => Promise<string>;
   importSharedCourse: (
     code: string,
@@ -1233,6 +1240,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setRoomStatusState((prev) => (JSON.stringify(prev) === JSON.stringify(status) ? prev : status));
   }, []);
 
+  const [liveBy, setLiveBy] = useState<Partial<Record<LiveSource, LiveTime>>>({});
+  const setLive = useCallback((from: LiveSource, time: LiveTime | null) => {
+    const next = time && (time.since || time.ms > 0) ? time : undefined;
+    setLiveBy((prev) => (JSON.stringify(prev[from]) === JSON.stringify(next) ? prev : { ...prev, [from]: next }));
+  }, []);
+  const live = useMemo(() => Object.values(liveBy).filter((x): x is LiveTime => !!x), [liveBy]);
+
   // "Online": while the app is open, refresh `seen` on your public profile every couple of minutes.
   const pingUid = user && isSharing(profile) ? user.uid : null;
   useEffect(() => {
@@ -1291,6 +1305,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           studying,
           weekMinutes: weekMinutes(s.sessions),
           todayMinutes: minutesOn(s.sessions, today),
+          live,
           streak: streak(s.sessions, studyTasks(s.tasks, s.contexts), 1, true, s.blocks).days,
           term: shareTerm?.name ?? null,
           courses: shareCourses.slice(0, 30).map((c) => {
@@ -1356,6 +1371,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     profile,
     studying,
     roomStatus,
+    live,
     state.sessions,
     state.chapters,
     state.lessons,
@@ -1490,6 +1506,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     addSession,
     setStudying,
     setRoomStatus,
+    live,
+    setLive,
     shareCourse,
     importSharedCourse,
     importCourses,

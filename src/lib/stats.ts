@@ -1,4 +1,5 @@
 import { todayISO } from "./dates";
+import type { LiveTime, PublicProfile } from "./backend";
 import type { Context, PlanBlock, Session, Task } from "./types";
 import { t } from "@/lib/i18n";
 
@@ -124,7 +125,13 @@ export function longestStreak(activeDays: Set<string>) {
  * "today" minutes all day long. Anything older than the period it counts is treated as 0.
  */
 export function freshFriendStats<
-  T extends { weekMinutes: number; todayMinutes?: number; streak: number; updated_at?: string },
+  T extends {
+    weekMinutes: number;
+    todayMinutes?: number;
+    live?: LiveTime[];
+    streak: number;
+    updated_at?: string;
+  },
 >(p: T, now = new Date()): T {
   if (!p.updated_at) return p;
   const at = new Date(p.updated_at);
@@ -136,7 +143,30 @@ export function freshFriendStats<
     ...p,
     weekMinutes: at < weekStart(now) ? 0 : p.weekMinutes,
     todayMinutes: day === today ? p.todayMinutes : 0,
+    // A timer they left paused on another day isn't today's time.
+    ...(p.live && day !== today ? { live: p.live.filter((l) => l.since) } : {}),
     // A streak survives until a whole day is missed: last seen yesterday still counts, older doesn't.
     streak: day === today || day === yesterday ? p.streak : 0,
   };
+}
+
+/** Whole minutes on running timers that aren't saved as a session yet. */
+export function liveMinutes(live: LiveTime[], now = Date.now()) {
+  const ms = live.reduce(
+    (a, l) => a + Math.max(0, l.ms + (l.since ? Math.max(0, Math.min(now, l.until ?? now) - l.since) : 0)),
+    0,
+  );
+  return Math.floor(ms / 60000);
+}
+
+/** Someone's numbers with the time they're studying right now on top (for the leaderboard). */
+export function withLiveTime<T extends { weekMinutes: number; todayMinutes: number }>(
+  p: T & Partial<Pick<PublicProfile, "live" | "studying">>,
+  now = Date.now(),
+): T {
+  // An older version of the app doesn't share its unsaved time, but its own timer says since when it runs.
+  const s = p.studying;
+  const live = p.live ?? (s ? [{ ms: 0, since: new Date(s.since).getTime(), until: new Date(s.until).getTime() }] : []);
+  const mins = liveMinutes(live, now);
+  return mins ? { ...p, weekMinutes: p.weekMinutes + mins, todayMinutes: p.todayMinutes + mins } : p;
 }

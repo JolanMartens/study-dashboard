@@ -19,7 +19,7 @@ import { Help, MenuItem, Popover } from "@/components/ui";
 import { askConfirm } from "@/components/Dialogs";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
-import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
+import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes, withLiveTime } from "@/lib/stats";
 import { todayISO } from "@/lib/dates";
 import { isInRoom, isOnline, isRoomTimerUnknown, isStudying, withLiveRoom } from "@/lib/presence";
 import { isSharing } from "@/lib/types";
@@ -140,7 +140,7 @@ function StatusPill({ status }: { status: Status }) {
 }
 
 export default function FriendsPage() {
-  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks } = useData();
+  const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks, live } = useData();
   const { room } = useRoom();
   const [profiles, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
@@ -210,9 +210,12 @@ export default function FriendsPage() {
     photoURL: user?.photoURL ?? null,
     weekMinutes: weekMinutes(sessions),
     todayMinutes: minutesOn(sessions, todayISO()),
+    live,
     streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
   };
-  const board = [me, ...friends.map((f) => freshFriendStats(f))].sort((a, b) => b.weekMinutes - a.weekMinutes);
+  const board = [withLiveTime(me, now), ...friends.map((f) => withLiveTime(freshFriendStats(f), now))].sort(
+    (a, b) => b.weekMinutes - a.weekMinutes,
+  );
   const studyingNow = friends.filter((f) => activity(f, now));
 
   return (

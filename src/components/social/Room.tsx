@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "../focus/taskFlow";
-import { ROOM_STAY_MS } from "@/lib/presence";
+import { LIVE_MAX_MS, ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
 import { useSaveSession } from "@/components/focus/SessionReview";
@@ -44,7 +44,7 @@ interface RoomApi extends TaskFlow {
   left: number;
   total: number;
   running: boolean;
-  /** Pomodoro (focus and break) or the free timer (counts up until someone stops it). */
+  /** Pomodoro (focus and break) or the free timer (counts up until someone stops it). Picked when the room is made. */
   mode: "pomodoro" | "free";
   /** Free timer: seconds counted so far. */
   elapsed: number;
@@ -57,8 +57,6 @@ interface RoomApi extends TaskFlow {
   pause: () => void;
   skip: () => void;
   setLengths: (focus: number, brk: number) => void;
-  /** Switches the whole room between Pomodoro and the free timer. */
-  setMode: (mode: "pomodoro" | "free") => void;
   /** Free timer: everyone's time is saved and the timer goes back to 0:00. */
   stop: () => void;
 }
@@ -100,7 +98,7 @@ export function useRoom() {
 }
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
-  const { user, profile, setProfile, courses, setRoomStatus } = useData();
+  const { user, profile, setProfile, courses, setRoomStatus, setLive } = useData();
   const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
   // Kept in this browser, so a refresh doesn't forget what you were on.
@@ -180,7 +178,15 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem(ACC_STORE, JSON.stringify(v));
     } catch {}
-  }, [code]);
+    // It counts on the leaderboard right away.
+    setLive("room", {
+      ms: a.ms,
+      since: a.since,
+      until: a.since && (r.phase === "focus" ? r.ends_at : a.since + LIVE_MAX_MS),
+    });
+  }, [code, setLive]);
+  // Out of the room: nothing is running for you there anymore.
+  useEffect(() => () => setLive("room", null), [code, setLive]);
 
   /** Saves the room time collected so far, for what you're working on (if anything). */
   const flushFocus = useCallback(() => {
@@ -211,6 +217,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const since = a.since;
     flushFocus();
     acc.current.since = since;
+    persistAcc();
   };
 
   // Follow the room.
@@ -457,11 +464,6 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       if (!room || room.phase !== "free") return;
       update({ ends_at: null, remaining: 0, round: room.round + 1 });
     },
-    setMode(mode) {
-      if (!room || (mode === "free") === (room.phase === "free")) return;
-      if (mode === "free") update({ phase: "free", ends_at: null, remaining: 0 });
-      else update({ phase: "focus", ends_at: null, remaining: room.focus * 60 });
-    },
     skip() {
       if (!room || room.phase === "free") return;
       if (room.phase === "focus")
@@ -518,6 +520,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const since = acc.current.since;
       flushFocus();
       acc.current.since = since;
+      persistAcc();
       // What it was before, so Undo can put it back.
       const before = tickOff(t);
       setDone([
@@ -614,7 +617,8 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
   const api: TimerApi = {
     ...own,
     mode: free ? "stopwatch" : "pomodoro",
-    setMode: (m) => r.setMode(m === "stopwatch" ? "free" : "pomodoro"),
+    // Picked when the room was made.
+    setMode: () => {},
     stopwatch: {
       elapsed: r.elapsed,
       running: free && r.running,

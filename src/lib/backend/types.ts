@@ -68,6 +68,8 @@ export interface PublicProfile {
   studying: { course: string | null; since: string; until: string } | null;
   weekMinutes: number;
   todayMinutes: number;
+  /** Time on a running timer that isn't in the minutes above yet, so the leaderboard moves while they study. */
+  live?: LiveTime[];
   streak: number;
   /** The semester the courses below are from (the one you're in now). Older profiles have none. */
   term?: string | null;
@@ -89,6 +91,13 @@ export interface PublicProfile {
   /** Last sign of life (ms): refreshed every couple of minutes while the app is open, so friends see you're online. */
   seen?: number;
   updated_at: string;
+}
+
+/** Study time that isn't saved yet: `ms`, plus the time since `since` (up to `until`) while it's counting. */
+export interface LiveTime {
+  ms: number;
+  since: number | null;
+  until: number | null;
 }
 
 /** What friends see about the study room you're in. */

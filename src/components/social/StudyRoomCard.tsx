@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { DoorOpen, Users } from "lucide-react";
 import { useRoom } from "./Room";
-import { RoomPoster } from "./RoomPoster";
+import { PosterHeader, RoomPoster } from "./RoomPoster";
+import { ClassicHeader, RoomClassic } from "./RoomClassic";
+import { RoomMode, RoomSettingsButton, useRoomLook } from "./RoomLook";
 import { useTimer } from "../focus/TimerProvider";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -36,6 +38,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const { setFocusMode } = useTimer();
+  const [look] = useRoomLook();
+  const classic = look.design === "classic";
 
   const doJoin = async () => {
     if (!code.trim()) return;
@@ -99,7 +103,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <ModeSwitch mode={mode} onChange={setMode} className="mb-2" />
+            <ModeSwitch mode={mode} onChange={setMode} className="mb-1" />
+            <p className="mb-2 text-xs text-muted">{t("Pick now: it can't change once the room is made.")}</p>
             {mode === "free" ? (
               <p className="mb-2 text-xs text-muted">
                 {t("Counts up until someone presses Stop. Everyone's time is saved then.")}
@@ -182,26 +187,36 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   return (
     <section className="card mb-6 p-5" data-room>
       {inviteList}
-      <RoomPoster friends={friends} sharing={sharing} onBig={() => setFocusMode(true)} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+          <Users size={16} className="shrink-0" /> <span className="truncate">{r.room.name}</span>
+        </h2>
+        <RoomMode />
+        <RoomSettingsButton />
+        {classic ? <ClassicHeader /> : <PosterHeader friends={friends} sharing={sharing} />}
+      </div>
+      {classic ? (
+        <RoomClassic friends={friends} sharing={sharing} onBig={() => setFocusMode(true)} />
+      ) : (
+        <RoomPoster onBig={() => setFocusMode(true)} />
+      )}
       {r.error && <p className="mt-3 text-sm text-muted">{r.error}</p>}
     </section>
   );
 }
 
-/** Pomodoro | Free timer switch for a study room. */
-export function ModeSwitch({
+/** Pomodoro | Free timer, for a new study room. */
+function ModeSwitch({
   mode,
   onChange,
-  small = false,
   className = "",
 }: {
   mode: "pomodoro" | "free";
   onChange: (m: "pomodoro" | "free") => void;
-  small?: boolean;
   className?: string;
 }) {
   return (
-    <div className={`flex rounded-lg bg-hover p-0.5 ${small ? "text-xs" : "text-sm"} ${className}`} role="tablist">
+    <div className={`flex rounded-lg bg-hover p-0.5 text-sm ${className}`} role="tablist">
       {(
         [
           ["pomodoro", "Pomodoro"],

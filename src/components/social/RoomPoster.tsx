@@ -16,17 +16,16 @@ import {
   Play,
   Plus,
   Search,
-  Settings2,
   SkipForward,
   Square,
   UserCheck,
   UserPlus,
-  Users,
 } from "lucide-react";
 import { useRoom } from "./Room";
 import { POSTER_BTN, POSTER_BTN_MAIN, POSTER_BTN_ON, Poster, Tip } from "../focus/Poster";
 import { Timeline } from "../focus/Timeline";
-import { Face, ModeSwitch } from "./StudyRoomCard";
+import { Face } from "./StudyRoomCard";
+import { useRoomLook } from "./RoomLook";
 import { Popover } from "../ui";
 import { askConfirm } from "../Dialogs";
 import { useData } from "@/lib/data";
@@ -36,38 +35,26 @@ import { t } from "@/lib/i18n";
 
 type Member = ReturnType<typeof useRoom>["here"][number];
 
-export function RoomPoster({
-  friends,
-  sharing,
-  onBig,
-}: {
-  friends: PublicProfile[];
-  sharing: boolean;
-  onBig: () => void;
-}) {
-  const r = useRoom();
-  const free = r.mode === "free";
+/** The right side of the card's header (its name and the gear are the same in every design). */
+export function PosterHeader({ friends, sharing }: { friends: PublicProfile[]; sharing: boolean }) {
   return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-semibold">
-          <Users size={16} className="shrink-0" /> <span className="truncate">{r.room!.name}</span>
-        </h2>
-        <ModeSwitch mode={r.mode} onChange={r.setMode} small />
-        {!free && <LengthsButton />}
-        <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
-          <CodeButton />
-          <People friends={friends} sharing={sharing} />
-          <SaveAndLeave />
-        </div>
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <Poster>
-          <RoomButtons onBig={onBig} />
-        </Poster>
-        <Timeline />
-      </div>
-    </>
+    <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
+      <CodeButton />
+      <People friends={friends} sharing={sharing} />
+      <SaveAndLeave />
+    </div>
+  );
+}
+
+export function RoomPoster({ onBig }: { onBig: () => void }) {
+  const [look] = useRoomLook();
+  return (
+    <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+      <Poster block={look.block}>
+        <RoomButtons onBig={onBig} />
+      </Poster>
+      <Timeline />
+    </div>
   );
 }
 
@@ -187,7 +174,7 @@ function PeopleList() {
 }
 
 /** One person in the list. Someone who isn't your friend yet gets an Add button (no code needed). */
-function PersonRow({ m }: { m: Member }) {
+export function PersonRow({ m }: { m: Member }) {
   const { user, profile, addFriend } = useData();
   const [state, setState] = useState<"idle" | "busy" | "added" | "notSharing" | "failed">("idle");
   const me = m.uid === user?.uid;
@@ -380,58 +367,13 @@ function SaveAndLeave() {
   );
 }
 
-/** Focus and break lengths (Pomodoro). */
-function LengthsButton() {
-  const r = useRoom();
-  const room = r.room!;
-  return (
-    <Popover
-      width={230}
-      trigger={({ toggle }) => (
-        <button className="icon-btn" title={t("Timer lengths")} onClick={toggle}>
-          <Settings2 size={14} />
-        </button>
-      )}
-    >
-      {() => (
-        <div className="space-y-2 p-3 text-sm">
-          <label className="flex items-center justify-between gap-2">
-            {t("Focus (min)")}
-            <input
-              type="number"
-              className="input w-20 py-1"
-              min={1}
-              max={180}
-              defaultValue={room.focus}
-              onBlur={(e) => r.setLengths(Number(e.target.value) || room.focus, room.brk)}
-            />
-          </label>
-          <label className="flex items-center justify-between gap-2">
-            {t("Break (min)")}
-            <input
-              type="number"
-              className="input w-20 py-1"
-              min={1}
-              max={60}
-              defaultValue={room.brk}
-              onBlur={(e) => r.setLengths(room.focus, Number(e.target.value) || room.brk)}
-            />
-          </label>
-          <p className="text-xs text-muted">{t("Changes apply to everyone in the room.")}</p>
-        </div>
-      )}
-    </Popover>
-  );
-}
-
 /* ---------------------------------------------------------------- poster */
 
-/** The room's controls: they work for everyone in it (except your own break). */
-export function RoomButtons({ onBig }: { onBig?: () => void }) {
+/** Ends the free timer for everyone, after asking. */
+export function useStopForAll() {
   const r = useRoom();
   const { user } = useData();
-  const free = r.mode === "free";
-  const stopAll = async () => {
+  return async () => {
     const others = r.here.filter((m) => m.uid !== user?.uid).length;
     const ok = await askConfirm(t("End the session for everyone?"), {
       body: others
@@ -445,8 +387,17 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
     });
     if (ok) r.stop();
   };
+}
+
+/** The room's controls: they work for everyone in it (except your own break). */
+export function RoomButtons({ onBig }: { onBig?: () => void }) {
+  const r = useRoom();
+  const free = r.mode === "free";
+  const stopAll = useStopForAll();
+  const [look] = useRoomLook();
+  const block = !!onBig && look.block;
   return (
-    <div className={`flex justify-center ${onBig ? "gap-2" : "gap-3"}`}>
+    <div className={`flex ${onBig ? "gap-2" : "gap-3"} ${block ? "" : "justify-center"}`}>
       <Tip label={r.running ? t("Pause") : t("Start")}>
         <button
           className={POSTER_BTN_MAIN}
@@ -488,7 +439,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
         </Tip>
       )}
       {onBig && (
-        <Tip label={t("Focus mode")}>
+        <Tip label={t("Focus mode")} className={block ? "ml-auto" : ""}>
           <button className={POSTER_BTN} onClick={onBig} aria-label={t("Focus mode")}>
             <Maximize2 size={17} />
           </button>

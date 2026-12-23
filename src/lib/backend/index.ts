@@ -17,6 +17,7 @@ export type {
   PublicProfile,
   RoomMember,
   RoomStatus,
+  LiveTime,
   Row,
   SharedCourse,
   StudyRoom,

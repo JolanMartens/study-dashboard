@@ -20,7 +20,7 @@ import { daysUntil, todayISO } from "@/lib/dates";
 import { addDays, isRestDay, studyItems } from "@/lib/plan";
 import { confetti } from "@/lib/confetti";
 import { advTime, shortHours, studiedByChapter } from "@/lib/chapterTime";
-import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes } from "@/lib/stats";
+import { formatMinutes, freshFriendStats, minutesOn, streak, studyTasks, weekMinutes, withLiveTime } from "@/lib/stats";
 import { getBackend, type PublicProfile } from "@/lib/backend";
 import type { Chapter, Exam, Lesson, Profile, SessionLink, Widget, WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
@@ -365,7 +365,7 @@ export function CountEditor({
 // =====================================================================
 
 export function FriendsWidget({ widget }: { widget: Widget }) {
-  const { profile, user, sessions, tasks, contexts, blocks } = useData();
+  const { profile, user, sessions, tasks, contexts, blocks, live } = useData();
   const cfg = widget.config as WidgetConfigs["friends"];
   const [friends, setFriends] = useState<PublicProfile[]>([]);
   const [now, setNow] = useState(() => Date.now());
@@ -395,10 +395,11 @@ export function FriendsWidget({ widget }: { widget: Widget }) {
     uid: user?.uid ?? "me",
     name: t("You"),
     weekMinutes: weekMinutes(sessions),
+    live,
     streak: streak(sessions, studyTasks(tasks, contexts), 1, true, blocks).days,
     todayMinutes: minutesOn(sessions, todayISO()),
   };
-  const board = [me, ...friends.map((f) => freshFriendStats(f))]
+  const board = [withLiveTime(me, now), ...friends.map((f) => withLiveTime(freshFriendStats(f), now))]
     .sort((a, b) => b.weekMinutes - a.weekMinutes)
     .slice(0, cfg.count ?? 3);
 

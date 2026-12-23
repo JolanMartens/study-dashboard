@@ -45,7 +45,7 @@ export const EFFICIENCY_WORDS = [
 export const efficiencyWord = (pct: number) => [...EFFICIENCY_WORDS].reverse().find((w) => pct >= w.min)!;
 
 export function SessionReviewProvider({ children }: { children: React.ReactNode }) {
-  const { profile, addSession } = useData();
+  const { profile, addSession, setLive } = useData();
   const review = profile?.session_review !== false;
   const reviewRef = useRef(review);
   useEffect(() => {
@@ -65,6 +65,10 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
       localStorage.setItem(STORE, JSON.stringify(queue));
     } catch {}
   }, [queue]);
+
+  // Waiting in the window still counts on the leaderboard, until you save it (maybe with less time) or throw it away.
+  const waiting = queue.reduce((a, p) => a + p.minutes, 0);
+  useEffect(() => setLive("review", { ms: waiting * 60000, since: null, until: null }), [waiting, setLive]);
 
   const save = useCallback<SaveFn>(
     (minutes, courseId, source, link) => {

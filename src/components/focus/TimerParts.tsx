@@ -7,9 +7,9 @@ import type { Course } from "@/lib/types";
 import { formatHM, useTimer, type TimerMode } from "./TimerProvider";
 import { t } from "@/lib/i18n";
 
-/** Pomodoro / Stopwatch switch. The other one can't be picked while one is running. */
+/** Pomodoro / Stopwatch switch. The other one can't be picked while one is running, or in a study room. */
 export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
-  const { mode, setMode, running, stopwatch } = useTimer();
+  const { mode, setMode, running, stopwatch, room } = useTimer();
   const busy: Record<TimerMode, boolean> = { pomodoro: running, stopwatch: stopwatch.running };
   return (
     <div
@@ -18,14 +18,20 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
     >
       {(["pomodoro", "stopwatch"] as const).map((m) => {
         const other = m === "pomodoro" ? "stopwatch" : "pomodoro";
-        const locked = mode !== m && busy[other];
+        const locked = mode !== m && (!!room || busy[other]);
         return (
           <button
             key={m}
             role="tab"
             aria-selected={mode === m}
             disabled={locked}
-            title={locked ? t("Pause the {other} first", { other: other }) : undefined}
+            title={
+              !locked
+                ? undefined
+                : room
+                  ? t("Picked when the room was made")
+                  : t("Pause the {other} first", { other: other })
+            }
             onClick={() => setMode(m)}
             className={`disabled:opacity-40 ${size === "lg" ? "rounded-md px-3 py-1" : "rounded px-2 py-0.5"} ${
               mode === m ? `font-medium ${size === "lg" ? "bg-surface shadow-sm" : "bg-hover"}` : "text-muted"
