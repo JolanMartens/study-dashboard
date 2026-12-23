@@ -1,7 +1,8 @@
 "use client";
 
 /** What you're on now and what you finished, as a timeline: next to the poster, in a study room and in focus mode. */
-import { Check, Clock, Target, X } from "lucide-react";
+import { useState } from "react";
+import { Check, ChevronDown, Clock, Target, X } from "lucide-react";
 import { RoomTaskPicker } from "../social/RoomTask";
 import { Icon } from "../Icon";
 import { useTimer } from "./TimerProvider";
@@ -20,7 +21,10 @@ function useCourse() {
 
 const hhmm = (at: number) => new Date(at).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 
-/** What you're on now at the top, then what you finished here, newest first, on one line of dots. */
+/**
+ * What you're on now at the top, then what you finished here, newest first, on one line of dots.
+ * A long list shows only the newest; "Show more" scrolls through the rest in the same height.
+ */
 export function Timeline() {
   const [look] = useRoomLook();
   const small = look.timeline === "small";
@@ -32,6 +36,11 @@ export function Timeline() {
     const c = course(d.courseId);
     return c && d.label.startsWith(`${c.name} · `) ? d.label.slice(c.name.length + 3) : d.label;
   };
+  const [all, setAll] = useState(false);
+  const limit = small ? 8 : 5;
+  // One more than the limit just shows: a button for it would take the same room.
+  const long = r.done.length > limit + 1;
+  const shown = long && !all ? r.done.slice(0, limit) : r.done;
   const cur = r.task ? course(r.task.courseId) : undefined;
   const total = r.done.reduce((a, d) => a + d.minutes, 0);
   const dot = (bg: string, children: React.ReactNode, cls = "") => (
@@ -57,18 +66,14 @@ export function Timeline() {
           </span>
         )}
       </div>
-      <ol className="relative">
+      <div className="relative">
         <span
           className={`absolute rounded-full bg-[color-mix(in_srgb,var(--accent)_35%,var(--line))] ${small ? "top-2 bottom-2 left-[8.5px] w-px" : "top-3 bottom-3 left-[13px] w-0.5"}`}
           aria-hidden
         />
-        <li className={`relative flex ${small ? "gap-2.5 pb-3" : "gap-3 pb-5"}`}>
+        <div className={`relative flex ${small ? "gap-2.5 pb-3" : "gap-3 pb-5"}`}>
           {r.task
-            ? dot(
-                "var(--accent)",
-                <Clock size={small ? 10 : 14} />,
-                r.away || !counting ? "" : "room-dot-now",
-              )
+            ? dot("var(--accent)", <Clock size={small ? 10 : 14} />, r.away || !counting ? "" : "room-dot-now")
             : dot("var(--hover)", <Target size={small ? 10 : 14} className="text-muted" />)}
           <div className="min-w-0 flex-1">
             <div
@@ -143,55 +148,80 @@ export function Timeline() {
               </>
             )}
           </div>
-        </li>
-        {r.done.map((d, i) => {
-          const c = course(d.courseId);
-          return (
-            <li
-              key={d.at + ":" + i}
-              className={`room-done-item group relative flex items-center last:pb-0 ${small ? "gap-2.5 pb-1.5" : "gap-3 pb-3"}`}
-            >
-              {dot("var(--accent)", <Check size={small ? 10 : 14} strokeWidth={3} />)}
-              <div className={`flex min-w-0 flex-1 items-center gap-2 ${small ? "text-[13px]" : "text-sm"}`}>
-                {c && <Icon value={c.icon} size={small ? 12 : 14} />}
-                <span className={`min-w-0 flex-1 truncate ${small ? "" : "font-medium"}`} title={d.label}>
-                  {short(d)}
-                </span>
-                {/* Undo and Continue show on hover, where the times are. */}
-                <span className="hidden shrink-0 gap-1 group-hover:flex">
-                  {d.task && (
+        </div>
+        {/* The line stays put behind the list while it scrolls. The padding keeps the rings around the dots whole. */}
+        <ol
+          className={
+            long && all
+              ? `-ml-1 overflow-y-auto overscroll-contain pr-1 pl-1 ${small ? "max-h-52" : "max-h-[200px]"}`
+              : ""
+          }
+        >
+          {shown.map((d, i) => {
+            const c = course(d.courseId);
+            return (
+              <li
+                key={d.at + ":" + i}
+                className={`room-done-item group relative flex items-center ${long ? "" : "last:pb-0"} ${small ? "gap-2.5 pb-1.5" : "gap-3 pb-3"}`}
+              >
+                {dot("var(--accent)", <Check size={small ? 10 : 14} strokeWidth={3} />)}
+                <div className={`flex min-w-0 flex-1 items-center gap-2 ${small ? "text-[13px]" : "text-sm"}`}>
+                  {c && <Icon value={c.icon} size={small ? 12 : 14} />}
+                  <span className={`min-w-0 flex-1 truncate ${small ? "" : "font-medium"}`} title={d.label}>
+                    {short(d)}
+                  </span>
+                  {/* Undo and Continue show on hover, where the times are. */}
+                  <span className="hidden shrink-0 gap-1 group-hover:flex">
+                    {d.task && (
+                      <button
+                        className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+                        onClick={() => r.continueDone(d.at)}
+                        title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
+                      >
+                        {t("Continue")}
+                      </button>
+                    )}
                     <button
                       className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                      onClick={() => r.continueDone(d.at)}
-                      title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
+                      onClick={() => r.undoDone(d.at)}
+                      title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
                     >
-                      {t("Continue")}
+                      {t("Undo")}
                     </button>
-                  )}
-                  <button
-                    className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                    onClick={() => r.undoDone(d.at)}
-                    title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
+                  </span>
+                  <span className="shrink-0 text-xs text-muted tabular-nums group-hover:hidden">{hhmm(d.at)}</span>
+                  <span
+                    className={`w-14 shrink-0 text-xs tabular-nums ${small ? "text-right text-muted" : "rounded-md bg-hover py-0.5 text-center font-semibold"}`}
                   >
-                    {t("Undo")}
-                  </button>
-                </span>
-                <span className="shrink-0 text-xs text-muted tabular-nums group-hover:hidden">{hhmm(d.at)}</span>
-                <span
-                  className={`w-14 shrink-0 text-xs tabular-nums ${small ? "text-right text-muted" : "rounded-md bg-hover py-0.5 text-center font-semibold"}`}
-                >
-                  {d.minutes ? formatMinutes(d.minutes) : t("< 1 min")}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-        {r.done.length === 0 && (
-          <li className={`text-muted ${small ? "pl-7 text-xs" : "pl-10 text-sm"}`}>
-            {t("What you complete here lines up below.")}
-          </li>
+                    {d.minutes ? formatMinutes(d.minutes) : t("< 1 min")}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        {long && (
+          <button
+            className={`group relative flex w-full items-center text-left text-muted hover:text-text ${small ? "gap-2.5 text-xs" : "gap-3 text-sm"}`}
+            onClick={() => setAll(!all)}
+            aria-expanded={all}
+          >
+            {dot(
+              "var(--hover)",
+              <ChevronDown
+                size={small ? 10 : 14}
+                className={`text-muted transition-transform ${all ? "rotate-180" : ""}`}
+              />,
+            )}
+            {all ? t("Show less") : t("Show {v} more", { v: r.done.length - limit })}
+          </button>
         )}
-      </ol>
+        {r.done.length === 0 && (
+          <p className={`text-muted ${small ? "pl-7 text-xs" : "pl-10 text-sm"}`}>
+            {t("What you complete here lines up below.")}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
