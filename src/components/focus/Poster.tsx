@@ -2,9 +2,9 @@
 
 /**
  * The poster around a timer: a ring with the time (or the break clock) and the controls. It shows whatever
- * useTimer() gives: your own timer, or the room's while you're in a study room. On the study room card it's a
- * colored block with everything in white; in focus mode (`big`) there's no block, only the ring, label and buttons
- * are colored. The --poster-* colors in globals.css make the difference.
+ * useTimer() gives: your own timer, or the room's while you're in a study room. There's no block
+ * behind it: only the ring, label and buttons are colored (the --poster-* colors in globals.css). `big` is focus
+ * mode, otherwise it's the study room card.
  */
 import { Coffee, Pause, Play, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
@@ -33,23 +33,9 @@ export function Poster({ big = false, children }: { big?: boolean; children: Rea
   return (
     <div
       data-resting={resting || undefined}
-      className={
-        big
-          ? "poster poster-open flex flex-col items-center justify-center gap-8 py-6"
-          : "poster relative isolate flex flex-col overflow-hidden rounded-2xl p-5 text-white transition-colors duration-700"
-      }
+      className={`poster flex flex-col items-center justify-center ${big ? "gap-8 py-6" : "gap-4 py-2"}`}
     >
-      {!big && (
-        <>
-          <div className="absolute -top-16 -right-16 -z-10 h-48 w-48 rounded-full bg-white/10" />
-          <div className="absolute -bottom-20 -left-10 -z-10 h-56 w-56 rounded-full bg-black/10" />
-        </>
-      )}
-      <div
-        className={`flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700 ${
-          big ? "justify-center" : "justify-between"
-        }`}
-      >
+      <div className="flex items-center justify-center gap-3 text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700">
         <span className="opacity-85">
           {flow.away
             ? t("Break")
@@ -73,21 +59,17 @@ export function Poster({ big = false, children }: { big?: boolean; children: Rea
         )}
       </div>
       {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
-      <div className={`relative grid w-full place-items-center ${big ? "" : "my-3"}`}>
+      <div className="relative grid w-full place-items-center">
         <div
           className={`poster-face col-start-1 row-start-1 flex w-full justify-center ${flow.away ? "" : "poster-face-on"}`}
         >
           <PosterRing big={big} />
         </div>
         <div
-          className={`poster-face poster-face-break col-start-1 row-start-1 ${
-            big ? "" : "self-end justify-self-start"
-          } ${flow.away ? "poster-face-on" : ""}`}
+          className={`poster-face poster-face-break col-start-1 row-start-1 ${flow.away ? "poster-face-on" : ""}`}
           aria-hidden={!flow.away}
         >
-          <div
-            className={`leading-[0.85] font-black tracking-tighter tabular-nums ${big ? "flex flex-col items-center" : ""}`}
-          >
+          <div className="flex flex-col items-center leading-[0.85] font-black tracking-tighter tabular-nums">
             <Coffee size={big ? 96 : 52} className="poster-cup text-(--poster-ink)" />
             <div className={big ? "mt-6 text-7xl sm:text-8xl" : "mt-2 text-6xl"}>{clock(flow.awaySeconds)}</div>
           </div>
@@ -173,7 +155,7 @@ function PosterRing({ big }: { big: boolean }) {
   const sec = free ? stopwatch.elapsed : left;
   const pct = free ? (sec % 3600) / 3600 : total ? 1 - left / total : 0;
   const size = 180;
-  const stroke = big ? 8 : 10;
+  const stroke = 8;
   const c = size / 2;
   // Room for the glowing knob, so it never touches the edge.
   const R = c - stroke - 8;
@@ -184,7 +166,7 @@ function PosterRing({ big }: { big: boolean }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className={`overflow-visible ${big ? "poster-glow w-[min(100%,54vh)] max-w-[460px]" : "w-[180px] max-w-full"}`}
+      className={`poster-glow overflow-visible ${big ? "w-[min(100%,54vh)] max-w-[460px]" : "w-[200px] max-w-full"}`}
       role="img"
       aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
     >
@@ -219,11 +201,11 @@ function PosterRing({ big }: { big: boolean }) {
       )}
       <text
         x={c}
-        y={c + (h ? 13 : 16) - (big ? 1.5 : 0)}
+        y={c + (h ? 11.5 : 14.5)}
         textAnchor="middle"
         fill="currentColor"
         fontWeight="900"
-        fontSize={(h ? 38 : 46) - (big ? 5 : 0)}
+        fontSize={h ? 33 : 41}
         letterSpacing="-1.5"
         style={{ fontVariantNumeric: "tabular-nums" }}
       >

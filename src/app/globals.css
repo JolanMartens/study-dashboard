@@ -703,31 +703,18 @@ html[data-density="compact"] .card.p-4 {
     inset 0 -1px 1px rgb(0 0 0 / 0.06);
 }
 
-/* The timer poster. On the study room card: a colored block (accent, or green on a break) with white on top. */
+/* The timer poster: the ring, the label and the buttons carry the color (accent, or green on a break). */
 .poster {
   --poster-tone: var(--accent);
-  --poster-ink: white;
-  --poster-track: rgb(255 255 255 / 0.22);
-  --poster-btn: rgb(255 255 255 / 0.2);
-  --poster-btn-hover: rgb(255 255 255 / 0.3);
-  --poster-main: white;
-  --poster-main-ink: black;
-  background: var(--poster-tone);
-}
-.poster[data-resting] {
-  --poster-tone: var(--st-ready);
-}
-/* In focus mode: no block. The ring, the label and the buttons carry the color, with a soft glow in the ring. */
-.poster-open {
   --poster-ink: var(--poster-tone);
   --poster-track: color-mix(in srgb, var(--poster-tone) 15%, transparent);
   --poster-btn: color-mix(in srgb, var(--poster-tone) 12%, transparent);
   --poster-btn-hover: color-mix(in srgb, var(--poster-tone) 22%, transparent);
   --poster-main: var(--poster-tone);
   --poster-main-ink: var(--accent-fg);
-  background: none;
 }
-.poster-open[data-resting] {
+.poster[data-resting] {
+  --poster-tone: var(--st-ready);
   --poster-main-ink: white;
 }
 .poster-glow {

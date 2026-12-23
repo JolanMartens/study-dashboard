@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The inside of a study room: a header with who's here (faces, top right) and Save & leave, a colored poster
+ * The inside of a study room: a header with who's here (faces, top right) and Save & leave, the poster
  * with the room's ring and the controls, and a timeline of what you're on now and what you finished.
  */
 import { useState } from "react";
@@ -55,7 +55,7 @@ export function RoomPoster({
         </h2>
         <ModeSwitch mode={r.mode} onChange={r.setMode} small />
         {!free && <LengthsButton />}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="flex w-full flex-wrap items-center gap-3 sm:ml-auto sm:w-auto">
           <CodeButton />
           <People friends={friends} sharing={sharing} />
           <SaveAndLeave />
@@ -76,7 +76,7 @@ export function RoomPoster({
 /** Who's in the room, and + to invite. */
 function People({ friends, sharing }: { friends: PublicProfile[]; sharing: boolean }) {
   return (
-    <div className="flex items-center">
+    <div className="flex items-center max-sm:ml-auto">
       <RoomFaces />
       <InviteButton friends={friends} sharing={sharing} />
     </div>
@@ -366,7 +366,7 @@ function SaveAndLeave() {
   const r = useRoom();
   return (
     <button
-      className="btn py-1.5 text-sm font-semibold"
+      className="btn py-1.5 text-sm font-semibold whitespace-nowrap max-sm:w-full max-sm:justify-center"
       style={{
         background: "color-mix(in srgb, var(--danger) 12%, var(--surface))",
         borderColor: "color-mix(in srgb, var(--danger) 35%, var(--surface))",
@@ -446,7 +446,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
     if (ok) r.stop();
   };
   return (
-    <div className={onBig ? "flex gap-2" : "flex justify-center gap-3"}>
+    <div className={`flex justify-center ${onBig ? "gap-2" : "gap-3"}`}>
       <Tip label={r.running ? t("Pause") : t("Start")}>
         <button
           className={POSTER_BTN_MAIN}
@@ -488,7 +488,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
         </Tip>
       )}
       {onBig && (
-        <Tip label={t("Focus mode")} className="ml-auto">
+        <Tip label={t("Focus mode")}>
           <button className={POSTER_BTN} onClick={onBig} aria-label={t("Focus mode")}>
             <Maximize2 size={17} />
           </button>
