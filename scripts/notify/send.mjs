@@ -16,7 +16,7 @@
  * Optional: DRY_RUN=1 (log instead of sending).
  */
 import { initializeApp, cert } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import * as webpush from "web-push";
 
 const SITE = "https://studydough.vercel.app";
@@ -43,6 +43,8 @@ webpush.setVapidDetails(SITE, PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
 const TEXT = {
   en: {
     morningTitle: "Good morning! Here's your day",
+    testTitle: "studydough",
+    testBody: "Notifications from the server work. Your morning overview and reminders will come like this.",
     nothing: "Nothing planned for today. Enjoy it!",
     exam: (name, time) => `Exam today: ${name}${time ? ` at ${time}` : ""}`,
     late: (title) => `Late: ${title}`,
@@ -57,6 +59,8 @@ const TEXT = {
   },
   nl: {
     morningTitle: "Goedemorgen! Dit is je dag",
+    testTitle: "studydough",
+    testBody: "Meldingen van de server werken. Je ochtendoverzicht en herinneringen komen zo binnen.",
     nothing: "Niets gepland vandaag. Geniet ervan!",
     exam: (name, time) => `Examen vandaag: ${name}${time ? ` om ${time}` : ""}`,
     late: (title) => `Te laat: ${title}`,
@@ -242,6 +246,19 @@ async function run() {
     const goneAll = new Set();
 
     try {
+      // A test you asked for in Settings > Notifications ("Test from the server").
+      if (p.push_test === true) {
+        const { gone, delivered } = await push(subs, {
+          title: L.testTitle,
+          body: L.testBody,
+          url: "/settings#notifications",
+        });
+        gone.forEach((g) => goneAll.add(g));
+        console.log(`  test push: ${delivered} of ${subs.length} device(s)`);
+        if (!DRY) await userDoc.ref.update({ push_test: FieldValue.delete() });
+        if (delivered) sent++;
+      }
+
       // Morning overview
       const at = minutes(p.notify_morning_at || "07:30");
       if (
@@ -294,6 +311,9 @@ async function run() {
     }
   }
   console.log(`sent ${sent} notification(s)`);
+  console.log(
+    "Morning overviews go out from each person's chosen time (up to 3 hours later), due-soon reminders from their chosen time until 22:00, each once.",
+  );
 }
 
 await run();

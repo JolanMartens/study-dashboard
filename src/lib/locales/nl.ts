@@ -2006,4 +2006,7 @@ export const NL: Record<string, string> = {
     "Vond je het oude beter? Wissel terug wanneer je wilt met het instellingenicoon naast de naam van de ruimte:",
   "Back to the new design": "Terug naar het nieuwe ontwerp",
   "Use the old design": "Gebruik het oude ontwerp",
+  "Sends a real push from the server to all your devices, like the morning overview": "Stuurt een echte melding van de server naar al je toestellen, zoals het ochtendoverzicht",
+  "Coming within 15 minutes…": "Komt binnen 15 minuten…",
+  "Test from the server": "Test vanaf de server",
 };

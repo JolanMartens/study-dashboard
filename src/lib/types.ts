@@ -192,6 +192,8 @@ export interface Profile {
    */
   push_subs?: PushSub[];
   push_on?: boolean;
+  /** Asked for a test push from the server (Settings > Notifications); the sender clears it once sent. */
+  push_test?: boolean;
   /** Morning overview of today: on (default once notifications are on) and when ("07:30", local time). */
   notify_morning?: boolean;
   notify_morning_at?: string;

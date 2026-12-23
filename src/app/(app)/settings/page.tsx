@@ -202,11 +202,7 @@ export default function SettingsPage() {
                           {/* The theme's own colors: its accent, text, soft text and lines. */}
                           <div className="mb-2 flex gap-1">
                             {(["accent", "text", "muted", "line"] as const).map((s) => (
-                              <span
-                                key={s}
-                                className="h-3 flex-1 rounded-sm"
-                                style={{ background: `var(--${s})` }}
-                              />
+                              <span key={s} className="h-3 flex-1 rounded-sm" style={{ background: `var(--${s})` }} />
                             ))}
                           </div>
                           <span className="flex items-center gap-1 text-sm font-medium">
@@ -869,6 +865,14 @@ function NotificationsSection() {
               }
             >
               {t("Send a test")}
+            </button>
+            <button
+              className="btn text-sm"
+              disabled={!!profile?.push_test}
+              onClick={() => setProfile({ push_test: true })}
+              title={t("Sends a real push from the server to all your devices, like the morning overview")}
+            >
+              {profile?.push_test ? t("Coming within 15 minutes…") : t("Test from the server")}
             </button>
           </div>
         ) : (
