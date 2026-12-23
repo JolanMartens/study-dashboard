@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  ArrowLeftRight,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Clock,
-  Coffee,
-  Pause,
-  Play,
-  RotateCcw,
-  Target,
-  X,
-} from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Clock, Coffee, Play, RotateCcw, Target, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { formatMinutes, studyTasks } from "@/lib/stats";
@@ -32,15 +20,8 @@ export function RoomTaskPicker({
   showDone = true,
   plain = false,
   pickOnly = false,
-  switchButton = false,
-}: {
-  showDone?: boolean;
-  plain?: boolean;
-  pickOnly?: boolean;
-  /** A "Switch" button that pauses what you're on (not done) and picks the next one, or nothing yet. */
-  switchButton?: boolean;
-} = {}) {
-  const { task, setTask, parkTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useRoom();
+}: { showDone?: boolean; plain?: boolean; pickOnly?: boolean } = {}) {
+  const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useRoom();
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
     try {
@@ -116,12 +97,7 @@ export function RoomTaskPicker({
     { label: t("Tasks"), items: openTasks },
     { label: t("Chapters"), items: openChapters },
   ]
-    .map((g) => ({
-      ...g,
-      items: g.items.filter(
-        (i) => (!query || i.label.toLowerCase().includes(query)) && !(switchButton && task && i.itemId === task.itemId),
-      ),
-    }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => !query || i.label.toLowerCase().includes(query)) }))
     .filter((g) => g.items.length);
   const iconOf = (t: RoomTask) => courses.find((c) => c.id === t.courseId)?.icon;
   // The course shows as its icon, so drop its name from the front: long course names hid the chapter/lesson.
@@ -144,36 +120,23 @@ export function RoomTaskPicker({
         <Popover
           width={360}
           className="min-w-0 flex-1 basis-40"
-          trigger={({ toggle }) =>
-            switchButton ? (
-              <button
-                className="btn w-full min-w-0 justify-center py-1 text-sm"
-                onClick={() => {
-                  setQ("");
-                  toggle();
-                }}
-                title={t("Stop on this one for now (it isn't marked done) and pick something else")}
-              >
-                <ArrowLeftRight size={14} /> {t("Switch")}
-              </button>
-            ) : (
-              <button
-                className="btn w-full min-w-0 justify-between py-1 text-sm"
-                onClick={() => {
-                  setQ("");
-                  toggle();
-                }}
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  {task && !pickOnly && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
-                  <span className={`truncate ${task && !pickOnly ? "" : "text-muted"}`} title={task?.label}>
-                    {pickOnly ? t("Switch to…") : task ? shortLabel(task) : t("Pick a chapter or task…")}
-                  </span>
+          trigger={({ toggle }) => (
+            <button
+              className="btn w-full min-w-0 justify-between py-1 text-sm"
+              onClick={() => {
+                setQ("");
+                toggle();
+              }}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                {task && !pickOnly && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
+                <span className={`truncate ${task && !pickOnly ? "" : "text-muted"}`} title={task?.label}>
+                  {pickOnly ? t("Switch to…") : task ? shortLabel(task) : t("Pick a chapter or task…")}
                 </span>
-                <ChevronDown size={14} className="shrink-0 text-muted" />
-              </button>
-            )
-          }
+              </span>
+              <ChevronDown size={14} className="shrink-0 text-muted" />
+            </button>
+          )}
         >
           {(close) => (
             <div>
@@ -186,16 +149,6 @@ export function RoomTaskPicker({
                   onChange={(e) => setQ(e.target.value)}
                 />
               </div>
-              {switchButton && task && (
-                <MenuItem
-                  onClick={() => {
-                    parkTask(null);
-                    close();
-                  }}
-                >
-                  <Pause size={13} /> {t("Pause this one, pick something later")}
-                </MenuItem>
-              )}
               {groups.length === 0 && (
                 <p className="px-2 py-3 text-sm text-muted">
                   {query ? t("Nothing matches “{q}”.", { q: q }) : t("No open tasks or chapters. Add some first.")}
@@ -211,8 +164,7 @@ export function RoomTaskPicker({
                       key={it.kind + it.itemId}
                       active={task?.itemId === it.itemId}
                       onClick={() => {
-                        if (switchButton) parkTask(it);
-                        else setTask(it);
+                        setTask(it);
                         close();
                       }}
                     >
@@ -273,9 +225,9 @@ export function RoomTaskPicker({
                 <li key={d.at + ":" + i} className="relative pb-2.5 last:pb-0">
                   <span
                     className="absolute -left-[23px] top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full text-white"
-                    style={{ background: d.parked ? "var(--muted)" : "var(--st-ready)" }}
+                    style={{ background: "var(--st-ready)" }}
                   >
-                    {d.parked ? <Pause size={8} fill="currentColor" /> : <Check size={9} strokeWidth={3} />}
+                    <Check size={9} strokeWidth={3} />
                   </span>
                   <div className="flex items-baseline gap-2 text-sm">
                     <span className="flex min-w-0 flex-1 items-center gap-1.5">
