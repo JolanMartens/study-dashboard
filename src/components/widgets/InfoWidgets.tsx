@@ -1014,6 +1014,7 @@ const SPOTIFY_STYLES: { id: SpotifyStyle; label: string; hint: string; height: n
 ];
 
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
+  const { widgets } = useData();
   const cfg = widget.config as WidgetConfigs["spotify"];
   if (cfg.source === "account") return <SpotifyAccountGate title={cfg.title} />;
   const src = cfg.url ? spotifyEmbed(cfg.url) : null;
@@ -1028,19 +1029,29 @@ export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdi
   }
   const style = SPOTIFY_STYLES.find((s) => s.id === (cfg.style ?? "compact")) ?? SPOTIFY_STYLES[1];
   const height = liveH ?? widget.h ?? style.height;
+  // In focus mode, the same playlist as on your dashboard or My Day is the same player: the music just goes on.
+  const twin =
+    widget.zone === "focus" &&
+    widgets.find((w) => {
+      const c = w.config as WidgetConfigs["spotify"];
+      return (
+        w.type === "spotify" && w.zone !== "focus" && c.source !== "account" && !!c.url && spotifyEmbed(c.url) === src
+      );
+    });
+  const player = twin ? twin.id : widget.id;
   return (
     <div>
       {cfg.title && <div className="px-1 pb-1.5 text-sm font-semibold">{cfg.title}</div>}
       {style.themed ? (
         <ThemedSpotify
-          id={widget.id}
+          id={player}
           src={src}
           title={cfg.title || t("Spotify")}
           look={style.id as ThemedSpotifyStyle}
           height={height || undefined}
         />
       ) : (
-        <VideoSlot id={widget.id} src={src} title={cfg.title || t("Spotify")} style={{ height }} kind="spotify" />
+        <VideoSlot id={player} src={src} title={cfg.title || t("Spotify")} style={{ height }} kind="spotify" />
       )}
     </div>
   );

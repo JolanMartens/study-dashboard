@@ -3,6 +3,7 @@
 import { WidgetTitle } from "./WidgetTitle";
 import { useDragSensors } from "@/components/dragSensors";
 import { createContext, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
@@ -64,6 +65,7 @@ import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./Life
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
 import { ClassesWidget } from "./ClassesWidget";
+import { CoursesWidget } from "./CoursesWidget";
 import {
   CountEditor,
   ExamsWidget,
@@ -140,6 +142,12 @@ const WIDGET_TYPES: {
     label: t("Progress chart"),
     icon: BarChart3,
     hint: t("Chapters per course"),
+  },
+  {
+    type: "courses",
+    label: t("Courses"),
+    icon: BookOpen,
+    hint: t("Your progress, and start on a chapter"),
   },
   {
     type: "checklist",
@@ -389,17 +397,23 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
           {items.map((w) => (
             <SortableWidget key={w.id} widget={w} bar={bar} />
           ))}
-          {items.length === 0 && zone !== "right" && zone !== "day" && (
+          {items.length === 0 && zone !== "right" && zone !== "day" && zone !== "focus" && (
             <div className="flex min-h-20 flex-1 items-center justify-center rounded-xl border border-dashed border-line px-4 text-center text-sm text-muted">
               {t("{v}: drag widgets here or add one", { v: ZONE_LABEL[zone] })}
             </div>
           )}
           <AddWidgetButton
             bar={bar}
+            focus={zone === "focus"}
             onAdd={(type, preset) =>
               addWidget(
                 type,
-                (preset ?? (type === "countdown" ? { useTerm: true } : {})) as never,
+                (preset ??
+                  (type === "countdown"
+                    ? { useTerm: true }
+                    : // Focus mode starts with the Spotify you already set up elsewhere.
+                      (zone === "focus" && widgets.find((w) => w.type === type && type === "spotify")?.config) ||
+                      {})) as never,
                 zone === "right" ? {} : { zone },
               )
             }
@@ -414,7 +428,7 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
 const WIDGET_GROUPS: { label: string; types: string[] }[] = [
   {
     label: t("Plan & progress"),
-    types: ["todayplan", "classes", "exams", "panic", "progress", "timeline", "countdown"],
+    types: ["todayplan", "classes", "exams", "panic", "courses", "progress", "timeline", "countdown"],
   },
   {
     label: t("Focus & friends"),
@@ -426,14 +440,17 @@ const WIDGET_GROUPS: { label: string; types: string[] }[] = [
 
 function AddWidgetButton({
   bar,
+  focus = false,
   onAdd,
 }: {
   bar: boolean;
+  /** In focus mode: a quiet button, and no focus timer (that's what the whole screen is). */
+  focus?: boolean;
   onAdd: (t: WidgetType, preset?: Record<string, unknown>) => void;
 }) {
   const { widgets } = useData();
   const [q, setQ] = useState("");
-  const used = new Set(widgets.map((w) => w.type));
+  const used = new Set(widgets.filter((w) => !focus || w.zone === "focus").map((w) => w.type));
   const query = q.trim().toLowerCase();
   const match = (t: (typeof WIDGET_TYPES)[number]) =>
     !query || t.label.toLowerCase().includes(query) || t.hint.toLowerCase().includes(query);
@@ -444,13 +461,17 @@ function AddWidgetButton({
       className={bar ? "self-stretch" : ""}
       trigger={({ toggle }) => (
         <button
-          className={`btn justify-center border-dashed text-muted ${bar ? "h-full min-h-10 px-4" : "w-full"}`}
+          className={
+            focus
+              ? "flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted hover:bg-hover hover:text-text"
+              : `btn justify-center border-dashed text-muted ${bar ? "h-full min-h-10 px-4" : "w-full"}`
+          }
           onClick={() => {
             setQ("");
             toggle();
           }}
           title={t("Add widget")}
-          data-tour="add-widget"
+          data-tour={focus ? undefined : "add-widget"}
         >
           <Plus size={14} /> {bar ? "" : t("Add widget")}
         </button>
@@ -463,7 +484,9 @@ function AddWidgetButton({
         };
         const groups = WIDGET_GROUPS.map((g) => ({
           ...g,
-          items: g.types.map((t) => WIDGET_TYPES.find((x) => (x.id ?? x.type) === t)!).filter(match),
+          items: g.types
+            .map((t) => WIDGET_TYPES.find((x) => (x.id ?? x.type) === t)!)
+            .filter((x) => match(x) && !(focus && x.type === "pomodoro")),
         })).filter((g) => g.items.length);
         // Enter adds the best match: a widget whose name matches beats one whose description does.
         const all = groups.flatMap((g) => g.items);
@@ -569,6 +592,8 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const pct = imgPct ?? img?.width ?? 100;
   const imgAlign = img?.align ?? "center";
   const freeSize = widget.type === "embed" || widget.type === "spotify";
+  // In focus mode the players lie over the screen, so their buttons and corner get a strip of their own around it.
+  const lined = widget.zone === "focus" && freeSize;
   // An embed draws its own height (exactly what you set); other widgets get it as a minimum.
   const h = fitted || freeSize ? undefined : (size?.h ?? widget.h);
   const w = bar
@@ -693,9 +718,15 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
 
   // A widget type that no longer exists (like the removed Spotify widget) shows nothing.
   if (!def) return null;
+  // From focus mode it opens on the page itself: a Spotify or video player sits above the focus screen.
+  const editor = (
+    <Modal title={t("Edit {toLowerCase}", { toLowerCase: def.label.toLowerCase() })} onClose={() => setEditing(false)}>
+      <WidgetEditor widget={widget} onDone={() => setEditing(false)} />
+    </Modal>
+  );
   return (
     <div
-      className="relative"
+      className={`relative ${lined ? "pt-7 pb-3" : ""}`}
       style={{
         width: w,
         ...(freeSize ? { maxWidth: "100%" } : {}),
@@ -703,9 +734,12 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         ...(fitted && !bar && imgAlign === "center" ? { marginRight: "auto" } : {}),
       }}
     >
-      <div className="widget-tools absolute -top-3 right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      {lined && <div className="absolute top-1 left-1 text-sm font-semibold">{def.label}</div>}
+      <div
+        className={`widget-tools absolute right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 ${lined ? "-top-0.5" : "-top-3"}`}
+      >
         {handle}
-        {zones.length > 1 && (
+        {zones.length > 1 && widget.zone !== "focus" && (
           <Popover
             width={170}
             align="right"
@@ -777,14 +811,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
           {t("{v}{h} px", { v: size.w ? `${size.w} × ` : "", h: size.h })}
         </div>
       )}
-      {editing && (
-        <Modal
-          title={t("Edit {toLowerCase}", { toLowerCase: def.label.toLowerCase() })}
-          onClose={() => setEditing(false)}
-        >
-          <WidgetEditor widget={widget} onDone={() => setEditing(false)} />
-        </Modal>
-      )}
+      {editing && (widget.zone === "focus" ? createPortal(editor, document.body) : editor)}
     </div>
   );
 }
@@ -857,6 +884,8 @@ function WidgetBody({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => v
       return <FriendsWidget widget={widget} />;
     case "classes":
       return <ClassesWidget widget={widget} />;
+    case "courses":
+      return <CoursesWidget widget={widget} />;
   }
 }
 
@@ -1120,6 +1149,7 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <ReadingEditor widget={widget} />;
     case "ambient":
     case "lofi":
+    case "courses":
       return <TitleEditor widget={widget} onDone={onDone} />;
     case "todayplan":
       return <TodayPlanEditor widget={widget} />;

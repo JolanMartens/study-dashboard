@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { Expand, Pause, PictureInPicture2, Play, SkipForward, Users, X } from "lucide-react";
 import { useData } from "@/lib/data";
@@ -9,8 +10,11 @@ import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { Poster, SoloButtons } from "./Poster";
 import { Timeline } from "./Timeline";
 import { RoomButtons, RoomFaces } from "../social/RoomPoster";
-import { FocusPanel } from "./FocusPanel";
+
 import { t } from "@/lib/i18n";
+
+// Every widget comes along with this, so it only loads when you open focus mode.
+const FocusPanel = dynamic(() => import("./FocusPanel"), { ssr: false });
 
 declare global {
   interface Window {
@@ -84,8 +88,9 @@ export function FocusLayer() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector("[data-modal-open],[data-popover-panel]")) setFocusMode(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Before the window or menu that's open handles it (capture), or it would be gone already when we look for it.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [focusMode, setFocusMode]);
 
   return (

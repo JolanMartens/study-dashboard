@@ -31,10 +31,10 @@ export type WidgetType =
   | "exams"
   | "friends"
   | "classes"
-  | "panic";
+  | "panic"
+  | "courses";
 
-/** Where a widget sits on the dashboard. */
-/** "focus" widgets only show in focus mode (your Spotify there, when you have none on the dashboard). */
+/** Where a widget sits: on the dashboard, in My Day's own sidebar, or under the timeline in focus mode. */
 export type WidgetZone = "right" | "left" | "top" | "bottom" | "day" | "focus";
 export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
@@ -159,8 +159,8 @@ export interface Profile {
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
   session_efficiency?: boolean;
-  /** What focus mode shows under the timeline. Default: sounds. */
-  focus_panel?: "sounds" | "spotify" | "courses" | "none";
+  /** Focus mode got its first widget (the sounds), so it isn't added again once you remove it. */
+  focus_widgets?: boolean;
   /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
   timer?: WidgetConfigs["pomodoro"];
   /** The study room you are in (Friends tab). */
@@ -444,6 +444,7 @@ export interface WidgetConfigs {
     end?: string;
   };
   links: { title?: string; items?: LinkItem[]; align?: LinkAlign };
+  courses: { title?: string };
   progress: { title?: string; show?: "chapters" | "lessons" | "both" };
   checklist: {
     title?: string;

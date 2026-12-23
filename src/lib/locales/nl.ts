@@ -1990,12 +1990,8 @@ export const NL: Record<string, string> = {
   "Take a break": "Neem een pauze",
   "Or just study for": "Of studeer gewoon voor",
   "Throw away this block?": "Dit blok weggooien?",
-  "Show sounds, Spotify or your courses here": "Toon hier geluiden, Spotify of je vakken",
-  "Choose what to show here": "Kies wat je hier wil zien",
-  "Change playlist or style": "Afspeellijst of stijl wijzigen",
   "{n} of {total} ready": "{n} van {total} klaar",
   "No chapters yet": "Nog geen hoofdstukken",
   "Work on this": "Hieraan werken",
-  Nothing: "Niets",
-  Spotify: "Spotify",
+  "Your progress, and start on a chapter": "Je voortgang, en begin aan een hoofdstuk",
 };
