@@ -24,7 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import { useRoom } from "./Room";
-import { POSTER_BTN, Poster, Tip } from "../focus/Poster";
+import { POSTER_BTN, POSTER_BTN_MAIN, POSTER_BTN_ON, Poster, Tip } from "../focus/Poster";
 import { Timeline } from "../focus/Timeline";
 import { Face, ModeSwitch } from "./StudyRoomCard";
 import { Popover } from "../ui";
@@ -446,10 +446,10 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
     if (ok) r.stop();
   };
   return (
-    <div className="flex gap-2">
+    <div className={onBig ? "flex gap-2" : "flex justify-center gap-3"}>
       <Tip label={r.running ? t("Pause") : t("Start")}>
         <button
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow transition active:scale-95"
+          className={POSTER_BTN_MAIN}
           onClick={r.running ? r.pause : r.start}
           aria-label={r.running ? t("Pause") : t("Start")}
         >
@@ -462,7 +462,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
       </Tip>
       <Tip label={r.away ? t("I'm back") : t("My break")}>
         <button
-          className={`${POSTER_BTN} ${r.away ? "bg-white! text-black" : ""}`}
+          className={`${POSTER_BTN} ${r.away ? POSTER_BTN_ON : ""}`}
           onClick={() => r.setAway(!r.away)}
           aria-label={r.away ? t("I'm back") : t("My break")}
         >

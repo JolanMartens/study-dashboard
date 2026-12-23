@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * The colored poster around a timer: a white ring with the time (or the break clock) and the controls. It shows
- * whatever useTimer() gives: your own timer, or the room's while you're in a study room.
+ * The poster around a timer: a ring with the time (or the break clock) and the controls. It shows whatever
+ * useTimer() gives: your own timer, or the room's while you're in a study room. On the study room card it's a
+ * colored block with everything in white; in focus mode (`big`) there's no block, only the ring, label and buttons
+ * are colored. The --poster-* colors in globals.css make the difference.
  */
 import { Coffee, Pause, Play, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
@@ -12,7 +14,11 @@ import { t } from "@/lib/i18n";
 
 /** A round see-through button on the poster. */
 export const POSTER_BTN =
-  "flex h-12 w-12 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-40";
+  "flex h-12 w-12 items-center justify-center rounded-full bg-(--poster-btn) text-(--poster-ink) transition hover:bg-(--poster-btn-hover) disabled:opacity-40";
+/** The main one (start and pause), and one that's switched on. */
+export const POSTER_BTN_MAIN =
+  "flex h-12 w-12 items-center justify-center rounded-full bg-(--poster-main) text-(--poster-main-ink) shadow transition active:scale-95";
+export const POSTER_BTN_ON = "bg-(--poster-main)! text-(--poster-main-ink)!";
 
 /** Its color follows the state: accent while you study, green on a break. The controls go in as children. */
 export function Poster({ big = false, children }: { big?: boolean; children: React.ReactNode }) {
@@ -26,16 +32,24 @@ export function Poster({ big = false, children }: { big?: boolean; children: Rea
   const round = room ? String(state.round + 1) : `${(state.round % rounds) + 1}/${rounds}`;
   return (
     <div
-      className={`relative isolate flex flex-col overflow-hidden text-white transition-colors duration-700 ${
-        big ? "rounded-3xl p-6 sm:p-8" : "rounded-2xl p-5"
-      }`}
-      style={{ background: resting ? "var(--st-ready)" : "var(--accent)" }}
+      data-resting={resting || undefined}
+      className={
+        big
+          ? "poster poster-open flex flex-col items-center justify-center gap-8 py-6"
+          : "poster relative isolate flex flex-col overflow-hidden rounded-2xl p-5 text-white transition-colors duration-700"
+      }
     >
-      <div className={`absolute -top-16 -right-16 -z-10 rounded-full bg-white/10 ${big ? "h-80 w-80" : "h-48 w-48"}`} />
+      {!big && (
+        <>
+          <div className="absolute -top-16 -right-16 -z-10 h-48 w-48 rounded-full bg-white/10" />
+          <div className="absolute -bottom-20 -left-10 -z-10 h-56 w-56 rounded-full bg-black/10" />
+        </>
+      )}
       <div
-        className={`absolute -bottom-20 -left-10 -z-10 rounded-full bg-black/10 ${big ? "h-96 w-96" : "h-56 w-56"}`}
-      />
-      <div className="flex items-center justify-between gap-3 text-sm font-semibold tracking-[0.2em] uppercase">
+        className={`flex items-center gap-3 text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700 ${
+          big ? "justify-center" : "justify-between"
+        }`}
+      >
         <span className="opacity-85">
           {flow.away
             ? t("Break")
@@ -53,27 +67,29 @@ export function Poster({ big = false, children }: { big?: boolean; children: Rea
         {!flow.away && hours > 0 && (
           <span className="flex gap-1" title={t("{n} full hours", { n: hours })}>
             {Array.from({ length: Math.min(hours, 8) }, (_, i) => (
-              <span key={i} className="h-2.5 w-2.5 rounded-full bg-white" />
+              <span key={i} className="h-2.5 w-2.5 rounded-full bg-(--poster-ink)" />
             ))}
           </span>
         )}
       </div>
       {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
-      <div className={`relative grid place-items-center ${big ? "my-8 flex-1" : "my-3"}`}>
+      <div className={`relative grid w-full place-items-center ${big ? "" : "my-3"}`}>
         <div
           className={`poster-face col-start-1 row-start-1 flex w-full justify-center ${flow.away ? "" : "poster-face-on"}`}
         >
           <PosterRing big={big} />
         </div>
         <div
-          className={`poster-face poster-face-break col-start-1 row-start-1 self-end justify-self-start ${
-            flow.away ? "poster-face-on" : ""
-          }`}
+          className={`poster-face poster-face-break col-start-1 row-start-1 ${
+            big ? "" : "self-end justify-self-start"
+          } ${flow.away ? "poster-face-on" : ""}`}
           aria-hidden={!flow.away}
         >
-          <div className="leading-[0.85] font-black tracking-tighter tabular-nums">
-            <Coffee size={big ? 84 : 52} className="poster-cup" />
-            <div className={big ? "mt-4 text-7xl sm:text-8xl" : "mt-2 text-6xl"}>{clock(flow.awaySeconds)}</div>
+          <div
+            className={`leading-[0.85] font-black tracking-tighter tabular-nums ${big ? "flex flex-col items-center" : ""}`}
+          >
+            <Coffee size={big ? 96 : 52} className="poster-cup text-(--poster-ink)" />
+            <div className={big ? "mt-6 text-7xl sm:text-8xl" : "mt-2 text-6xl"}>{clock(flow.awaySeconds)}</div>
           </div>
         </div>
       </div>
@@ -106,10 +122,10 @@ export function SoloButtons() {
       (free ? stopwatch.discard : reset)();
   };
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap justify-center gap-3">
       <Tip label={on ? t("Pause") : started ? t("Resume") : t("Start")}>
         <button
-          className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow transition active:scale-95"
+          className={POSTER_BTN_MAIN}
           onClick={toggle}
           aria-label={on ? t("Pause") : started ? t("Resume") : t("Start")}
         >
@@ -126,7 +142,7 @@ export function SoloButtons() {
         <>
           <Tip label={flow.away ? t("I'm back") : t("Take a break")}>
             <button
-              className={`${POSTER_BTN} ${flow.away ? "bg-white! text-black" : ""}`}
+              className={`${POSTER_BTN} ${flow.away ? POSTER_BTN_ON : ""}`}
               onClick={() => flow.setAway(!flow.away)}
               disabled={!started}
               aria-label={flow.away ? t("I'm back") : t("Take a break")}
@@ -139,7 +155,7 @@ export function SoloButtons() {
               <Square size={16} />
             </button>
           </Tip>
-          <Tip label={t("Throw this time away")} className="ml-auto">
+          <Tip label={t("Throw this time away")}>
             <button className={POSTER_BTN} onClick={discard} disabled={!started} aria-label={t("Throw this time away")}>
               <Trash2 size={17} />
             </button>
@@ -150,7 +166,7 @@ export function SoloButtons() {
   );
 }
 
-/** The time in a white ring: the free timer goes round once an hour; Pomodoro shows the phase. */
+/** The time in a ring: the free timer goes round once an hour; Pomodoro shows the phase. */
 function PosterRing({ big }: { big: boolean }) {
   const { mode, stopwatch, left, total } = useTimer();
   const free = mode === "stopwatch";
@@ -168,36 +184,36 @@ function PosterRing({ big }: { big: boolean }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className={`overflow-visible ${big ? "w-[min(100%,46vh)] max-w-[400px]" : "w-[180px] max-w-full"}`}
+      className={`overflow-visible ${big ? "poster-glow w-[min(100%,54vh)] max-w-[460px]" : "w-[180px] max-w-full"}`}
       role="img"
       aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
     >
-      <circle cx={c} cy={c} r={R} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth={stroke} />
+      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--poster-track)" strokeWidth={stroke} />
       <circle
         cx={c}
         cy={c}
         r={R}
         fill="none"
-        stroke="white"
+        stroke="var(--poster-ink)"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
         strokeDashoffset={C * (1 - pct)}
         transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .9s linear" }}
+        style={{ transition: "stroke-dashoffset .9s linear, stroke .7s ease" }}
       />
       {pct > 0.01 && (
         <circle
           cx={c}
           cy={c - R}
           r={stroke * 0.85}
-          fill="white"
+          fill="var(--poster-ink)"
           // Turned along with the arc, so it stays on the ring when the time jumps (back from another tab).
           style={{
-            filter: "drop-shadow(0 0 8px rgba(255,255,255,.8))",
+            filter: "drop-shadow(0 0 8px color-mix(in srgb, var(--poster-ink) 80%, transparent))",
             transform: `rotate(${pct * 360}deg)`,
             transformOrigin: `${c}px ${c}px`,
-            transition: "transform .9s linear",
+            transition: "transform .9s linear, fill .7s ease",
           }}
         />
       )}
@@ -205,7 +221,7 @@ function PosterRing({ big }: { big: boolean }) {
         x={c}
         y={c + (h ? 13 : 16) - (big ? 1.5 : 0)}
         textAnchor="middle"
-        fill="white"
+        fill="currentColor"
         fontWeight="900"
         fontSize={(h ? 38 : 46) - (big ? 5 : 0)}
         letterSpacing="-1.5"
