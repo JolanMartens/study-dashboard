@@ -1,7 +1,7 @@
 import type { PublicProfile, StudyRoom } from "./backend";
 
-/** Friends count as online for 5 minutes after their app last said so (an open app does every 2 minutes). */
-export const ONLINE_MS = 5 * 60000;
+/** Friends count as online for 12 minutes after their app last said so (an open app does every 10, see beat.ts). */
+export const ONLINE_MS = 12 * 60000;
 
 /** Their own focus timer or stopwatch is running. */
 export function isStudying(p: PublicProfile, now: number) {
