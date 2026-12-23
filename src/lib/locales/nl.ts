@@ -1951,5 +1951,30 @@ export const NL: Record<string, string> = {
   "You didn't allow studydough to use your Spotify account.": "Je gaf studydough geen toegang tot je Spotify-account.",
   "Shows the song playing on your Spotify account, on any device (your phone, the Spotify app, this browser), with play/pause, previous, next, shuffle and a device picker. You log in once per device. Spotify only allows people the site owner added to its list, with Premium.":
     "Toont het nummer dat speelt op je Spotify-account, op elk toestel (je gsm, de Spotify-app, deze browser), met afspelen/pauze, vorige, volgende, shuffle en een toestelkiezer. Je logt één keer in per toestel. Spotify laat alleen mensen toe die de eigenaar van de site op de lijst zette, met Premium.",
-  "This Spotify widget uses a Spotify account. Open its settings to use a Spotify link instead.": "Deze Spotify-widget gebruikt een Spotify-account. Open de instellingen om een Spotify-link te gebruiken.",
+  "This Spotify widget uses a Spotify account. Open its settings to use a Spotify link instead.":
+    "Deze Spotify-widget gebruikt een Spotify-account. Open de instellingen om een Spotify-link te gebruiken.",
+  "< 1 min": "< 1 min",
+  "All your friends are here already. Or send someone the code.": "Al je vrienden zijn er al. Of stuur iemand de code.",
+  Code: "Code",
+  "End for everyone": "Stop voor iedereen",
+  "End the session for everyone": "De sessie voor iedereen stoppen",
+  "End the session for everyone?": "De sessie voor iedereen stoppen?",
+  Focus: "Focus",
+  "Focus (min)": "Focus (min)",
+  Invited: "Uitgenodigd",
+  "No friend with that name.": "Geen vriend met die naam.",
+  "Now · paused for your break": "Nu · gepauzeerd tijdens je pauze",
+  "Room code: {code}": "Kamercode: {code}",
+  "Search friends": "Vrienden zoeken",
+  Start: "Start",
+  "Switch to…": "Wissel naar…",
+  "This session": "Deze sessie",
+  "This stops the room's timer and saves your time. Want to keep the room open? Press Save & leave instead.":
+    "Dit stopt de timer van de kamer en slaat je tijd op. Wil je de kamer open houden? Druk dan op Opslaan & verlaten.",
+  "This stops the room's timer for all {n} people and saves everyone's time. Only want to stop for yourself? Press Save & leave instead: your time is saved and the timer keeps going for the others.":
+    "Dit stopt de timer van de kamer voor alle {n} mensen en slaat ieders tijd op. Wil je alleen zelf stoppen? Druk dan op Opslaan & verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
+  "What you complete here lines up below.": "Wat je hier afwerkt, komt hieronder te staan.",
+  studying: "aan het studeren",
+  you: "jij",
+  "{n} full hours": "{n} volle uren",
 };

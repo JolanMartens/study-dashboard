@@ -16,7 +16,11 @@ import { dateLocale, t } from "@/lib/i18n";
  * "Working on": pick a chapter or task in a study room. Your room time counts for it; Complete saves the time
  * it took and ticks it off, and you pick the next one. The room's timer never stops for this.
  */
-export function RoomTaskPicker() {
+export function RoomTaskPicker({
+  showDone = true,
+  plain = false,
+  pickOnly = false,
+}: { showDone?: boolean; plain?: boolean; pickOnly?: boolean } = {}) {
   const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useRoom();
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
@@ -104,11 +108,13 @@ export function RoomTaskPicker() {
   };
 
   return (
-    <div className="mb-4 rounded-lg border border-line p-2.5">
-      <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
-        <Target size={12} /> {t("Working on")}
-        <span className="font-normal">{t("· only you see this; your time counts for it")}</span>
-      </div>
+    <div className={plain ? "" : "mb-4 rounded-lg border border-line p-2.5"}>
+      {!plain && (
+        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
+          <Target size={12} /> {t("Working on")}
+          <span className="font-normal">{t("· only you see this; your time counts for it")}</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-2">
         {/* min-w-0 + flex-1 on the wrapper too, or a long name pushes the button out of the room box */}
         <Popover
@@ -123,9 +129,9 @@ export function RoomTaskPicker() {
               }}
             >
               <span className="flex min-w-0 items-center gap-1.5">
-                {task && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
-                <span className={`truncate ${task ? "" : "text-muted"}`} title={task?.label}>
-                  {task ? shortLabel(task) : t("Pick a chapter or task…")}
+                {task && !pickOnly && iconOf(task) && <Icon value={iconOf(task)!} size={13} />}
+                <span className={`truncate ${task && !pickOnly ? "" : "text-muted"}`} title={task?.label}>
+                  {pickOnly ? t("Switch to…") : task ? shortLabel(task) : t("Pick a chapter or task…")}
                 </span>
               </span>
               <ChevronDown size={14} className="shrink-0 text-muted" />
@@ -173,7 +179,7 @@ export function RoomTaskPicker() {
             </div>
           )}
         </Popover>
-        {task && (
+        {task && !pickOnly && (
           <>
             <span
               className={`flex shrink-0 items-center gap-1 rounded-md bg-hover px-2 py-1 text-sm font-semibold tabular-nums ${away ? "text-muted" : ""}`}
@@ -201,7 +207,7 @@ export function RoomTaskPicker() {
           </>
         )}
       </div>
-      {done.length > 0 && (
+      {showDone && done.length > 0 && (
         <div className="mt-2.5 border-t border-line pt-2">
           <button
             className="flex w-full items-center gap-1.5 text-left text-xs text-muted hover:text-text"
@@ -266,7 +272,7 @@ export function RoomTaskPicker() {
 }
 
 /** 4:05 or 1:04:05. */
-function clock(sec: number) {
+export function clock(sec: number) {
   const h = Math.floor(sec / 3600);
   const m = Math.floor((sec % 3600) / 60);
   const s = String(sec % 60).padStart(2, "0");
