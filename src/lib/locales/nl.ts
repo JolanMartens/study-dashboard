@@ -1985,4 +1985,9 @@ export const NL: Record<string, string> = {
   "On their own timer": "Met hun eigen timer",
   "Go on with something else. This one isn't ticked off: its time is saved and you can pick it again later.":
     "Ga verder met iets anders. Deze wordt niet afgevinkt: de tijd is opgeslagen en je kan hem later opnieuw kiezen.",
+  "This time won't be saved to your stats. What you already completed or switched from stays saved.":
+    "Deze tijd komt niet in je statistieken. Wat je al afwerkte of waarvan je wisselde, blijft bewaard.",
+  "Take a break": "Neem een pauze",
+  "Or just study for": "Of studeer gewoon voor",
+  "Throw away this block?": "Dit blok weggooien?",
 };

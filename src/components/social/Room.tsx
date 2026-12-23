@@ -1,10 +1,10 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "../focus/taskFlow";
 import { ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
-import type { ChapterStatus, LessonStatus, SessionLink } from "@/lib/types";
 import { useSaveSession } from "@/components/focus/SessionReview";
 import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
 import { t } from "@/lib/i18n";
@@ -36,7 +36,7 @@ function chime() {
   } catch {}
 }
 
-interface RoomApi {
+interface RoomApi extends TaskFlow {
   code: string | null;
   room: StudyRoom | null;
   error: string | null;
@@ -61,52 +61,8 @@ interface RoomApi {
   setMode: (mode: "pomodoro" | "free") => void;
   /** Free timer: everyone's time is saved and the timer goes back to 0:00. */
   stop: () => void;
-  /** What you are working on in the room (only you see it). Your room time counts for it. */
-  task: RoomTask | null;
-  /** Switch to something else: the time so far is saved for what you were on. The room timer keeps going. */
-  setTask: (task: RoomTask | null) => void;
-  /** Done with it: saves the time it took, ticks it off, and you pick the next one. */
-  completeTask: () => void;
-  /** What you finished in this room, newest first (kept in this browser, per room). */
-  done: RoomDone[];
-  /**
-   * Your own break: the room's timer keeps going for everyone, but your time isn't counted (for your stats or for
-   * what you're working on) until you're back. Others see you're on a break.
-   */
-  away: boolean;
-  /** How long you've been on your break (seconds), for the break clock. */
-  awaySeconds: number;
-  setAway: (away: boolean) => void;
-  /** Seconds you've spent on what you're working on now, in this room (breaks not counted). */
-  taskSeconds: number;
-  /** Pressed Complete by accident: back to how it was, and back to working on it. */
-  undoDone: (at: number) => void;
-  /** Work on a finished item some more: it stays done, and its time keeps adding up from where it was. */
-  continueDone: (at: number) => void;
 }
 
-/** One thing you completed in a study room, for the "Done in this room" timeline. */
-export interface RoomDone {
-  label: string;
-  courseId: string | null;
-  minutes: number;
-  /** When you pressed Complete (ms). */
-  at: number;
-  /** What it was, and its status before (for Undo). */
-  task?: RoomTask;
-  prev?: string | null;
-  changed?: boolean;
-}
-
-/** A task, planned block, chapter or lesson you work on in a study room. */
-export type RoomTask = SessionLink & {
-  kind: "task" | "block" | "chapter" | "lesson";
-  /** Continued after it was completed: completing it again doesn't move its status again. */
-  again?: boolean;
-  /** With again: its status before the first Complete, so Undo still puts that back. */
-  againPrev?: string | null;
-  againChanged?: boolean;
-};
 const TASK_STORE = "room-task";
 /** The room you're on a personal break in (its code), kept in this browser so a refresh keeps the break. */
 const AWAY_STORE = "room-away";
@@ -136,22 +92,6 @@ function readAcc(): StoredAcc | null {
   }
 }
 
-function readDone(key: string | null): RoomDone[] {
-  if (!key || typeof localStorage === "undefined") return [];
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "[]");
-  } catch {
-    return [];
-  }
-}
-
-const NEXT_CHAPTER: Record<ChapterStatus, ChapterStatus> = {
-  todo: "ready",
-  active: "ready",
-  ready: "mastered",
-  mastered: "mastered",
-};
-
 const Ctx = createContext<RoomApi | null>(null);
 export function useRoom() {
   const v = useContext(Ctx);
@@ -160,20 +100,8 @@ export function useRoom() {
 }
 
 export function RoomProvider({ children }: { children: React.ReactNode }) {
-  const {
-    user,
-    profile,
-    setProfile,
-    tasks,
-    blocks,
-    chapters,
-    lessons,
-    courses,
-    setRoomStatus,
-    setTaskStatus,
-    toggleBlockDone,
-    update: updateRow,
-  } = useData();
+  const { user, profile, setProfile, courses, setRoomStatus } = useData();
+  const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
   // Kept in this browser, so a refresh doesn't forget what you were on.
   const [task, setTaskState] = useState<RoomTask | null>(() => {
@@ -591,29 +519,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       flushFocus();
       acc.current.since = since;
       // What it was before, so Undo can put it back.
-      let prev: string | null = null;
-      let changed = true;
-      if (t.again) {
-        prev = t.againPrev ?? null;
-        changed = !!t.againChanged;
-      } else if (t.kind === "task") {
-        const row = tasks.find((x) => x.id === t.itemId);
-        prev = row?.status ?? null;
-        if (row && row.status !== "done") setTaskStatus(row, "done");
-        else changed = false;
-      } else if (t.kind === "block") {
-        const b = blocks.find((x) => x.id === t.itemId);
-        if (b && !b.done) toggleBlockDone(b);
-        else changed = false;
-      } else if (t.kind === "chapter") {
-        const c = chapters.find((x) => x.id === t.itemId);
-        prev = c?.status ?? null;
-        if (c) updateRow("chapters", c.id, { status: NEXT_CHAPTER[c.status], status_at: new Date().toISOString() });
-        else changed = false;
-      } else if (t.kind === "lesson") {
-        prev = lessons.find((x) => x.id === t.itemId)?.status ?? null;
-        updateRow("lessons", t.itemId, { status: "done", status_at: new Date().toISOString() });
-      }
+      const before = tickOff(t);
       setDone([
         {
           label: t.label,
@@ -621,8 +527,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           minutes: Math.round(taskMs.current / 60000),
           at: Date.now(),
           task: t,
-          prev: changed ? prev : null,
-          changed,
+          ...before,
         },
         ...done,
       ]);
@@ -633,20 +538,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       const d = done.find((x) => x.at === at);
       if (!d) return;
       const t = d.task;
-      // Put its status back (the time you studied stays saved: you really did study it).
-      if (t && d.changed) {
-        if (t.kind === "task") {
-          const row = tasks.find((x) => x.id === t.itemId);
-          if (row && row.status === "done") setTaskStatus(row, (d.prev as "todo" | "active") || "todo");
-        } else if (t.kind === "block") {
-          const b = blocks.find((x) => x.id === t.itemId);
-          if (b?.done) toggleBlockDone(b);
-        } else if (t.kind === "chapter" && d.prev) {
-          updateRow("chapters", t.itemId, { status: d.prev as ChapterStatus });
-        } else if (t.kind === "lesson" && d.prev) {
-          updateRow("lessons", t.itemId, { status: d.prev as LessonStatus });
-        }
-      }
+      restore(d);
       setDone(done.filter((x) => x.at !== at));
       // Back to working on it, unless you already picked something else.
       if (t && !taskRef.current) setTaskState({ ...t, again: false, againPrev: undefined, againChanged: undefined });
@@ -758,172 +650,8 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
     // Stop on something you're working on: its time so far is saved, the room's timer keeps going.
     stop: () => (r.task ? r.setTask(null) : free ? r.stop() : r.pause()),
     room: { name: room.name },
+    flow: r,
     stopAll: () => {},
   };
   return <TimerContext.Provider value={api}>{children}</TimerContext.Provider>;
-}
-
-/** A ring showing how much of the room's phase is done. */
-export function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
-  const { room, left, total, away, awaySeconds } = useRoom();
-  const pct = total ? 1 - left / total : 0;
-  const color = away ? "var(--muted)" : room?.phase === "break" ? "var(--st-ready)" : "var(--st-todo)";
-  const c = size / 2;
-  const R = c - stroke / 2 - 1;
-  const C = 2 * Math.PI * R;
-  const mm = String(Math.floor(left / 60)).padStart(2, "0");
-  const ss = String(left % 60).padStart(2, "0");
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className={`shrink-0 ${away ? "room-away" : ""}`}
-      role="img"
-      aria-label={
-        away
-          ? t("You're on a break") + " · " + t("{mm}:{ss} left", { mm: mm, ss: ss })
-          : t("{mm}:{ss} left", { mm: mm, ss: ss })
-      }
-    >
-      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
-      <circle
-        cx={c}
-        cy={c}
-        r={R}
-        fill="none"
-        stroke={color}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={C}
-        strokeDashoffset={C * (1 - pct)}
-        transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear, stroke .6s ease" }}
-      />
-      <g className={`room-face ${away ? "" : "room-face-on"}`}>
-        <text
-          x={c}
-          y={c + size * 0.07}
-          textAnchor="middle"
-          fontSize={size * 0.2}
-          fontWeight="700"
-          fill="var(--text)"
-          style={{ fontVariantNumeric: "tabular-nums" }}
-        >
-          {mm}:{ss}
-        </text>
-      </g>
-      <BreakFace size={size} secs={awaySeconds} on={away} />
-    </svg>
-  );
-}
-
-/** The room's free timer: hours and minutes big, seconds small; the ring fills once per hour. */
-export function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
-  const { elapsed: e, away, awaySeconds } = useRoom();
-  const pct = (e % 3600) / 3600;
-  const c = size / 2;
-  const R = c - stroke / 2 - 1;
-  const C = 2 * Math.PI * R;
-  const h = Math.floor(e / 3600);
-  const m = Math.floor((e % 3600) / 60);
-  const sec = e % 60;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className={`shrink-0 ${away ? "room-away" : ""}`}
-      role="img"
-      aria-label={
-        away
-          ? t("You're on a break") + " · " + t("{h} hours {m} minutes", { h: h, m: m })
-          : t("{h} hours {m} minutes", { h: h, m: m })
-      }
-    >
-      <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
-      <circle
-        cx={c}
-        cy={c}
-        r={R}
-        fill="none"
-        stroke={away ? "var(--muted)" : "var(--accent)"}
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={C}
-        strokeDashoffset={C * (1 - pct)}
-        transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear, stroke .6s ease" }}
-      />
-      <g className={`room-face ${away ? "" : "room-face-on"}`}>
-        <text
-          x={c}
-          y={c + size * 0.06}
-          textAnchor="middle"
-          fontSize={size * (h >= 10 ? 0.15 : 0.17)}
-          fontWeight="700"
-          fill="var(--text)"
-          style={{ fontVariantNumeric: "tabular-nums" }}
-        >
-          {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
-        </text>
-      </g>
-      <BreakFace size={size} secs={awaySeconds} on={away} />
-    </svg>
-  );
-}
-
-/**
- * Inside a room ring while you're on your own break: a steaming cup and how long your break has been going.
- * The room's time slides away and this comes in (and back again when you return).
- */
-function BreakFace({ size, secs, on }: { size: number; secs: number; on: boolean }) {
-  const c = size / 2;
-  const brk = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
-  // The cup: a 24-unit drawing scaled to the ring.
-  const k = (size * 0.24) / 24;
-  return (
-    <g className={`room-face room-face-break ${on ? "room-face-on" : ""}`} aria-hidden>
-      <g
-        className="room-cup"
-        transform={`translate(${c - 12 * k} ${c - size * 0.27}) scale(${k})`}
-        fill="none"
-        stroke="var(--st-ready-fg)"
-        strokeWidth={1.8}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path className="room-steam" d="M8 7c-1-1.2 1-2.2 0-3.6" />
-        <path className="room-steam room-steam-2" d="M12 7c-1-1.2 1-2.2 0-3.6" />
-        <path className="room-steam room-steam-3" d="M16 7c-1-1.2 1-2.2 0-3.6" />
-        <path
-          d="M4 10h14v5a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6z"
-          fill="color-mix(in srgb, var(--st-ready) 25%, transparent)"
-        />
-        <path d="M18 12h1.5a2.5 2.5 0 0 1 0 5H18" />
-      </g>
-      <text
-        x={c}
-        y={c + size * 0.13}
-        textAnchor="middle"
-        fontSize={size * 0.15}
-        fontWeight="700"
-        fill="var(--st-ready-fg)"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {brk}
-      </text>
-      <text
-        x={c}
-        y={c + size * 0.24}
-        textAnchor="middle"
-        fontSize={size * 0.065}
-        fontWeight="600"
-        fill="var(--muted)"
-        letterSpacing="0.08em"
-      >
-        {t("ON A BREAK")}
-      </text>
-    </g>
-  );
 }

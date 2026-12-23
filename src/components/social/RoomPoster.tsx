@@ -7,7 +7,6 @@
 import { useState } from "react";
 import {
   Check,
-  Clock,
   Coffee,
   Copy,
   DoorOpen,
@@ -20,24 +19,20 @@ import {
   Settings2,
   SkipForward,
   Square,
-  Target,
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import { useRoom } from "./Room";
-import { RoomTaskPicker, clock } from "./RoomTask";
+import { POSTER_BTN, Poster, Tip } from "../focus/Poster";
+import { Timeline } from "../focus/Timeline";
 import { Face, ModeSwitch } from "./StudyRoomCard";
-import { Icon } from "../Icon";
 import { Popover } from "../ui";
 import { askConfirm } from "../Dialogs";
 import { useData } from "@/lib/data";
-import { tagFg } from "@/lib/constants";
-import { formatMinutes } from "@/lib/stats";
 import { isSharing } from "@/lib/types";
 import type { PublicProfile } from "@/lib/backend";
-import { dateLocale, t } from "@/lib/i18n";
+import { t } from "@/lib/i18n";
 
 type Member = ReturnType<typeof useRoom>["here"][number];
 
@@ -67,7 +62,9 @@ export function RoomPoster({
         </div>
       </div>
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <Poster onBig={onBig} />
+        <Poster>
+          <RoomButtons onBig={onBig} />
+        </Poster>
         <Timeline />
       </div>
     </>
@@ -76,42 +73,49 @@ export function RoomPoster({
 
 /* ---------------------------------------------------------------- header */
 
-/** Everyone in the room as faces. Click them for the list (names, who's on a break, the code); + invites. */
+/** Who's in the room, and + to invite. */
 function People({ friends, sharing }: { friends: PublicProfile[]; sharing: boolean }) {
+  return (
+    <div className="flex items-center">
+      <RoomFaces />
+      <InviteButton friends={friends} sharing={sharing} />
+    </div>
+  );
+}
+
+/** Everyone in the room as faces. Click them for the list (names, who's on a break, the code). */
+export function RoomFaces() {
   const r = useRoom();
   const shown = r.here.slice(0, 5);
   return (
-    <div className="flex items-center">
-      <Popover
-        align="right"
-        width={300}
-        trigger={({ toggle, open }) => (
-          <button
-            className={`flex items-center rounded-full p-0.5 transition ${open ? "bg-hover" : "hover:bg-hover"}`}
-            onClick={toggle}
-            aria-expanded={open}
-            title={t("In the room ({length})", { length: r.here.length })}
-          >
-            <span className="flex -space-x-1.5">
-              {shown.map((m) => (
-                <span key={m.uid} className="relative flex rounded-full bg-surface ring-2 ring-surface">
-                  <Face p={m} />
-                  <StatusDot m={m} />
-                </span>
-              ))}
-              {r.here.length > shown.length && (
-                <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-hover text-[11px] font-semibold ring-2 ring-surface">
-                  +{r.here.length - shown.length}
-                </span>
-              )}
-            </span>
-          </button>
-        )}
-      >
-        {() => <PeopleList />}
-      </Popover>
-      <InviteButton friends={friends} sharing={sharing} />
-    </div>
+    <Popover
+      align="right"
+      width={300}
+      trigger={({ toggle, open }) => (
+        <button
+          className={`flex items-center rounded-full p-0.5 transition ${open ? "bg-hover" : "hover:bg-hover"}`}
+          onClick={toggle}
+          aria-expanded={open}
+          title={t("In the room ({length})", { length: r.here.length })}
+        >
+          <span className="flex -space-x-1.5">
+            {shown.map((m) => (
+              <span key={m.uid} className="relative flex rounded-full bg-surface ring-2 ring-surface">
+                <Face p={m} />
+                <StatusDot m={m} />
+              </span>
+            ))}
+            {r.here.length > shown.length && (
+              <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-hover text-[11px] font-semibold ring-2 ring-surface">
+                +{r.here.length - shown.length}
+              </span>
+            )}
+          </span>
+        </button>
+      )}
+    >
+      {() => <PeopleList />}
+    </Popover>
   );
 }
 
@@ -422,134 +426,11 @@ function LengthsButton() {
 
 /* ---------------------------------------------------------------- poster */
 
-/** The colored poster: the room's ring (or your break clock), and the controls. Its color follows the state. */
-function Poster({ onBig }: { onBig: () => void }) {
-  const r = useRoom();
-  const free = r.mode === "free";
-  const room = r.room!;
-  const color = r.away ? "var(--st-ready)" : free || room.phase === "focus" ? "var(--accent)" : "var(--st-ready)";
-  const hours = free ? Math.floor(r.elapsed / 3600) : 0;
-  return (
-    <div
-      className="relative isolate flex flex-col overflow-hidden rounded-2xl p-5 text-white transition-colors duration-700"
-      style={{ background: color }}
-    >
-      <div className="absolute -top-16 -right-16 -z-10 h-48 w-48 rounded-full bg-white/10" />
-      <div className="absolute -bottom-20 -left-10 -z-10 h-56 w-56 rounded-full bg-black/10" />
-      <div className="flex items-center justify-between text-sm font-semibold tracking-[0.2em] uppercase">
-        <span className="opacity-85">
-          {r.away
-            ? t("Break")
-            : free
-              ? t("Free timer")
-              : room.phase === "focus"
-                ? t("Focus") + t(" · round {v}", { v: room.round + 1 })
-                : t("Break")}
-          {!r.running && !r.away && (free ? r.elapsed > 0 : true) && t(" · paused")}
-        </span>
-        {!r.away && hours > 0 && (
-          <span className="flex gap-1" title={t("{n} full hours", { n: hours })}>
-            {Array.from({ length: Math.min(hours, 8) }, (_, i) => (
-              <span key={i} className="h-2.5 w-2.5 rounded-full bg-white" />
-            ))}
-          </span>
-        )}
-      </div>
-      {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
-      <div className="relative my-3 grid place-items-center">
-        <div className={`poster-face col-start-1 row-start-1 ${r.away ? "" : "poster-face-on"}`}>
-          <PosterRing />
-        </div>
-        <div
-          className={`poster-face poster-face-break col-start-1 row-start-1 self-end justify-self-start ${
-            r.away ? "poster-face-on" : ""
-          }`}
-          aria-hidden={!r.away}
-        >
-          <div className="leading-[0.85] font-black tracking-tighter tabular-nums">
-            <Coffee size={52} className="poster-cup" />
-            <div className="mt-2 text-6xl">{clock(r.awaySeconds)}</div>
-          </div>
-        </div>
-      </div>
-      <PosterButtons onBig={onBig} />
-    </div>
-  );
-}
-
-/** The room's time in a white ring: the free timer goes round once an hour; Pomodoro shows the phase. */
-function PosterRing() {
-  const r = useRoom();
-  const free = r.mode === "free";
-  const sec = free ? r.elapsed : r.left;
-  const pct = free ? (r.elapsed % 3600) / 3600 : r.total ? 1 - r.left / r.total : 0;
-  const size = 180;
-  const stroke = 10;
-  const c = size / 2;
-  // Room for the glowing knob, so it never touches the edge.
-  const R = c - stroke - 8;
-  const C = 2 * Math.PI * R;
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  // The dot at the end of the arc.
-  const a = pct * 2 * Math.PI - Math.PI / 2;
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox={`0 0 ${size} ${size}`}
-      className="max-w-full"
-      role="img"
-      aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
-    >
-      <circle cx={c} cy={c} r={R} fill="none" stroke="rgba(255,255,255,.22)" strokeWidth={stroke} />
-      <circle
-        cx={c}
-        cy={c}
-        r={R}
-        fill="none"
-        stroke="white"
-        strokeWidth={stroke}
-        strokeLinecap="round"
-        strokeDasharray={C}
-        strokeDashoffset={C * (1 - pct)}
-        transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .9s linear" }}
-      />
-      {pct > 0.01 && (
-        <circle
-          cx={c + R * Math.cos(a)}
-          cy={c + R * Math.sin(a)}
-          r={stroke * 0.85}
-          fill="white"
-          style={{ filter: "drop-shadow(0 0 8px rgba(255,255,255,.8))", transition: "cx .9s linear, cy .9s linear" }}
-        />
-      )}
-      <text
-        x={c}
-        y={c + (h ? 13 : 16)}
-        textAnchor="middle"
-        fill="white"
-        fontWeight="900"
-        fontSize={h ? 38 : 46}
-        letterSpacing="-1.5"
-        style={{ fontVariantNumeric: "tabular-nums" }}
-      >
-        {h
-          ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
-          : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`}
-      </text>
-    </svg>
-  );
-}
-
-function PosterButtons({ onBig }: { onBig: () => void }) {
+/** The room's controls: they work for everyone in it (except your own break). */
+export function RoomButtons({ onBig }: { onBig?: () => void }) {
   const r = useRoom();
   const { user } = useData();
   const free = r.mode === "free";
-  const soft =
-    "flex h-12 w-12 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm transition hover:bg-white/30 disabled:opacity-40";
   const stopAll = async () => {
     const others = r.here.filter((m) => m.uid !== user?.uid).length;
     const ok = await askConfirm(t("End the session for everyone?"), {
@@ -581,7 +462,7 @@ function PosterButtons({ onBig }: { onBig: () => void }) {
       </Tip>
       <Tip label={r.away ? t("I'm back") : t("My break")}>
         <button
-          className={`${soft} ${r.away ? "bg-white! text-black" : ""}`}
+          className={`${POSTER_BTN} ${r.away ? "bg-white! text-black" : ""}`}
           onClick={() => r.setAway(!r.away)}
           aria-label={r.away ? t("I'm back") : t("My break")}
         >
@@ -591,7 +472,7 @@ function PosterButtons({ onBig }: { onBig: () => void }) {
       {free ? (
         <Tip label={t("End for everyone")}>
           <button
-            className={soft}
+            className={POSTER_BTN}
             onClick={stopAll}
             disabled={!r.elapsed}
             aria-label={t("End the session for everyone")}
@@ -600,195 +481,19 @@ function PosterButtons({ onBig }: { onBig: () => void }) {
           </button>
         </Tip>
       ) : (
-        <Tip label={room(r) === "focus" ? t("Skip to the break") : t("Back to focus")}>
-          <button className={soft} onClick={r.skip} aria-label={t("Skip")}>
+        <Tip label={r.room!.phase === "focus" ? t("Skip to the break") : t("Back to focus")}>
+          <button className={POSTER_BTN} onClick={r.skip} aria-label={t("Skip")}>
             <SkipForward size={18} />
           </button>
         </Tip>
       )}
-      <Tip label={t("Focus mode")} className="ml-auto">
-        <button className={soft} onClick={onBig} aria-label={t("Focus mode")}>
-          <Maximize2 size={17} />
-        </button>
-      </Tip>
-    </div>
-  );
-}
-/** A label that rises above a control while you hover or focus it. `wide` wraps a longer explanation. */
-function Tip({
-  label,
-  className = "",
-  wide = false,
-  align = "center",
-  children,
-}: {
-  label: string;
-  className?: string;
-  wide?: boolean;
-  align?: "center" | "right";
-  children: React.ReactNode;
-}) {
-  const pos = align === "right" ? "right-0" : "left-1/2 -translate-x-1/2";
-  return (
-    <span className={`group/tip relative inline-flex ${className}`}>
-      {children}
-      <span
-        role="tooltip"
-        className={`pointer-events-none absolute bottom-full z-20 mb-2 translate-y-1 scale-95 rounded-md bg-black/85 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition duration-150 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 ${pos} ${
-          wide ? "w-56 text-center leading-snug whitespace-normal" : "whitespace-nowrap"
-        }`}
-      >
-        {label}
-        <span
-          className={`absolute top-full border-4 border-transparent border-t-black/85 ${
-            align === "right" ? "right-3" : "left-1/2 -translate-x-1/2"
-          }`}
-        />
-      </span>
-    </span>
-  );
-}
-const room = (r: ReturnType<typeof useRoom>) => r.room!.phase;
-
-/* ---------------------------------------------------------------- timeline */
-
-function useCourse() {
-  const { courses } = useData();
-  return (id: string | null | undefined) => courses.find((c) => c.id === id);
-}
-
-const hhmm = (at: number) => new Date(at).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
-
-/** What you're on now at the top, then what you finished here, newest first, on one line of dots. */
-function Timeline() {
-  const r = useRoom();
-  const course = useCourse();
-  const short = (d: { label: string; courseId?: string | null }) => {
-    const c = course(d.courseId);
-    return c && d.label.startsWith(`${c.name} · `) ? d.label.slice(c.name.length + 3) : d.label;
-  };
-  const cur = r.task ? course(r.task.courseId) : undefined;
-  const total = r.done.reduce((a, d) => a + d.minutes, 0);
-  const dot = (bg: string, children: React.ReactNode, cls = "") => (
-    <span
-      className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ring-4 ring-surface ${cls}`}
-      style={{ background: bg }}
-    >
-      {children}
-    </span>
-  );
-  return (
-    <div className="min-w-0">
-      <div className="mb-3 flex items-baseline justify-between">
-        <span className="text-xs font-semibold tracking-wide text-muted uppercase">{t("This session")}</span>
-        {r.done.length > 0 && (
-          <span className="text-sm text-muted">
-            <b className="text-base text-text tabular-nums">{formatMinutes(total)}</b> {t("done")}
-          </span>
-        )}
-      </div>
-      <ol className="relative">
-        <span className="absolute top-3 bottom-3 left-[13px] w-0.5 rounded-full bg-line" aria-hidden />
-        <li className="relative flex gap-3 pb-5">
-          {r.task
-            ? dot(cur ? tagFg(cur.color) : "var(--accent)", <Clock size={14} />, r.away ? "" : "room-dot-now")
-            : dot("var(--hover)", <Target size={14} className="text-muted" />)}
-          <div className="min-w-0 flex-1">
-            <div className="mb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
-              {r.task ? (r.away ? t("Now · paused for your break") : t("Now")) : t("Up next")}
-            </div>
-            {r.task ? (
-              <div key={r.task.itemId} className="room-now-card rounded-xl border border-line bg-surface p-3 shadow-sm">
-                <div className="flex items-start gap-2">
-                  {cur && <Icon value={cur.icon} size={18} className="mt-0.5" />}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-xs text-muted">{cur?.name}</div>
-                    <div className="truncate font-semibold" title={r.task.label}>
-                      {short(r.task)}
-                    </div>
-                  </div>
-                  <span className={`font-mono text-xl font-bold tabular-nums ${r.away ? "text-muted" : ""}`}>
-                    {clock(r.taskSeconds)}
-                  </span>
-                </div>
-                <div className="mt-2.5 flex items-center gap-2">
-                  <Tip wide label={t("Done with it: ticks it off and saves the time it took. Then pick the next one.")}>
-                    <button className="btn btn-primary py-1 text-sm" onClick={r.completeTask}>
-                      <Check size={14} /> {t("Complete")}
-                    </button>
-                  </Tip>
-                  <Tip
-                    wide
-                    className="min-w-0 flex-1"
-                    label={t(
-                      "Go on with something else. This one isn't ticked off: its time is saved and you can pick it again later.",
-                    )}
-                  >
-                    <div className="w-full min-w-0">
-                      <RoomTaskPicker plain pickOnly showDone={false} />
-                    </div>
-                  </Tip>
-                  <Tip
-                    wide
-                    align="right"
-                    label={t("Stop working on this for now. Nothing is deleted or ticked off: its time is saved.")}
-                  >
-                    <button
-                      className="icon-btn"
-                      onClick={() => r.setTask(null)}
-                      aria-label={t("Stop working on this (time so far is saved)")}
-                    >
-                      <X size={14} />
-                    </button>
-                  </Tip>
-                </div>
-              </div>
-            ) : (
-              <RoomTaskPicker plain showDone={false} />
-            )}
-          </div>
-        </li>
-        {r.done.map((d, i) => {
-          const c = course(d.courseId);
-          return (
-            <li key={d.at + ":" + i} className="room-done-item group relative flex items-center gap-3 pb-3 last:pb-0">
-              {dot(c ? tagFg(c.color) : "var(--st-ready)", <Check size={14} strokeWidth={3} />)}
-              <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                {c && <Icon value={c.icon} size={14} />}
-                <span className="min-w-0 flex-1 truncate font-medium" title={d.label}>
-                  {short(d)}
-                </span>
-                {/* Undo and Continue show on hover, where the times are. */}
-                <span className="hidden shrink-0 gap-1 group-hover:flex">
-                  {d.task && (
-                    <button
-                      className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                      onClick={() => r.continueDone(d.at)}
-                      title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
-                    >
-                      {t("Continue")}
-                    </button>
-                  )}
-                  <button
-                    className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                    onClick={() => r.undoDone(d.at)}
-                    title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
-                  >
-                    {t("Undo")}
-                  </button>
-                </span>
-                <span className="shrink-0 text-xs text-muted tabular-nums group-hover:hidden">{hhmm(d.at)}</span>
-                <span className="w-14 shrink-0 rounded-md bg-hover py-0.5 text-center text-xs font-semibold tabular-nums">
-                  {d.minutes ? formatMinutes(d.minutes) : t("< 1 min")}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-        {r.done.length === 0 && (
-          <li className="pl-10 text-sm text-muted">{t("What you complete here lines up below.")}</li>
-        )}
-      </ol>
+      {onBig && (
+        <Tip label={t("Focus mode")} className="ml-auto">
+          <button className={POSTER_BTN} onClick={onBig} aria-label={t("Focus mode")}>
+            <Maximize2 size={17} />
+          </button>
+        </Tip>
+      )}
     </div>
   );
 }

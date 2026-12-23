@@ -13,7 +13,7 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
   const busy: Record<TimerMode, boolean> = { pomodoro: running, stopwatch: stopwatch.running };
   return (
     <div
-      className={`inline-flex rounded-md border border-line p-0.5 ${size === "lg" ? "text-sm" : "text-xs"}`}
+      className={`inline-flex p-0.5 ${size === "lg" ? "rounded-lg bg-hover text-sm" : "rounded-md border border-line text-xs"}`}
       role="tablist"
     >
       {(["pomodoro", "stopwatch"] as const).map((m) => {
@@ -27,7 +27,9 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
             disabled={locked}
             title={locked ? t("Pause the {other} first", { other: other }) : undefined}
             onClick={() => setMode(m)}
-            className={`rounded px-2 py-0.5 disabled:opacity-40 ${mode === m ? "bg-hover font-medium" : "text-muted"}`}
+            className={`disabled:opacity-40 ${size === "lg" ? "rounded-md px-3 py-1" : "rounded px-2 py-0.5"} ${
+              mode === m ? `font-medium ${size === "lg" ? "bg-surface shadow-sm" : "bg-hover"}` : "text-muted"
+            }`}
           >
             {m === "pomodoro" ? t("Pomodoro") : t("Stopwatch")}
           </button>

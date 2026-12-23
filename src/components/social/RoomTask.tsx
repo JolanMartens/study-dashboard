@@ -9,7 +9,9 @@ import { Icon } from "../Icon";
 import { MenuItem, Popover } from "../ui";
 import { isItemDone, useDayItems } from "../day/useDayItems";
 import { blockLabel } from "../planner/PlanGrid";
-import { useRoom, type RoomTask } from "./Room";
+import { useTimer } from "../focus/TimerProvider";
+import { clock } from "../focus/clock";
+import type { RoomTask } from "../focus/taskFlow";
 import { dateLocale, t } from "@/lib/i18n";
 
 /**
@@ -21,7 +23,7 @@ export function RoomTaskPicker({
   plain = false,
   pickOnly = false,
 }: { showDone?: boolean; plain?: boolean; pickOnly?: boolean } = {}) {
-  const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useRoom();
+  const { task, setTask, completeTask, done, undoDone, continueDone, taskSeconds, away } = useTimer().flow;
   // Folded by default, so the room stays calm; remembered in this browser.
   const [open, setOpenState] = useState(() => {
     try {
@@ -269,12 +271,4 @@ export function RoomTaskPicker({
       )}
     </div>
   );
-}
-
-/** 4:05 or 1:04:05. */
-export function clock(sec: number) {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = String(sec % 60).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
