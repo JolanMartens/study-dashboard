@@ -56,12 +56,15 @@ export function EstPicker({
   onChange,
   compact = false,
   choices = EST_CHOICES,
+  clearLabel,
 }: {
   value: number | null | undefined;
   onChange: (m: number | null) => void;
   compact?: boolean;
   /** The quick choices, in minutes (four fit a row). */
   choices?: number[];
+  /** Names the clear button when this isn't about an estimate. */
+  clearLabel?: string;
 }) {
   const custom = value != null && !choices.includes(value);
   const [h, setH] = useState(custom ? String(Math.floor(value! / 60) || "") : "");
@@ -129,8 +132,8 @@ export function EstPicker({
           type="button"
           className={`icon-btn h-7 w-7 ${value == null ? "invisible" : ""}`}
           onClick={() => setCustom("", "")}
-          title={t("No estimate")}
-          aria-label={t("Clear the estimate")}
+          title={clearLabel ?? t("No estimate")}
+          aria-label={clearLabel ?? t("Clear the estimate")}
         >
           <X size={13} />
         </button>

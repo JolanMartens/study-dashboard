@@ -27,10 +27,11 @@ const WEEKDAYS_LONG = [
   t("Sunday"),
 ];
 
-/** Spreads each session's minutes over the clock hours it covered. */
+/** Spreads each session's minutes over the clock hours it covered (time added by hand has no known hour). */
 function byHour(sessions: Session[]) {
   const out = new Array(24).fill(0) as number[];
   for (const s of sessions) {
+    if (s.added) continue;
     const end = new Date(s.ended_at).getTime();
     let t = end - s.minutes * 60000;
     while (t < end - 1) {
@@ -127,7 +128,7 @@ export default function StatsPage() {
             <ChapterTime course={selectedCourse} sessions={filtered} from={range ? dayISO(-(range - 1)) : "0000"} />
           )}
 
-          <WhenChart hours={hours} days={days} bestHour={total ? bestHour : null} bestDay={total ? bestDay : null} />
+          <WhenChart hours={hours} days={days} bestHour={hours[bestHour] ? bestHour : null} bestDay={total ? bestDay : null} />
 
           <EfficiencyCard sessions={filtered} allMinutes={hours} />
 

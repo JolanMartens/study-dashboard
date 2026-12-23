@@ -25,7 +25,7 @@ function effByHour(sessions: Session[]): Bucket[] {
   const w = new Array(24).fill(0) as number[];
   const e = new Array(24).fill(0) as number[];
   for (const s of sessions) {
-    if (s.efficiency == null) continue;
+    if (s.efficiency == null || s.added) continue;
     const end = new Date(s.ended_at).getTime();
     let t = end - s.minutes * 60000;
     while (t < end - 1) {

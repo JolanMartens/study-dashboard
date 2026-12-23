@@ -380,6 +380,8 @@ export interface Session {
   /** Set when the timer was started from a planned chapter or lesson (the play button in My Day). */
   chapter_id?: string | null;
   lesson_id?: string | null;
+  /** Added by hand afterwards ("Add time" in My Day): the day is right, the hour in ended_at isn't. */
+  added?: boolean;
   sort: number;
 }
 

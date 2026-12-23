@@ -58,6 +58,7 @@ import {
   useCalDensity,
   timerLabel,
 } from "@/components/planner/PlanGrid";
+import { AddTimeButton } from "@/components/day/AddTime";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -69,6 +70,8 @@ export default function MyDayPage() {
   const pinned = profile?.day_tab_pin ?? null;
   const [tab, setTab] = useState<"day" | "planner">(pinned ?? "day");
   const sidebar = profile?.day_sidebar ?? "dashboard";
+  /** The day Today shows. Kept here so "Add time" starts on the day you're looking at. */
+  const [date, setDate] = useState(todayISO);
 
   return (
     <WidgetBoard>
@@ -106,11 +109,12 @@ export default function MyDayPage() {
                 {pinned === tab ? <Pin size={13} className="fill-current" /> : <Pin size={13} />}
               </button>
             </div>
-            <div className="ml-auto">
+            <div className="ml-auto flex items-center gap-2">
+              <AddTimeButton date={tab === "day" ? date : todayISO()} />
               <DaySettings />
             </div>
           </div>
-          <PlanKindProvider value="week">{tab === "day" ? <Today /> : <WeekPlanner />}</PlanKindProvider>
+          <PlanKindProvider value="week">{tab === "day" ? <Today date={date} setDate={setDate} /> : <WeekPlanner />}</PlanKindProvider>
         </div>
         {sidebar !== "none" && (
           <aside className="w-full shrink-0 xl:w-[340px]">
@@ -128,9 +132,8 @@ export default function MyDayPage() {
 
 type Item = DayItem;
 
-function Today() {
+function Today({ date, setDate }: { date: string; setDate: (date: string) => void }) {
   const { blocks, courses, profile, update } = useData();
-  const [date, setDate] = useState(todayISO);
   const today = todayISO();
   const ahead = profile?.day_tasks ?? 1;
 
