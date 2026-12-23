@@ -23,7 +23,7 @@ const hhmm = (at: number) => new Date(at).toLocaleTimeString(dateLocale(), { hou
 
 /**
  * What you're on now at the top, then what you finished here, newest first, on one line of dots.
- * A long list shows only the newest; "Show more" scrolls through the rest in the same height.
+ * A long list shows only the newest; "Show more" adds up to 3 older ones, scrolling in the same height.
  */
 export function Timeline() {
   const [look] = useRoomLook();
@@ -40,7 +40,8 @@ export function Timeline() {
   const limit = small ? 8 : 5;
   // One more than the limit just shows: a button for it would take the same room.
   const long = r.done.length > limit + 1;
-  const shown = long && !all ? r.done.slice(0, limit) : r.done;
+  const extra = Math.min(3, r.done.length - limit);
+  const shown = long ? r.done.slice(0, all ? limit + extra : limit) : r.done;
   const cur = r.task ? course(r.task.courseId) : undefined;
   const total = r.done.reduce((a, d) => a + d.minutes, 0);
   const dot = (bg: string, children: React.ReactNode, cls = "") => (
@@ -213,7 +214,7 @@ export function Timeline() {
                 className={`text-muted transition-transform ${all ? "rotate-180" : ""}`}
               />,
             )}
-            {all ? t("Show less") : t("Show {v} more", { v: r.done.length - limit })}
+            {all ? t("Show less") : t("Show {v} more", { v: extra })}
           </button>
         )}
         {r.done.length === 0 && (
