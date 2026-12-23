@@ -1,0 +1,36 @@
+# Every morning: yesterday's number of new users in a private Discord channel.
+# Needs the repository secrets FIREBASE_SERVICE_ACCOUNT and DISCORD_WEBHOOK_URL
+# (see README › Daily new users on Discord). Without them it does nothing.
+name: New users
+
+on:
+  schedule:
+    - cron: "37 5 * * *" # 06:37 in Belgium in winter, 07:37 in summer; GitHub often starts it later
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: scripts/notify
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/notify
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: scripts/notify/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: node signups.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          # Started by hand: always post, so you can see that it works.
+          ALWAYS_SEND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}

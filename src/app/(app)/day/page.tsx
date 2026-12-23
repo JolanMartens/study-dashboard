@@ -56,6 +56,7 @@ import {
   isWeekBlock,
   mondayOf,
   useCalDensity,
+  timerLabel,
 } from "@/components/planner/PlanGrid";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 import { dateLocale, t } from "@/lib/i18n";
@@ -323,7 +324,9 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
           {t("Sport")}
         </span>
       )}
-      {course && b.kind !== "custom" && !sport && <CourseTag course={course} />}
+      {course && b.kind !== "custom" && !sport && blockLabel(b, course, chapter, lesson) !== course.name && (
+        <CourseTag course={course} />
+      )}
       {!sport && !b.done && (b.date === todayISO() || late) && (
         <PlayButton
           link={{
@@ -331,10 +334,7 @@ function BlockRow({ block: b, slots, late }: { block: PlanBlock; slots: string[]
             courseId: b.kind === "custom" ? null : (b.course_id ?? null),
             chapterId: b.chapter_id ?? null,
             lessonId: b.lesson_id ?? null,
-            label:
-              (course && b.kind !== "custom" ? `${course.name} · ` : "") +
-              (b.kind === "review" ? "Review: " : "") +
-              blockLabel(b, course, chapter, lesson),
+            label: timerLabel(b, course, chapter, lesson),
           }}
         />
       )}

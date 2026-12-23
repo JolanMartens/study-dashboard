@@ -5,7 +5,7 @@ import { DoorOpen, Users } from "lucide-react";
 import { useRoom } from "./Room";
 import { PosterHeader, RoomPoster } from "./RoomPoster";
 import { ClassicHeader, RoomClassic } from "./RoomClassic";
-import { RoomMode, RoomSettingsButton, useRoomLook } from "./RoomLook";
+import { NewLookNote, RoomMode, RoomSettingsButton, useRoomLook } from "./RoomLook";
 import { useTimer } from "../focus/TimerProvider";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -185,23 +185,26 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   }
 
   return (
-    <section className="card mb-6 p-5" data-room>
-      {inviteList}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h2 className="flex min-w-0 items-center gap-2 font-semibold">
-          <Users size={16} className="shrink-0" /> <span className="truncate">{r.room.name}</span>
-        </h2>
-        <RoomMode />
-        <RoomSettingsButton />
-        {classic ? <ClassicHeader /> : <PosterHeader friends={friends} sharing={sharing} />}
-      </div>
-      {classic ? (
-        <RoomClassic friends={friends} sharing={sharing} onBig={() => setFocusMode(true)} />
-      ) : (
-        <RoomPoster onBig={() => setFocusMode(true)} />
-      )}
-      {r.error && <p className="mt-3 text-sm text-muted">{r.error}</p>}
-    </section>
+    <>
+      <NewLookNote />
+      <section className="card mb-6 p-5" data-room>
+        {inviteList}
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="flex min-w-0 items-center gap-2 font-semibold">
+            <Users size={16} className="shrink-0" /> <span className="truncate">{r.room.name}</span>
+          </h2>
+          <RoomMode />
+          <RoomSettingsButton />
+          {classic ? <ClassicHeader /> : <PosterHeader friends={friends} sharing={sharing} />}
+        </div>
+        {classic ? (
+          <RoomClassic friends={friends} sharing={sharing} onBig={() => setFocusMode(true)} />
+        ) : (
+          <RoomPoster onBig={() => setFocusMode(true)} />
+        )}
+        {r.error && <p className="mt-3 text-sm text-muted">{r.error}</p>}
+      </section>
+    </>
   );
 }
 

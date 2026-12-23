@@ -573,7 +573,7 @@ function BlockRow({ block, slots, handle }: { block: PlanBlock; slots: string[];
         title={t("{v}{label}{v2}\nOpen for notes and details", {
           v: block.kind === "review" ? t("Review: ") : "",
           label: label,
-          v2: course ? " · " + course.name : "",
+          v2: course && label !== course.name ? " · " + course.name : "",
         })}
       >
         {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={14} />}
@@ -684,7 +684,7 @@ export function BlockDetail({ block, slots }: { block: PlanBlock; slots: string[
               t("Other")
             )}
           </span>
-          {course && (
+          {course && blockLabel(block, course, chapter, lesson) !== course.name && (
             <span className="flex items-center gap-1 text-muted">
               <Icon value={course.icon} size={12} /> {course.name}
             </span>
@@ -750,7 +750,14 @@ export function blockLabel(b: PlanBlock, course: Course | undefined, chapter: Ch
   if (lesson) return lesson.title;
   // Your own task for the course (exercises, old exams…).
   if (b.text) return b.text;
-  return course ? t("Whole course") : t("Chapter");
+  return course?.name ?? t("Chapter");
+}
+
+/** The label with its course in front, for the timer. A block for the whole course is just the course's name. */
+export function timerLabel(b: PlanBlock, course: Course | undefined, chapter: Chapter | undefined, lesson?: Lesson) {
+  const label = blockLabel(b, course, chapter, lesson);
+  const prefix = course && b.kind !== "custom" && label !== course.name ? `${course.name} · ` : "";
+  return prefix + (b.kind === "review" ? "Review: " : "") + label;
 }
 
 export function BlockChip({
@@ -771,6 +778,7 @@ export function BlockChip({
   const showEst = profile?.plan_est !== false;
   const chapter = chapters.find((c) => c.id === block.chapter_id);
   const lesson = lessons.find((l) => l.id === block.lesson_id);
+  const label = blockLabel(block, course, chapter, lesson);
   const fromExam = useFromExamPlan(block);
   // Exam plan blocks stay put in the week planner: move them on the Exams page.
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
@@ -827,7 +835,7 @@ export function BlockChip({
         </button>
         <div
           className={`min-w-0 flex-1 leading-tight ${oneLine ? "flex items-center gap-1" : ""} ${block.done ? "line-through opacity-60" : ""}`}
-          title={`${fromExam ? FROM_EXAM_HINT + "\n" : ""}${block.kind === "review" ? "Review: " : ""}${blockLabel(block, course, chapter, lesson)}${course ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
+          title={`${fromExam ? FROM_EXAM_HINT + "\n" : ""}${block.kind === "review" ? "Review: " : ""}${label}${course && label !== course.name ? " · " + course.name : ""}${block.note ? "\n" + block.note : ""}${showEst && block.est ? `\nAbout ${formatEst(block.est)}` : ""}`}
         >
           <div
             className={`font-medium ${oneLine ? "min-w-0 flex-1 truncate" : density === "full" ? "break-words" : "truncate"}`}
@@ -838,9 +846,9 @@ export function BlockChip({
             {sport && <Icon value={block.icon || DEFAULT_SPORT_ICON} size={11} className="mr-0.5 align-[-1px]" />}
             {block.kind === "review" && <RotateCcw size={10} className="mr-0.5 inline align-[-1px]" />}
             {block.kind === "review" ? t("Review: ") : ""}
-            {blockLabel(block, course, chapter, lesson)}
+            {label}
           </div>
-          {course && block.kind !== "custom" && !sport && !compact && (
+          {course && block.kind !== "custom" && !sport && !compact && label !== course.name && (
             <div className="truncate opacity-75">{course.name}</div>
           )}
           {showEst && block.est != null && (
@@ -1112,9 +1120,7 @@ function AddPanel({
             >
               {review ? t("Review") : t("Study")}
             </span>
-            <span className="min-w-0 flex-1 truncate">
-              {targetLabel ?? (ownTask ? t("Own task") : t("Whole course"))}
-            </span>
+            <span className="min-w-0 flex-1 truncate">{targetLabel ?? (ownTask ? t("Own task") : course?.name)}</span>
             <ChevronRight size={15} className="shrink-0 text-muted" />
           </button>
         </div>
@@ -1236,9 +1242,7 @@ function AddPanel({
               }}
             >
               <span className="w-[68px] shrink-0 text-center text-[11px] text-muted">{t("all")}</span>
-              <span className="min-w-0 flex-1 truncate">
-                {review ? t("Review the whole course") : t("Whole course")}
-              </span>
+              <span className="min-w-0 flex-1 truncate">{t("Course")}</span>
             </FlyItem>
             <FlyItem
               on={target.type === "task"}

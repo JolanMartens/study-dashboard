@@ -807,6 +807,40 @@ html[data-density="compact"] .card.p-4 {
   }
 }
 
+/* The note about the new study room design, and the gear it points to. */
+.room-note {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--surface));
+  animation: room-in 0.45s ease-out;
+}
+.room-gear-new {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: room-gear 1.8s ease-out infinite;
+}
+@keyframes room-gear {
+  0% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 2px color-mix(in srgb, var(--accent) 50%, transparent);
+  }
+  80%,
+  100% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 0 12px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-note,
+  .room-gear-new {
+    animation: none;
+  }
+  .room-gear-new {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
 /* The classic study room: on your own break. The room's time slides away and a steaming cup drops in; the ring breathes. */
 .room-away > circle + circle {
   opacity: 0.35;

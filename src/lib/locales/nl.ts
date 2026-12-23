@@ -1075,7 +1075,6 @@ export const NL: Record<string, string> = {
   "Rest days": "Rustdagen",
   Resume: "Hervatten",
   Review: "Herhaling",
-  "Review the whole course": "Heel het vak herhalen",
   "Review your notes for 5 minutes right after class.": "Herlees je notities 5 minuten meteen na de les.",
   "Review:": "Herhaling:",
   "Review: ": "Herhaling: ",
@@ -1532,7 +1531,6 @@ export const NL: Record<string, string> = {
   "White noise": "Witte ruis",
   "Who is studying and the week ranking": "Wie er studeert en de weekranking",
   "Who pulls the bar along as you tick things off.": "Wie de balk meetrekt terwijl je dingen afvinkt.",
-  "Whole course": "Heel het vak",
   "Whole year": "Hele jaar",
   "Wide edge on the": "Brede rand aan de",
   "Widget areas": "Widgetzones",
@@ -2003,4 +2001,9 @@ export const NL: Record<string, string> = {
   "Only for you": "Alleen voor jou",
   New: "Nieuw",
   Small: "Klein",
+  "The study room has a new design": "De studieruimte heeft een nieuw ontwerp",
+  "Like the old one better? Switch back any time with the settings icon next to the room's name:":
+    "Vond je het oude beter? Wissel terug wanneer je wilt met het instellingenicoon naast de naam van de ruimte:",
+  "Back to the new design": "Terug naar het nieuwe ontwerp",
+  "Use the old design": "Gebruik het oude ontwerp",
 };

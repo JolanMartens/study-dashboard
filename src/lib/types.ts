@@ -172,8 +172,10 @@ export interface Profile {
   focus_widgets?: boolean;
   /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
   timer?: WidgetConfigs["pomodoro"];
-  /** How study rooms look for you. Without it: the new design, with the colored block and the small timeline. */
+  /** How study rooms look for you. Without it: the new design, with the small timeline. */
   room_look?: RoomLook;
+  /** Pressed "Got it" on the note about the new study room design. */
+  room_look_seen?: boolean;
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */

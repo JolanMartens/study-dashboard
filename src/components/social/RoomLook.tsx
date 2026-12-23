@@ -1,7 +1,7 @@
 "use client";
 
 /** The gear in a study room: how it looks for you, and the room's timer lengths. */
-import { Settings } from "lucide-react";
+import { Settings, Sparkles } from "lucide-react";
 import { useRoom } from "./Room";
 import { Popover } from "../ui";
 import { useData } from "@/lib/data";
@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 
 export function useRoomLook() {
   const { profile, setProfile } = useData();
-  const look: Required<RoomLook> = { design: "new", block: true, timeline: "small", ...profile?.room_look };
+  const look: Required<RoomLook> = { design: "new", block: false, timeline: "small", ...profile?.room_look };
   const set = (patch: RoomLook) => setProfile({ room_look: { ...profile?.room_look, ...patch } });
   return [look, set] as const;
 }
@@ -18,6 +18,9 @@ export function useRoomLook() {
 /** `focus`: in focus mode only the timeline can change (the rest is about the card on the Friends tab). */
 export function RoomSettingsButton({ focus = false }: { focus?: boolean }) {
   const [look, set] = useRoomLook();
+  const { profile } = useData();
+  // Marked as long as the note about the new design is there.
+  const mark = !focus && !profile?.room_look_seen;
   const label = focus ? t("Focus mode settings") : t("Room settings");
   return (
     <Popover
@@ -25,7 +28,7 @@ export function RoomSettingsButton({ focus = false }: { focus?: boolean }) {
       width={270}
       trigger={({ toggle, open }) => (
         <button
-          className={focus ? "btn" : `icon-btn ${open ? "bg-hover text-text" : ""}`}
+          className={focus ? "btn" : `icon-btn ${open ? "bg-hover text-text" : ""} ${mark ? "room-gear-new" : ""}`}
           title={label}
           aria-label={label}
           aria-expanded={open}
@@ -80,6 +83,45 @@ export function RoomSettingsButton({ focus = false }: { focus?: boolean }) {
         </div>
       )}
     </Popover>
+  );
+}
+
+/** Above the study room, once: there's a new design, and where to change it back. */
+export function NewLookNote() {
+  const { profile, setProfile } = useData();
+  const [look, set] = useRoomLook();
+  if (!profile || profile.room_look_seen) return null;
+  const classic = look.design === "classic";
+  return (
+    <div
+      className="room-note relative mb-3 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border p-4 text-sm"
+      role="status"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-accent-fg">
+        <Sparkles size={17} />
+      </span>
+      <div className="min-w-0 flex-1 basis-60">
+        <div className="font-semibold">{t("The study room has a new design")}</div>
+        <p className="text-muted">
+          {t("Like the old one better? Switch back any time with the settings icon next to the room's name:")}{" "}
+          <Settings size={14} className="inline align-[-2px] text-accent" />
+        </p>
+      </div>
+      <div className="flex gap-2 max-sm:w-full">
+        <button
+          className="btn text-sm max-sm:flex-1 max-sm:justify-center"
+          onClick={() => set({ design: classic ? "new" : "classic" })}
+        >
+          {classic ? t("Back to the new design") : t("Use the old design")}
+        </button>
+        <button
+          className="btn btn-primary text-sm max-sm:flex-1 max-sm:justify-center"
+          onClick={() => setProfile({ room_look_seen: true })}
+        >
+          {t("Got it")}
+        </button>
+      </div>
+    </div>
   );
 }
 

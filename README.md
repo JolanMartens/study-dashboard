@@ -125,6 +125,17 @@ The Spotify widget can use a Spotify link (works for everyone) or **My Spotify a
 
 Spotify's rules for apps like this (2026): at most **5 people** can log in, they need **Spotify Premium**, and more needs Spotify's extended access, which is only for registered businesses.
 
+### 9. Daily new users on Discord (optional)
+
+A GitHub Action (`.github/workflows/signups.yml`) posts yesterday's number of new users to a Discord channel every morning, with the last 7 days and the total. Days without new users send nothing. Only numbers are sent, never names or email addresses. GitHub can start it a few hours late; the numbers stay the same.
+
+1. In Discord, in a server and channel only you can see: **Edit channel › Integrations › Webhooks › New webhook**, then **Copy webhook URL**. Anyone with this address can post in the channel, so keep it private.
+2. On GitHub (Settings › Secrets and variables › Actions › New repository secret), add:
+   - `DISCORD_WEBHOOK_URL`: that address;
+   - `FIREBASE_SERVICE_ACCOUNT`: the same key as in step 7, if you haven't added it yet.
+
+Try it with **Actions › New users › Run workflow**: that always posts, also when there were no new users.
+
 ## Privacy and GDPR
 
 - A privacy policy lives at `/privacypolicy` and is linked from the sign-in page, the account menu and Settings. Set `NEXT_PUBLIC_PRIVACY_OWNER` (your name) and `NEXT_PUBLIC_PRIVACY_CONTACT` (an email address for privacy requests) in Vercel so the page shows who runs the app. The text is a template that matches how the app works; it isn't legal advice.

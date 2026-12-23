@@ -33,7 +33,7 @@ import { FOCUS_MODE_EVENT, TOGGLE_TIMER_EVENT, useTimer } from "./focus/TimerPro
 import { clickHashTarget } from "@/lib/useHashOpen";
 import { todayISO } from "@/lib/dates";
 import { isItemDone, useDayItems } from "./day/useDayItems";
-import { blockLabel } from "./planner/PlanGrid";
+import { blockLabel, timerLabel } from "./planner/PlanGrid";
 import { t } from "@/lib/i18n";
 
 export const OPEN_PALETTE_EVENT = "palette:open";
@@ -193,15 +193,12 @@ function Palette_({ onClose }: { onClose: () => void }) {
                   courseId: b.kind === "custom" ? null : (b.course_id ?? null),
                   chapterId: b.chapter_id ?? null,
                   lessonId: b.lesson_id ?? null,
-                  label:
-                    (c && b.kind !== "custom" ? `${c.name} · ` : "") +
-                    (b.kind === "review" ? "Review: " : "") +
-                    blockLabel(
-                      b,
-                      c,
-                      data.chapters.find((x) => x.id === b.chapter_id),
-                      data.lessons.find((l) => l.id === b.lesson_id),
-                    ),
+                  label: timerLabel(
+                    b,
+                    c,
+                    data.chapters.find((x) => x.id === b.chapter_id),
+                    data.lessons.find((l) => l.id === b.lesson_id),
+                  ),
                 });
               },
             },
