@@ -1977,4 +1977,5 @@ export const NL: Record<string, string> = {
   studying: "aan het studeren",
   you: "jij",
   "{n} full hours": "{n} volle uren",
+  "Skip to the break": "Naar de pauze",
 };

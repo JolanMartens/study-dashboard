@@ -565,50 +565,67 @@ function PosterButtons({ onBig }: { onBig: () => void }) {
   };
   return (
     <div className="flex gap-2">
-      <button
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow transition active:scale-95"
-        onClick={r.running ? r.pause : r.start}
-        title={r.running ? t("Pause") : t("Start")}
-        aria-label={r.running ? t("Pause") : t("Start")}
-      >
-        {r.running ? (
-          <Pause size={20} fill="currentColor" />
-        ) : (
-          <Play size={20} fill="currentColor" className="ml-0.5" />
-        )}
-      </button>
-      <button
-        className={`${soft} ${r.away ? "bg-white! text-black" : ""}`}
-        onClick={() => r.setAway(!r.away)}
-        title={r.away ? t("I'm back") : t("My break")}
-        aria-label={r.away ? t("I'm back") : t("My break")}
-      >
-        <Coffee size={18} />
-      </button>
+      <Tip label={r.running ? t("Pause") : t("Start")}>
+        <button
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-black shadow transition active:scale-95"
+          onClick={r.running ? r.pause : r.start}
+          aria-label={r.running ? t("Pause") : t("Start")}
+        >
+          {r.running ? (
+            <Pause size={20} fill="currentColor" />
+          ) : (
+            <Play size={20} fill="currentColor" className="ml-0.5" />
+          )}
+        </button>
+      </Tip>
+      <Tip label={r.away ? t("I'm back") : t("My break")}>
+        <button
+          className={`${soft} ${r.away ? "bg-white! text-black" : ""}`}
+          onClick={() => r.setAway(!r.away)}
+          aria-label={r.away ? t("I'm back") : t("My break")}
+        >
+          <Coffee size={18} />
+        </button>
+      </Tip>
       {free ? (
-        <button
-          className={soft}
-          onClick={stopAll}
-          disabled={!r.elapsed}
-          title={t("End the session for everyone")}
-          aria-label={t("End the session for everyone")}
-        >
-          <Square size={16} />
-        </button>
+        <Tip label={t("End for everyone")}>
+          <button
+            className={soft}
+            onClick={stopAll}
+            disabled={!r.elapsed}
+            aria-label={t("End the session for everyone")}
+          >
+            <Square size={16} />
+          </button>
+        </Tip>
       ) : (
-        <button
-          className={soft}
-          onClick={r.skip}
-          title={room(r) === "focus" ? t("Go to the break") : t("Back to focus")}
-          aria-label={t("Skip")}
-        >
-          <SkipForward size={18} />
-        </button>
+        <Tip label={room(r) === "focus" ? t("Skip to the break") : t("Back to focus")}>
+          <button className={soft} onClick={r.skip} aria-label={t("Skip")}>
+            <SkipForward size={18} />
+          </button>
+        </Tip>
       )}
-      <button className={`ml-auto ${soft}`} onClick={onBig} title={t("Focus mode")} aria-label={t("Focus mode")}>
-        <Maximize2 size={17} />
-      </button>
+      <Tip label={t("Focus mode")} className="ml-auto">
+        <button className={soft} onClick={onBig} aria-label={t("Focus mode")}>
+          <Maximize2 size={17} />
+        </button>
+      </Tip>
     </div>
+  );
+}
+/** A label that rises above a control while you hover or focus it. */
+function Tip({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <span className={`group/tip relative inline-flex ${className}`}>
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 translate-y-1 scale-95 rounded-md bg-black/80 px-2 py-1 text-xs font-medium whitespace-nowrap text-white opacity-0 shadow-lg transition duration-150 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100"
+      >
+        {label}
+        <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-black/80" />
+      </span>
+    </span>
   );
 }
 const room = (r: ReturnType<typeof useRoom>) => r.room!.phase;
