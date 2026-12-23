@@ -23,7 +23,7 @@ const hhmm = (at: number) => new Date(at).toLocaleTimeString(dateLocale(), { hou
 
 /**
  * What you're on now at the top, then what you finished here, newest first, on one line of dots.
- * A long list shows only the newest; "Show more" scrolls through all the rest.
+ * A long list shows only the newest; "Show more" scrolls through the rest in the same height.
  */
 export function Timeline() {
   const [look] = useRoomLook();
@@ -37,9 +37,10 @@ export function Timeline() {
     return c && d.label.startsWith(`${c.name} · `) ? d.label.slice(c.name.length + 3) : d.label;
   };
   const [all, setAll] = useState(false);
-  const limit = small ? 8 : 3;
-  const long = r.done.length > limit;
-  const shown = all ? r.done : r.done.slice(0, limit);
+  const limit = small ? 8 : 5;
+  // One more than the limit just shows: a button for it would take the same room.
+  const long = r.done.length > limit + 1;
+  const shown = long && !all ? r.done.slice(0, limit) : r.done;
   const cur = r.task ? course(r.task.courseId) : undefined;
   const total = r.done.reduce((a, d) => a + d.minutes, 0);
   const dot = (bg: string, children: React.ReactNode, cls = "") => (
@@ -152,7 +153,7 @@ export function Timeline() {
         <ol
           className={
             long && all
-              ? `-ml-1 overflow-y-auto overscroll-contain pr-1 pl-1 ${small ? "max-h-52" : "max-h-[180px]"}`
+              ? `-ml-1 overflow-y-auto overscroll-contain pr-1 pl-1 ${small ? "max-h-52" : "max-h-[200px]"}`
               : ""
           }
         >
