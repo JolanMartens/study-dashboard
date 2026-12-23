@@ -1978,4 +1978,10 @@ export const NL: Record<string, string> = {
   you: "jij",
   "{n} full hours": "{n} volle uren",
   "Skip to the break": "Naar de pauze",
+  paused: "gepauzeerd",
+  "Stop on this one for now (it isn't marked done) and pick something else":
+    "Stop voorlopig met deze (hij wordt niet afgevinkt) en kies iets anders",
+  "Pause this one, pick something later": "Deze pauzeren, later iets kiezen",
+  "Pick this one up again: its time adds to what you did so far":
+    "Pak deze terug op: de tijd telt op bij wat je al deed",
 };

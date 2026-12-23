@@ -24,7 +24,6 @@ import {
   UserCheck,
   UserPlus,
   Users,
-  X,
 } from "lucide-react";
 import { useRoom } from "./Room";
 import { RoomTaskPicker, clock } from "./RoomTask";
@@ -648,7 +647,7 @@ function Timeline() {
     return c && d.label.startsWith(`${c.name} · `) ? d.label.slice(c.name.length + 3) : d.label;
   };
   const cur = r.task ? course(r.task.courseId) : undefined;
-  const total = r.done.reduce((a, d) => a + d.minutes, 0);
+  const total = r.done.filter((d) => !d.parked).reduce((a, d) => a + d.minutes, 0);
   const dot = (bg: string, children: React.ReactNode, cls = "") => (
     <span
       className={`relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ring-4 ring-surface ${cls}`}
@@ -661,7 +660,7 @@ function Timeline() {
     <div className="min-w-0">
       <div className="mb-3 flex items-baseline justify-between">
         <span className="text-xs font-semibold tracking-wide text-muted uppercase">{t("This session")}</span>
-        {r.done.length > 0 && (
+        {total > 0 && (
           <span className="text-sm text-muted">
             <b className="text-base text-text tabular-nums">{formatMinutes(total)}</b> {t("done")}
           </span>
@@ -699,16 +698,9 @@ function Timeline() {
                   >
                     <Check size={14} /> {t("Complete")}
                   </button>
-                  <div className="min-w-0 flex-1">
-                    <RoomTaskPicker plain pickOnly showDone={false} />
+                  <div className="w-32">
+                    <RoomTaskPicker plain switchButton showDone={false} />
                   </div>
-                  <button
-                    className="icon-btn"
-                    onClick={() => r.setTask(null)}
-                    title={t("Stop working on this (time so far is saved)")}
-                  >
-                    <X size={14} />
-                  </button>
                 </div>
               </div>
             ) : (
@@ -720,32 +712,48 @@ function Timeline() {
           const c = course(d.courseId);
           return (
             <li key={d.at + ":" + i} className="room-done-item group relative flex items-center gap-3 pb-3 last:pb-0">
-              {dot(c ? tagFg(c.color) : "var(--st-ready)", <Check size={14} strokeWidth={3} />)}
+              {d.parked
+                ? dot("var(--hover)", <Pause size={13} className="text-muted" fill="currentColor" />)
+                : dot(c ? tagFg(c.color) : "var(--st-ready)", <Check size={14} strokeWidth={3} />)}
               <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
                 {c && <Icon value={c.icon} size={14} />}
-                <span className="min-w-0 flex-1 truncate font-medium" title={d.label}>
+                <span className={`min-w-0 flex-1 truncate ${d.parked ? "text-muted" : "font-medium"}`} title={d.label}>
                   {short(d)}
                 </span>
-                {/* Undo and Continue show on hover, where the times are. */}
-                <span className="hidden shrink-0 gap-1 group-hover:flex">
-                  {d.task && (
+                {d.parked ? (
+                  <button
+                    className="shrink-0 rounded-md border border-line px-2 py-0.5 text-xs font-medium hover:border-accent hover:text-accent"
+                    onClick={() => r.continueDone(d.at)}
+                    title={t("Pick this one up again: its time adds to what you did so far")}
+                  >
+                    <Play size={10} className="mr-1 inline align-[-1px]" fill="currentColor" />
+                    {t("Resume")}
+                  </button>
+                ) : (
+                  /* Undo and Continue show on hover, where the time is. */
+                  <span className="hidden shrink-0 gap-1 group-hover:flex">
+                    {d.task && (
+                      <button
+                        className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
+                        onClick={() => r.continueDone(d.at)}
+                        title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
+                      >
+                        {t("Continue")}
+                      </button>
+                    )}
                     <button
                       className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                      onClick={() => r.continueDone(d.at)}
-                      title={t("Work on it some more: it stays done, and the time adds to what it took so far")}
+                      onClick={() => r.undoDone(d.at)}
+                      title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
                     >
-                      {t("Continue")}
+                      {t("Undo")}
                     </button>
-                  )}
-                  <button
-                    className="rounded px-1.5 py-0.5 text-xs text-muted hover:bg-hover hover:text-text"
-                    onClick={() => r.undoDone(d.at)}
-                    title={t("Not done after all: put its status back and work on it again. The time stays saved.")}
-                  >
-                    {t("Undo")}
-                  </button>
+                  </span>
+                )}
+                <span className={`shrink-0 text-xs text-muted tabular-nums ${d.parked ? "" : "group-hover:hidden"}`}>
+                  {d.parked ? t("paused") + " · " : ""}
+                  {hhmm(d.at)}
                 </span>
-                <span className="shrink-0 text-xs text-muted tabular-nums group-hover:hidden">{hhmm(d.at)}</span>
                 <span className="w-14 shrink-0 rounded-md bg-hover py-0.5 text-center text-xs font-semibold tabular-nums">
                   {d.minutes ? formatMinutes(d.minutes) : t("< 1 min")}
                 </span>

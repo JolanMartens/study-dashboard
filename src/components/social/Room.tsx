@@ -71,6 +71,11 @@ interface RoomApi {
   setTask: (task: RoomTask | null) => void;
   /** Done with it: saves the time it took, ticks it off, and you pick the next one. */
   completeTask: () => void;
+  /**
+   * Not done, but on to something else (stuck, or saving it for later): its time is saved, its status stays as
+   * it is, and it waits in the timeline to be resumed. `next` is what you work on now (or nothing yet).
+   */
+  parkTask: (next: RoomTask | null) => void;
   /** What you finished in this room, newest first (kept in this browser, per room). */
   done: RoomDone[];
   /**
@@ -100,6 +105,8 @@ export interface RoomDone {
   task?: RoomTask;
   prev?: string | null;
   changed?: boolean;
+  /** Switched away from it without finishing it: shown as paused, with Resume. */
+  parked?: boolean;
 }
 
 /** A task, planned block, chapter or lesson you work on in a study room. */
@@ -633,6 +640,26 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       taskMs.current = 0;
       setTaskState(null);
     },
+    parkTask(next) {
+      const t = taskRef.current;
+      if (!t) return next && setTaskState(next);
+      // Its time so far is saved, but nothing gets ticked off.
+      splitOff();
+      setDone([
+        {
+          label: t.label,
+          courseId: t.courseId,
+          minutes: Math.round(taskMs.current / 60000),
+          at: Date.now(),
+          task: t,
+          parked: true,
+        },
+        ...done,
+      ]);
+      taskMs.current = 0;
+      setTaskSeconds(0);
+      setTaskState(next);
+    },
     undoDone(at) {
       const d = done.find((x) => x.at === at);
       if (!d) return;
@@ -663,7 +690,10 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       taskMs.current = d.minutes * 60000;
       setTaskSeconds(d.minutes * 60);
       setDone(done.filter((x) => x.at !== at));
-      setTaskState({ ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed });
+      // A paused one simply picks up again; a completed one stays done (see RoomTask.again).
+      setTaskState(
+        d.parked ? d.task : { ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed },
+      );
     },
     setLengths(focus, brk) {
       if (!room) return;
