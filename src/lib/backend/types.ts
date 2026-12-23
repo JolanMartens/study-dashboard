@@ -1,4 +1,5 @@
 import type { Profile } from "../types";
+import type { UsageDay } from "../usage";
 
 export type TableName =
   | "contexts"
@@ -199,6 +200,9 @@ export interface Backend {
   /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
   advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;
   deleteRoom(code: string): Promise<void>;
+
+  /** Everyone's reads and writes per feature on these days (see lib/usage.ts). */
+  getUsage(days: string[]): Promise<UsageDay[]>;
 
   /** How the signed-in user proves it's them again before deleting the account. */
   reauthKind(): "google" | "password" | "none";

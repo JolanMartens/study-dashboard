@@ -743,6 +743,13 @@ export function createDemoBackend(): Backend {
       delete all[code];
       writeRooms(all);
     },
+    async getUsage(days) {
+      return days.map((day, i) => ({
+        day,
+        r: { "open-changes": 640 - i * 40, friends: 410 + i * 25, room: 180, "open-profile": 46 },
+        w: { "save-tasks": 120, "save-chapters": 64 + i * 6, online: 90, "room-here": 38, settings: 12 },
+      }));
+    },
     async sendFriendRequest() {
       // The demo has no other people to tell.
     },

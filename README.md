@@ -137,6 +137,15 @@ A GitHub Action (`.github/workflows/signups.yml`) posts yesterday's number of ne
 
 Try it with **Actions › New users › Run workflow**: that always posts, also when there were no new users.
 
+## Where the reads and writes come from
+
+Open `/usage` on your site (for example `https://studydough.vercel.app/usage`; there's no link to it in the app) to see which features read and write the most, today, yesterday or over 7 days. Google's own Usage Insights page can't show this, because it leaves out the live connection the app uses.
+
+- Every browser counts its own reads and writes and adds them to a shared total per day (`usage/{day}`), at most once an hour. Only totals are stored, no names.
+- Publish [`firestore.rules`](firestore.rules) first, otherwise nothing is saved.
+- It's an estimate. The exact totals are in the Firebase console under **Firestore › Usage**. The notification job and the console itself aren't counted here.
+- The code is in `src/lib/usage.ts`. A new database call should get a `countReads` or `countWrites` next to it.
+
 ## Privacy and GDPR
 
 - A privacy policy lives at `/privacypolicy` and is linked from the sign-in page, the account menu and Settings. Set `NEXT_PUBLIC_PRIVACY_OWNER` (your name) and `NEXT_PUBLIC_PRIVACY_CONTACT` (an email address for privacy requests) in Vercel so the page shows who runs the app. The text is a template that matches how the app works; it isn't legal advice.

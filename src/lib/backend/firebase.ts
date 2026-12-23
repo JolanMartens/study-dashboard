@@ -24,11 +24,13 @@ import {
   getDocFromServer,
   getDocsFromServer,
   getCountFromServer,
+  increment,
   initializeFirestore,
   query,
   serverTimestamp,
   Timestamp,
   where,
+  type DocumentSnapshot,
   type QuerySnapshot,
   persistentLocalCache,
   persistentMultipleTabManager,
@@ -54,6 +56,7 @@ import {
   type TableName,
 } from "./types";
 import { clearSnapshot, laterMark, readSnapshot, writeSnapshot, type SyncMark, type SyncSnapshot } from "./syncCache";
+import { countReads, countWrites, onUsageSend, sendUsage, type UsageDay } from "../usage";
 import { t } from "@/lib/i18n";
 
 /**
@@ -65,6 +68,20 @@ const CHECK_EVERY_MS = 3 * 24 * 3600 * 1000;
 const FULL_LOAD_EVERY_MS = 30 * 24 * 3600 * 1000;
 /** Deleted rows stay behind as tombstones this long, so every device sees the delete. */
 const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
+
+/** What a query costs: a read per row, and one read when it finds nothing. Nothing when this browser answered it. */
+const readsOf = (snap: QuerySnapshot) => (snap.metadata.fromCache ? 0 : Math.max(1, snap.size));
+
+/** Counts the reads of a live document: one to start, then one per change from the server. */
+function liveReads(source: "friends" | "room") {
+  countReads(source);
+  let first = true;
+  return (snap: DocumentSnapshot) => {
+    if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+    if (!first) countReads(source);
+    first = false;
+  };
+}
 
 /** Short, easy-to-type share codes (no 0/O or 1/I). */
 export function makeCode(len = 6) {
@@ -95,9 +112,11 @@ let friendDb: Firestore | null = null;
 
 function friendListen(uid: string, feed: FriendFeed) {
   if (feed.off || !friendDb) return;
+  const counted = liveReads("friends");
   feed.off = onSnapshot(
     doc(friendDb, "public_profiles", uid),
     (snap) => {
+      counted(snap);
       feed.value = snap.exists() ? (snap.data() as PublicProfile) : null;
       feed.subs.forEach((s) => s(feed.value!));
     },
@@ -161,6 +180,7 @@ function friendWatch(uid: string, cb: (p: PublicProfile | null) => void) {
  *   users/{uid}/{table}/{id}    -> tasks, courses, chapters, years, terms, contexts, widgets, sessions, images
  *   shared/{code}               -> a course someone shared (readable by any signed-in user with the code)
  *   public_profiles/{uid}       -> what you show friends on the Friends tab (only if you turn sharing on)
+ *   usage/{day}                 -> how many reads and writes each feature made that day, for everyone together
  *   rooms/{code}                -> a study room with a shared focus timer (anyone signed in with the code)
  * See firestore.rules for the security rules.
  */
@@ -186,6 +206,17 @@ export function createFirebaseBackend(): Backend {
     connectFirestoreEmulator(db, "127.0.0.1", 8080);
   }
 
+  onUsageSend(async ({ day, r, w }) => {
+    if (!auth.currentUser) throw new Error("Not signed in");
+    const plus = (counts: Record<string, number>) =>
+      Object.fromEntries(Object.entries(counts).map(([k, n]) => [k, increment(n)]));
+    // Sending this is a write too.
+    const writes = { ...w, usage: (w.usage ?? 0) + 1 };
+    // Without reads, leave `r` out: merging an empty map would wipe the reads already there.
+    const reads = Object.keys(r).length ? { r: plus(r) } : {};
+    await setDoc(doc(db, "usage", day), { ...reads, w: plus(writes) }, { merge: true });
+  });
+
   const userDoc = (uid: string) => doc(db, "users", uid);
   const rowDoc = (uid: string, table: TableName, id: string) => doc(db, "users", uid, table, id);
 
@@ -201,6 +232,8 @@ export function createFirebaseBackend(): Backend {
           getCountFromServer(col),
           getCountFromServer(query(col, where("_del", "==", true))),
         ]);
+        // One read per 1,000 rows counted, and at least one per question.
+        countReads("open-check", Math.max(1, Math.ceil(all.data().count / 1000)) + 1);
         return all.data().count - dead.data().count;
       }),
     );
@@ -209,6 +242,7 @@ export function createFirebaseBackend(): Backend {
     return Promise.all(
       wrong.map(async (tbl) => {
         const snap = await getDocsFromServer(collection(db, "users", uid, tbl));
+        countReads("open-check", readsOf(snap));
         let mark: SyncMark | null = null;
         const rows: Row[] = [];
         for (const d of snap.docs) {
@@ -279,12 +313,14 @@ export function createFirebaseBackend(): Backend {
             );
           }),
         );
+        countReads("open-changes", snaps.reduce((n, s) => n + readsOf(s), 0));
         return { cached, snaps };
       });
       // Handled below; this only keeps an early failure from being reported as unhandled.
       quickP.catch(() => {});
 
       const profileSnap = await profileP;
+      if (!profileSnap.metadata.fromCache) countReads("open-profile");
       const profile = profileSnap.exists() ? (profileSnap.data() as Profile) : null;
 
       // Quick sync: start from this browser's copy and only download rows changed since then.
@@ -339,6 +375,7 @@ export function createFirebaseBackend(): Backend {
           }),
         ),
       );
+      countReads("open-full", snaps.reduce((n, s) => n + (s ? readsOf(s) : 0), 0));
       const tables = {} as Record<TableName, Row[]>;
       const marks: SyncSnapshot["marks"] = {};
       const missing: TableName[] = [];
@@ -373,6 +410,7 @@ export function createFirebaseBackend(): Backend {
     },
 
     async saveProfile(uid, patch) {
+      countWrites("settings");
       await setDoc(userDoc(uid), patch, { merge: true });
     },
 
@@ -381,6 +419,7 @@ export function createFirebaseBackend(): Backend {
       for (let i = 0; i < ops.length; i += 450) {
         const batch = writeBatch(db);
         for (const op of ops.slice(i, i + 450)) {
+          countWrites(`save-${op.table}`);
           // Every write carries the server time (_u) so other devices can fetch just what changed.
           if (op.kind === "set") {
             const { id, ...data } = op.row;
@@ -400,26 +439,32 @@ export function createFirebaseBackend(): Backend {
       for (let i = 0; i < 5; i++) {
         const code = makeCode();
         const ref = doc(db, "shared", code);
+        countReads("share");
         if ((await getDoc(ref)).exists()) continue;
+        countWrites("share");
         await setDoc(ref, course);
         return code;
       }
       throw new Error(t("Could not create a share code. Try again."));
     },
     async getSharedCourse(code: string) {
+      countReads("share");
       const snap = await getDoc(doc(db, "shared", code.trim().toUpperCase()));
       return snap.exists() ? (snap.data() as SharedCourse) : null;
     },
     async savePublicProfile(uid: string, profile: PublicProfile | null) {
       const ref = doc(db, "public_profiles", uid);
+      if (profile) countWrites("friends");
       if (profile) await setDoc(ref, profile);
       else await deleteDoc(ref);
     },
     async touchPublicProfile(uid: string, seen: number) {
       // updateDoc fails when there is no profile, so this never brings back a profile you stopped sharing.
+      countWrites("online");
       await updateDoc(doc(db, "public_profiles", uid), { seen });
     },
     async getPublicProfiles(uids: string[]) {
+      countReads("friends", uids.length);
       const snaps = await Promise.all(uids.map((u) => getDoc(doc(db, "public_profiles", u)).catch(() => null)));
       return snaps.filter((s) => s?.exists()).map((s) => s!.data() as PublicProfile);
     },
@@ -438,10 +483,12 @@ export function createFirebaseBackend(): Backend {
 
     async sendFriendRequest(from, to) {
       // One small note per pair (to_from), so adding someone twice doesn't pile up notes.
+      countWrites("friend-requests");
       await setDoc(doc(db, "friend_requests", `${to}_${from}`), { from, to, at: serverTimestamp() });
     },
     async takeFriendRequests(uid) {
       const snap = await getDocs(query(collection(db, "friend_requests"), where("to", "==", uid)));
+      countReads("friend-requests", readsOf(snap));
       const from = snap.docs.map((d) => String(d.data().from)).filter(Boolean);
       if (snap.docs.length) {
         const batch = writeBatch(db);
@@ -455,39 +502,61 @@ export function createFirebaseBackend(): Backend {
       for (let i = 0; i < 5; i++) {
         const code = makeCode();
         const ref = doc(db, "rooms", code);
+        countReads("room");
         if ((await getDoc(ref).catch(() => null))?.exists()) continue;
+        countWrites("room-timer");
         await setDoc(ref, room);
         return code;
       }
       throw new Error(t("Could not create a room. Try again."));
     },
     watchRoom(code, cb, onError) {
+      const counted = liveReads("room");
       return onSnapshot(
         doc(db, "rooms", code),
-        (snap) => cb(snap.exists() ? (snap.data() as StudyRoom) : null),
+        (snap) => {
+          counted(snap);
+          cb(snap.exists() ? (snap.data() as StudyRoom) : null);
+        },
         (e) => onError(e),
       );
     },
     async getRoom(code) {
+      countReads("room");
       const snap = await getDocFromServer(doc(db, "rooms", code));
       return snap.exists() ? (snap.data() as StudyRoom) : null;
     },
     async updateRoom(code, patch) {
+      countWrites("room-timer");
       await updateDoc(doc(db, "rooms", code), patch);
     },
     async setRoomMember(code, uid, member) {
+      countWrites("room-here");
       await updateDoc(doc(db, "rooms", code), { [`members.${uid}`]: member ?? deleteField() });
     },
     async advanceRoom(code, expectedEndsAt, patch) {
       const ref = doc(db, "rooms", code);
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
+        countReads("room");
         if (!snap.exists() || (snap.data() as StudyRoom).ends_at !== expectedEndsAt) return;
+        countWrites("room-timer");
         tx.update(ref, patch);
       });
     },
     async deleteRoom(code) {
       await deleteDoc(doc(db, "rooms", code));
+    },
+
+    async getUsage(days) {
+      // This browser's own counts first, so what you just did is in it.
+      await sendUsage();
+      countReads("usage", days.length);
+      const snaps = await Promise.all(days.map((d) => getDocFromServer(doc(db, "usage", d))));
+      return snaps.map((s, i) => {
+        const v = s.data() as Partial<UsageDay> | undefined;
+        return { day: days[i], r: v?.r ?? {}, w: v?.w ?? {} };
+      });
     },
 
     reauthKind() {

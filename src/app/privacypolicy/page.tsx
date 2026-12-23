@@ -88,6 +88,10 @@ export default function PrivacyPolicyPage() {
             remembers which reminders it already sent. Turn them off or remove a device in Settings › Notifications.
           </li>
           <li>
+            <strong>Database usage counts:</strong> how many times each part of the app reads from or writes to the
+            database, added up per day for everyone together. Only totals are stored, nothing about who they came from.
+          </li>
+          <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
             details to deliver the site and keep it secure.
           </li>

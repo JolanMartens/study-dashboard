@@ -53,6 +53,17 @@ service cloud.firestore {
         && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
 
+    // How many reads and writes each feature made per day, for everyone together (the /usage page). Only numbers,
+    // no names, so anyone signed in can see them. Every browser adds its own; nobody can list or delete days.
+    match /usage/{day} {
+      allow get: if signedIn();
+      allow create, update: if signedIn()
+        && day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.keys().hasOnly(['r', 'w'])
+        && request.resource.data.get('r', {}) is map && request.resource.data.get('r', {}).size() <= 60
+        && request.resource.data.get('w', {}) is map && request.resource.data.get('w', {}).size() <= 60;
+    }
+
     // A study room: friends share one focus timer. Anyone signed in with the code can read it and join.
     // You can only add, refresh or remove yourself in the member list; only people in the room can
     // start, pause or skip the timer; only the person who made it can close it. Nobody can list rooms.
