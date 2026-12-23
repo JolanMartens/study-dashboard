@@ -1872,7 +1872,6 @@ export const NL: Record<string, string> = {
   "In study room {name}": "In studieruimte {name}",
   Online: "Online",
   "on a break": "op pauze",
-  "in the room": "in de ruimte",
   "timer paused": "timer gepauzeerd",
   "A reminder for each task or to-do that's coming up, once per due date.":
     "Een herinnering voor elke taak of to-do die eraan komt, één keer per deadline.",

@@ -76,43 +76,67 @@ function activity(
   };
 }
 
-/** Friends studying now, grouped: one group per study room, then everyone on their own timer. */
-function studyGroups(list: PublicProfile[], now: number) {
-  const groups = new Map<string, { key: string; room: string | null; people: { f: PublicProfile; a: Status }[] }>();
-  for (const f of list) {
-    const a = rowStatus(f, now);
-    if (!a) continue;
-    const room = a.room;
-    const key = room ? "room:" + room : "own";
-    if (!groups.has(key)) groups.set(key, { key, room, people: [] });
-    groups.get(key)!.people.push({ f, a });
+type Status = { text: string; resting: boolean };
+type StudyRow = { f: PublicProfile; course: string | null; resting: boolean; status: Status | null };
+type StudyGroup = { key: string; room: string | null; status: Status | null; people: StudyRow[] };
+
+/**
+ * Friends studying now, grouped: one group per study room, then everyone on their own timer. A room's time is the
+ * same for everyone in it, so it's on the group; a row only has a status of its own (own timer, personal break).
+ */
+function studyGroups(list: PublicProfile[], now: number): StudyGroup[] {
+  const time = (since: number) => {
+    const mins = Math.max(0, Math.floor((now - since) / 60000));
+    return mins < 1 ? t("just started") : formatMinutes(mins);
+  };
+  const own: StudyGroup = { key: "own", room: null, status: null, people: [] };
+  const rooms: StudyGroup[] = [];
+  // People whose app is open first: their profile has the room's timer as it is now.
+  const sorted = [...list].sort((a, b) => Number(isOnline(b, now)) - Number(isOnline(a, now)));
+  for (const f of sorted) {
+    if (isStudying(f, now)) {
+      const s = f.studying!;
+      const status = { text: time(new Date(s.since).getTime()), resting: false };
+      own.people.push({ f, course: s.course, resting: false, status });
+      continue;
+    }
+    if (!isInRoom(f, now)) continue;
+    const r = f.inRoom!;
+    const status: Status | null = isRoomTimerUnknown(f, now)
+      ? null
+      : r.phase === "break" && r.running
+        ? { text: t("on a break"), resting: true }
+        : !r.running || r.since === null
+          ? { text: t("timer paused"), resting: true }
+          : { text: time(r.since), resting: false };
+    // Two rooms can have the same name: a timer that started at another moment is another room.
+    const key = isOnline(f, now) && r.since !== null ? `${r.name}|${r.since}` : null;
+    let g = rooms.find((x) => (key ? x.key === key : x.room === r.name));
+    if (!g) rooms.push((g = { key: key ?? r.name, room: r.name, status, people: [] }));
+    g.status ??= status;
+    g.people.push({
+      f,
+      course: r.away ? null : r.course,
+      resting: r.away || !!status?.resting,
+      status: r.away ? { text: t("on a break"), resting: true } : null,
+    });
   }
-  for (const g of groups.values()) g.people.sort((x, y) => x.f.name.localeCompare(y.f.name));
-  return [...groups.values()].sort((x, y) => Number(!x.room) - Number(!y.room) || y.people.length - x.people.length);
+  rooms.sort((x, y) => y.people.length - x.people.length);
+  const groups = own.people.length ? [...rooms, own] : rooms;
+  for (const g of groups) g.people.sort((x, y) => x.f.name.localeCompare(y.f.name));
+  return groups;
 }
 
-type Status = { room: string | null; course: string | null; status: string; resting: boolean };
-
-/** One friend's row: which room (if any), what they work on, and a short status (time, break, paused). */
-function rowStatus(p: PublicProfile, now: number): Status | null {
-  const mins = (ms: number) => Math.max(0, Math.floor((now - ms) / 60000));
-  const time = (m: number) => (m < 1 ? t("just started") : formatMinutes(m));
-  if (isStudying(p, now))
-    return {
-      room: null,
-      course: p.studying!.course,
-      status: time(mins(new Date(p.studying!.since).getTime())),
-      resting: false,
-    };
-  if (!isInRoom(p, now)) return null;
-  const r = p.inRoom!;
-  if (!r.away && isRoomTimerUnknown(p, now))
-    return { room: r.name, course: r.course, status: t("in the room"), resting: false };
-  if (r.away || (r.phase === "break" && r.running))
-    return { room: r.name, course: null, status: t("on a break"), resting: true };
-  if (!r.running || r.since === null)
-    return { room: r.name, course: r.course, status: t("timer paused"), resting: true };
-  return { room: r.name, course: r.course, status: time(mins(r.since)), resting: false };
+/** The time, "on a break" or "timer paused", for a study room or one person. */
+function StatusPill({ status }: { status: Status }) {
+  return (
+    <span
+      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${status.resting ? "" : "bg-hover text-text"}`}
+      style={status.resting ? { background: "var(--st-mastered-bg)", color: "var(--st-mastered-fg)" } : undefined}
+    >
+      {status.text}
+    </span>
+  );
 }
 
 export default function FriendsPage() {
@@ -299,34 +323,27 @@ export default function FriendsPage() {
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
                   {g.room ? <Users size={12} /> : <Timer size={12} />}
                   <span className="truncate">{g.room ?? t("On their own timer")}</span>
-                  <span className="ml-auto shrink-0 tabular-nums">{g.people.length}</span>
+                  <span className="shrink-0 tabular-nums">· {g.people.length}</span>
+                  <span className="flex-1" />
+                  {g.status && <StatusPill status={g.status} />}
                 </div>
                 <div className="divide-y divide-line rounded-lg border border-line">
-                  {g.people.map(({ f, a }) => (
+                  {g.people.map(({ f, course, resting, status }) => (
                     <div key={f.uid} className="flex items-center gap-3 px-3 py-2">
                       <span className="relative shrink-0">
                         <Avatar p={f} size={30} />
                         <span
-                          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${a.resting ? "" : "animate-pulse"}`}
-                          style={{ background: a.resting ? "var(--st-mastered)" : "var(--st-ready)" }}
+                          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${resting ? "" : "animate-pulse"}`}
+                          style={{ background: resting ? "var(--st-mastered)" : "var(--st-ready)" }}
                         />
                       </span>
                       <span className="w-32 shrink-0 truncate text-sm font-medium sm:w-40" title={f.name}>
                         {f.name}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm text-muted" title={a.course ?? undefined}>
-                        {a.course ?? (a.resting ? "" : t("Focusing"))}
+                      <span className="min-w-0 flex-1 truncate text-sm text-muted" title={course ?? undefined}>
+                        {course ?? (resting ? "" : t("Focusing"))}
                       </span>
-                      <span
-                        className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${a.resting ? "" : "bg-hover"}`}
-                        style={
-                          a.resting
-                            ? { background: "var(--st-mastered-bg)", color: "var(--st-mastered-fg)" }
-                            : undefined
-                        }
-                      >
-                        {a.status}
-                      </span>
+                      {status && <StatusPill status={status} />}
                     </div>
                   ))}
                 </div>
