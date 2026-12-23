@@ -34,7 +34,8 @@ export type WidgetType =
   | "panic";
 
 /** Where a widget sits on the dashboard. */
-export type WidgetZone = "right" | "left" | "top" | "bottom" | "day";
+/** "focus" widgets only show in focus mode (your Spotify there, when you have none on the dashboard). */
+export type WidgetZone = "right" | "left" | "top" | "bottom" | "day" | "focus";
 export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
 export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
@@ -158,6 +159,8 @@ export interface Profile {
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
   session_efficiency?: boolean;
+  /** What focus mode shows under the timeline. Default: sounds. */
+  focus_panel?: "sounds" | "spotify" | "courses" | "none";
   /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
   timer?: WidgetConfigs["pomodoro"];
   /** The study room you are in (Friends tab). */

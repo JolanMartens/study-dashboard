@@ -9,7 +9,7 @@ import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { Poster, SoloButtons } from "./Poster";
 import { Timeline } from "./Timeline";
 import { RoomButtons, RoomFaces } from "../social/RoomPoster";
-import { AmbientMixer } from "./Ambient";
+import { FocusPanel } from "./FocusPanel";
 import { t } from "@/lib/i18n";
 
 declare global {
@@ -111,7 +111,8 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto bg-bg text-text"
+      data-focus-mode
+      className="fixed inset-0 z-[45] overflow-y-auto bg-bg text-text"
       role="dialog"
       aria-label={room ? t("Study room focus mode") : t("Focus mode")}
     >
@@ -161,10 +162,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
             <div className="card p-4 sm:p-5">
               <Timeline />
             </div>
-            <div className="card p-4">
-              <h3 className="mb-3 text-sm font-semibold">{t("Sounds")}</h3>
-              <AmbientMixer />
-            </div>
+            <FocusPanel />
           </div>
         </div>
       </div>

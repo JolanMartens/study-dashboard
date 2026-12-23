@@ -26,15 +26,18 @@ export function useLayoutPresets() {
       return {
         id,
         name,
-        widgets: widgets.map((w) => ({
-          id: w.id,
-          type: w.type,
-          zone: w.zone,
-          config: (w.config ?? {}) as Record<string, unknown>,
-          ...(w.w != null ? { w: w.w } : {}),
-          ...(w.h != null ? { h: w.h } : {}),
-          sort: w.sort,
-        })),
+        // Focus mode isn't part of a layout: its widget stays the same in every preset.
+        widgets: widgets
+          .filter((w) => w.zone !== "focus")
+          .map((w) => ({
+            id: w.id,
+            type: w.type,
+            zone: w.zone,
+            config: (w.config ?? {}) as Record<string, unknown>,
+            ...(w.w != null ? { w: w.w } : {}),
+            ...(w.h != null ? { h: w.h } : {}),
+            sort: w.sort,
+          })),
         profile: p as LayoutPreset["profile"],
         saved_at: new Date().toISOString(),
       };
@@ -76,7 +79,9 @@ export function useLayoutPresets() {
       );
       const byId = new Map(widgets.map((w) => [w.id, w]));
       const wanted = new Set(preset.widgets.map((w) => w.id));
-      widgets.filter((w) => !wanted.has(w.id)).forEach((w) => remove("widgets", w.id, { silent: true }));
+      widgets
+        .filter((w) => w.zone !== "focus" && !wanted.has(w.id))
+        .forEach((w) => remove("widgets", w.id, { silent: true }));
       for (const w of preset.widgets) {
         const place = { zone: w.zone ?? "right", sort: w.sort, w: w.w ?? null, h: w.h ?? null };
         const live = byId.get(w.id);

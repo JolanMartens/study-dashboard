@@ -375,6 +375,8 @@ export function VideoHost() {
           s.height = `${r.height}px`;
           s.clipPath = `inset(${Math.max(0, clip.top)}px ${Math.max(0, clip.right)}px ${Math.max(0, clip.bottom)}px ${Math.max(0, clip.left)}px${f.tagName === "IFRAME" ? "" : " round 14px"})`;
           s.opacity = "1";
+          // In focus mode the player goes over that screen (z-45), but stays under dialogs and menus.
+          s.zIndex = slot.closest("[data-focus-mode]") ? "46" : "";
           s.pointerEvents = slot.closest(".pointer-events-none") ? "none" : "auto";
         } else {
           // Out of sight but still playing. Not display:none, so the browser keeps it running.

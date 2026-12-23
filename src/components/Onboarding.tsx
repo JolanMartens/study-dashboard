@@ -14,8 +14,10 @@ export function useApplyTemplate() {
   const { widgets, insert, remove, setProfile } = useData();
   return useCallback(
     (t: Template) => {
-      // Only the dashboard: widgets in My Day's own sidebar stay.
-      widgets.filter((w) => w.zone !== "day").forEach((w) => remove("widgets", w.id, { silent: true }));
+      // Only the dashboard: widgets in My Day's own sidebar and in focus mode stay.
+      widgets
+        .filter((w) => w.zone !== "day" && w.zone !== "focus")
+        .forEach((w) => remove("widgets", w.id, { silent: true }));
       t.widgets.forEach((w, i) =>
         insert("widgets", {
           type: w.type,

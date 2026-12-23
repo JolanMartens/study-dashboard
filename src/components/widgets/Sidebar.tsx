@@ -284,6 +284,7 @@ const ZONE_LABEL: Record<WidgetZone, string> = {
   top: t("Top bar"),
   bottom: t("Bottom bar"),
   day: t("My Day sidebar"),
+  focus: t("Focus mode"),
 };
 
 /** The zone a widget really shows in: zones that are turned off fall back to the right sidebar. */
