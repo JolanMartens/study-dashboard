@@ -713,6 +713,9 @@ export function createDemoBackend(): Backend {
         window.removeEventListener("storage", onStorage);
       };
     },
+    async getRoom(code) {
+      return readRooms()[code] ?? null;
+    },
     async updateRoom(code, patch) {
       const all = readRooms();
       if (!all[code]) throw new Error("Room not found");

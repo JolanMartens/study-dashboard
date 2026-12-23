@@ -190,6 +190,8 @@ export interface Backend {
   /** Study rooms */
   createRoom(room: StudyRoom): Promise<string>;
   watchRoom(code: string, cb: (room: StudyRoom | null) => void, onError: (e: Error) => void): () => void;
+  /** The room as it is on the server right now (never this browser's copy). */
+  getRoom(code: string): Promise<StudyRoom | null>;
   /** Changes timer fields. */
   updateRoom(code: string, patch: Partial<Omit<StudyRoom, "members" | "owner" | "created_at">>): Promise<void>;
   /** Adds, refreshes or (with null) removes one member. */

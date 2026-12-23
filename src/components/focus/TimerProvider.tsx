@@ -6,6 +6,7 @@ import type { SessionLink, WidgetConfigs } from "@/lib/types";
 import { useSaveSession } from "./SessionReview";
 import { todayISO } from "@/lib/dates";
 import { LIVE_MAX_MS } from "@/lib/presence";
+import { onSharedChange, readShared } from "@/lib/tabStore";
 import { t } from "@/lib/i18n";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "./taskFlow";
 
@@ -229,6 +230,17 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(STORE, JSON.stringify(state));
   }, [state]);
 
+  // Your timer is one timer: other windows of the app follow what you do in this one.
+  useEffect(
+    () =>
+      onSharedChange([STORE, SW_STORE, MODE_STORE], (key) => {
+        if (key === STORE) setState((s) => readShared(STORE, s));
+        else if (key === SW_STORE) setSw((s) => readShared(SW_STORE, s));
+        else setModeState(localStorage.getItem(MODE_STORE) === "stopwatch" ? "stopwatch" : "pomodoro");
+      }),
+    [],
+  );
+
   // What's on the clock but not saved yet, so the leaderboard moves while you study.
   useEffect(() => {
     const s = state;
@@ -257,7 +269,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     (s: TimerState, completed: boolean): TimerState => {
       if (s.phase === "focus") {
         const ms = blockUnsaved(s);
-        if (ms >= 60000) saveSession(Math.round(ms / 60000), s.courseId, "pomodoro", s.link);
+        if (ms >= 60000)
+          saveSession(Math.round(ms / 60000), s.courseId, "pomodoro", s.link, `focus:${s.startedAt}:${s.saved ?? 0}`);
         setStudying(null);
         const round = completed ? s.round + 1 : s.round;
         const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
@@ -387,7 +400,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const swFinish = useCallback(() => {
     const s = swRef.current;
     const ms = swTotal(s) - (s.saved ?? 0);
-    if (ms >= 60000) saveSession(Math.round(ms / 60000), stateRef.current.courseId, "stopwatch", stateRef.current.link);
+    if (ms >= 60000)
+      saveSession(
+        Math.round(ms / 60000),
+        stateRef.current.courseId,
+        "stopwatch",
+        stateRef.current.link,
+        `stopwatch:${s.startedAt}:${s.acc}:${s.saved ?? 0}`,
+      );
     setSw({ startedAt: null, acc: 0 });
     setState((st) => (st.link ? { ...st, link: null, linkMs: 0 } : st));
     setStudying(null);

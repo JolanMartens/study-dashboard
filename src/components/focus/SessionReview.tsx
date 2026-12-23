@@ -5,6 +5,7 @@ import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { SessionLink } from "@/lib/types";
+import { onSharedChange, readShared, writeShared } from "@/lib/tabStore";
 import { dateLocale, t, tx } from "@/lib/i18n";
 
 /**
@@ -23,9 +24,35 @@ interface Pending {
   /** The planned chapter or lesson the timer was started for (play button in My Day). */
   link?: SessionLink | null;
 }
-type SaveFn = (minutes: number, courseId: string | null, source: Source, link?: SessionLink | null) => void;
+type SaveFn = (
+  minutes: number,
+  courseId: string | null,
+  source: Source,
+  link?: SessionLink | null,
+  /** Names this piece of time, so two windows that both see it end save it once. */
+  key?: string,
+) => void;
 
-const STORE = "session-review-queue";
+const STORE = "session-review";
+/** Where older versions kept it: every window wrote its own list over the others'. */
+const OLD_STORE = "session-review-queue";
+/** The last pieces of time that came by (their keys). */
+const SEEN_STORE = "session-review-seen";
+function seenBefore(key: string) {
+  const seen = readShared<string[]>(SEEN_STORE, []);
+  if (seen.includes(key)) return true;
+  writeShared(SEEN_STORE, [key, ...seen].slice(0, 50));
+  return false;
+}
+/** Sessions waiting for you, including ones an older version left behind. */
+function readQueue(): Pending[] {
+  const list = readShared<Pending[]>(STORE, []);
+  const old = readShared<Pending[]>(OLD_STORE, []).filter((p) => !seenBefore(p.id));
+  if (!old.length) return list;
+  writeShared(OLD_STORE, []);
+  writeShared(STORE, [...list, ...old]);
+  return [...list, ...old];
+}
 const Ctx = createContext<SaveFn | null>(null);
 
 /** Saves study time from a timer: through the review window when it's on, straight away otherwise. */
@@ -52,29 +79,24 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
     reviewRef.current = review;
   }, [review]);
 
-  // Kept in this browser so a refresh doesn't lose a session that's waiting for you.
-  const [queue, setQueue] = useState<Pending[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(STORE) ?? "[]");
-    } catch {
-      return [];
-    }
-  });
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORE, JSON.stringify(queue));
-    } catch {}
-  }, [queue]);
+  // Kept in this browser so a refresh doesn't lose a session that's waiting for you. All windows share the list.
+  const [queue, setQueue] = useState<Pending[]>(readQueue);
+  const change = useCallback((fn: (q: Pending[]) => Pending[]) => {
+    const next = fn(readShared<Pending[]>(STORE, []));
+    writeShared(STORE, next);
+    setQueue(next);
+  }, []);
+  useEffect(() => onSharedChange([STORE], () => setQueue(readShared<Pending[]>(STORE, []))), []);
 
   // Waiting in the window still counts on the leaderboard, until you save it (maybe with less time) or throw it away.
   const waiting = queue.reduce((a, p) => a + p.minutes, 0);
   useEffect(() => setLive("review", { ms: waiting * 60000, since: null, until: null }), [waiting, setLive]);
 
   const save = useCallback<SaveFn>(
-    (minutes, courseId, source, link) => {
-      if (minutes < 1) return;
+    (minutes, courseId, source, link, key) => {
+      if (minutes < 1 || (key && seenBefore(key))) return;
       if (!reviewRef.current) return addSession(minutes, courseId, null, link);
-      setQueue((q) => [
+      change((q) => [
         ...q,
         {
           id: Math.random().toString(36).slice(2),
@@ -86,11 +108,11 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
         },
       ]);
     },
-    [addSession],
+    [addSession, change],
   );
 
   const current = queue[0];
-  const done = (id: string) => setQueue((q) => q.filter((p) => p.id !== id));
+  const done = (id: string) => change((q) => q.filter((p) => p.id !== id));
 
   return (
     <Ctx.Provider value={save}>

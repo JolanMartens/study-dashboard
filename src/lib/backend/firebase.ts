@@ -21,6 +21,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocFromServer,
   getDocsFromServer,
   initializeFirestore,
   query,
@@ -412,6 +413,10 @@ export function createFirebaseBackend(): Backend {
         (snap) => cb(snap.exists() ? (snap.data() as StudyRoom) : null),
         (e) => onError(e),
       );
+    },
+    async getRoom(code) {
+      const snap = await getDocFromServer(doc(db, "rooms", code));
+      return snap.exists() ? (snap.data() as StudyRoom) : null;
     },
     async updateRoom(code, patch) {
       await updateDoc(doc(db, "rooms", code), patch);

@@ -6,6 +6,17 @@ import { LIVE_MAX_MS, ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { getBackend, type StudyRoom } from "@/lib/backend";
 import { useSaveSession } from "@/components/focus/SessionReview";
+import {
+  GAP_MS,
+  closeRoom,
+  countUpTo,
+  enterRoom,
+  followRoom,
+  isCounting,
+  sameRun,
+  type RoomTime,
+} from "@/lib/roomTime";
+import { onSharedChange, readRaw, readShared, writeRaw, writeShared } from "@/lib/tabStore";
 import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
 import { t } from "@/lib/i18n";
 
@@ -67,28 +78,19 @@ const AWAY_STORE = "room-away";
 /** When that break started (ms). */
 const AWAY_SINCE_STORE = "room-away-since";
 /**
- * The room time you've collected but that isn't saved yet, kept in this browser (written every second), so closing
- * the browser or the tab doesn't lose it. `at` is when it was last written; the rest says which run of the timer
- * it belongs to.
+ * The room time you've collected but that isn't saved yet (see roomTime.ts). It lives in this browser, so closing the
+ * tab doesn't lose it and every window of the app works on the same one. "null" once you left.
  */
-const ACC_STORE = "room-acc";
-interface StoredAcc {
-  code: string;
-  ms: number;
-  since: number | null;
-  taskMs: number;
-  phase: StudyRoom["phase"];
-  ends_at: number | null;
-  round: number;
-  at: number;
+const TIME_STORE = "room-time";
+/** Where older versions of the app kept it (each window its own copy). Only read when you update mid-session. */
+const OLD_TIME_STORE = "room-acc";
+function readTime(code: string | null): RoomTime | null {
+  const raw = readRaw(TIME_STORE);
+  const v = readShared<RoomTime | null>(raw === null ? OLD_TIME_STORE : TIME_STORE, null);
+  return v && v.code === code ? v : null;
 }
-function readAcc(): StoredAcc | null {
-  try {
-    return JSON.parse(localStorage.getItem(ACC_STORE) ?? "null");
-  } catch {
-    return null;
-  }
-}
+const readTask = () => readShared<RoomTask | null>(TASK_STORE, null);
+const isAway = (code: string | null) => !!code && readRaw(AWAY_STORE) === code;
 
 const Ctx = createContext<RoomApi | null>(null);
 export function useRoom() {
@@ -101,55 +103,43 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const { user, profile, setProfile, courses, setRoomStatus, setLive } = useData();
   const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
-  // Kept in this browser, so a refresh doesn't forget what you were on.
-  const [task, setTaskState] = useState<RoomTask | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(TASK_STORE) ?? "null");
-    } catch {
-      return null;
-    }
-  });
-  const code = profile?.room_code ?? null;
-  const [awayCode, setAwayCode] = useState<string | null>(() => {
-    try {
-      return localStorage.getItem(AWAY_STORE);
-    } catch {
-      return null;
-    }
-  });
+  // Kept in this browser, so a refresh doesn't forget what you were on, and other windows follow.
+  const [task, setTaskShown] = useState<RoomTask | null>(readTask);
+  const setTaskState = (next: RoomTask | null) => {
+    writeRaw(TASK_STORE, next && JSON.stringify(next));
+    setTaskShown(next);
+  };
+  // Left in another window: this one doesn't know the new profile yet, but isn't in the room anymore either.
+  const [leftCode, setLeftCode] = useState<string | null>(null);
+  const profileCode = profile?.room_code ?? null;
+  const code = profileCode === leftCode ? null : profileCode;
+  const [awayCode, setAwayCode] = useState<string | null>(() => readRaw(AWAY_STORE));
   const away = !!code && awayCode === code;
-  const [awaySince, setAwaySince] = useState<number | null>(() => {
-    try {
-      // A break from before we kept its start: its clock starts now.
-      return Number(localStorage.getItem(AWAY_SINCE_STORE)) || Date.now();
-    } catch {
-      return null;
-    }
-  });
-  const awayRef = useRef(away);
-  useEffect(() => {
-    awayRef.current = away;
-  }, [away]);
-  // Room time spent on the current task (for the timeline), saved or not.
-  const taskMs = useRef(0);
-  const taskRef = useRef(task);
-  useEffect(() => {
-    taskRef.current = task;
-    try {
-      if (task) localStorage.setItem(TASK_STORE, JSON.stringify(task));
-      else localStorage.removeItem(TASK_STORE);
-    } catch {}
-  }, [task]);
+  // A break from before we kept its start: its clock starts now.
+  const [awaySince, setAwaySince] = useState<number | null>(() => Number(readRaw(AWAY_SINCE_STORE)) || Date.now());
   const doneKey = code ? `room-done:${code}` : null;
   const [doneState, setDoneState] = useState<{ key: string | null; list: RoomDone[] }>({ key: null, list: [] });
   // The list belongs to the room you're in; read it when you enter one.
   const done = doneState.key === doneKey ? doneState.list : readDone(doneKey);
   const setDone = (list: RoomDone[]) => {
     setDoneState({ key: doneKey, list });
-    try {
-      if (doneKey) localStorage.setItem(doneKey, JSON.stringify(list.slice(0, 100)));
-    } catch {}
+    if (doneKey) writeShared(doneKey, list.slice(0, 100));
   };
+  // Another window picked something else, completed it, went on a break or left.
+  useEffect(() => {
+    const keys = [TASK_STORE, AWAY_STORE, AWAY_SINCE_STORE, TIME_STORE, ...(doneKey ? [doneKey] : [])];
+    return onSharedChange(keys, (key) => {
+      if (key === TASK_STORE) setTaskShown(readTask());
+      else if (key === AWAY_STORE) setAwayCode(readRaw(AWAY_STORE));
+      else if (key === AWAY_SINCE_STORE) setAwaySince(Number(readRaw(AWAY_SINCE_STORE)) || null);
+      else if (key === doneKey) setDoneState({ key: doneKey, list: readDone(doneKey) });
+      else {
+        const v = readShared<RoomTime | null>(TIME_STORE, null);
+        if (!v) setLeftCode(profileCode);
+        else if (v.code === profileCode) setLeftCode(null);
+      }
+    });
+  }, [doneKey, profileCode]);
   const [room, setRoom] = useState<StudyRoom | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -157,113 +147,67 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Seconds on what you're working on now (updated with the tick).
   const [taskSeconds, setTaskSeconds] = useState(0);
   const roomRef = useRef<StudyRoom | null>(null);
-  // Focus time you were in the room for, saved as a session when the focus block ends.
-  const acc = useRef<{ ms: number; since: number | null }>({ ms: 0, since: null });
 
-  /** Writes the unsaved room time to this browser. */
-  const persistAcc = useCallback(() => {
-    const r = roomRef.current;
-    if (!code || !r) return;
-    const a = acc.current;
-    const v: StoredAcc = {
-      code,
-      ms: a.ms,
-      since: a.since,
-      taskMs: taskMs.current,
-      phase: r.phase,
-      ends_at: r.ends_at,
-      round: r.round,
-      at: Date.now(),
-    };
-    try {
-      localStorage.setItem(ACC_STORE, JSON.stringify(v));
-    } catch {}
-    // It counts on the leaderboard right away.
-    setLive("room", {
-      ms: a.ms,
-      since: a.since,
-      until: a.since && (r.phase === "focus" ? r.ends_at : a.since + LIVE_MAX_MS),
-    });
-  }, [code, setLive]);
+  /** Keeps your unsaved room time, and counts it on the leaderboard right away. */
+  const putTime = useCallback(
+    (v: RoomTime) => {
+      writeShared(TIME_STORE, v);
+      setLive("room", {
+        ms: v.ms,
+        since: v.since,
+        until: v.since && (v.phase === "focus" ? v.ends_at : v.since + LIVE_MAX_MS),
+      });
+    },
+    [setLive],
+  );
   // Out of the room: nothing is running for you there anymore.
   useEffect(() => () => setLive("room", null), [code, setLive]);
 
-  /** Saves the room time collected so far, for what you're working on (if anything). */
-  const flushFocus = useCallback(() => {
-    const a = acc.current;
-    const mins = a.ms / 60000;
-    acc.current = { ms: 0, since: null };
-    taskMs.current += a.ms;
-    const t = taskRef.current;
-    if (mins >= 1) saveSession(Math.round(mins), t?.courseId ?? null, "room", t ?? undefined);
-    persistAcc();
-  }, [saveSession, persistAcc]);
+  /** Saves the collected time for what you're working on (if anything). Returns what's left: nothing. */
+  const saveTime = useCallback(
+    (v: RoomTime): RoomTime => {
+      const tk = readTask();
+      if (v.ms >= 60000) saveSession(Math.round(v.ms / 60000), tk?.courseId ?? null, "room", tk ?? undefined);
+      return { ...v, ms: 0, taskMs: v.taskMs + v.ms };
+    },
+    [saveSession],
+  );
+  /** Your time counted up to now, to split it between two things. The timer keeps going. */
+  const timeNow = () => {
+    const v = readTime(code);
+    return v && countUpTo(v, Date.now());
+  };
 
-  /** Counts the running time up to now, without stopping anything (to split it between two tasks). */
-  const cut = () => {
-    const r = roomRef.current;
-    const a = acc.current;
-    const n = Date.now();
-    if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at && a.since !== null) {
-      a.ms += Math.max(0, (r.phase === "focus" ? Math.min(n, r.ends_at) : n) - a.since);
-      a.since = n;
-    }
-  };
-  /** Saves the time for the current task when there's at least a minute; less carries over to the next. */
-  const splitOff = () => {
-    cut();
-    const a = acc.current;
-    if (a.ms < 60000) return;
-    const since = a.since;
-    flushFocus();
-    acc.current.since = since;
-    persistAcc();
-  };
+  /** Works in what the room's timer did. Only the first window to get here changes anything. */
+  const follow = useCallback(
+    (code: string, r: StudyRoom) => {
+      const n = Date.now();
+      const v = readTime(code);
+      if (!v) return putTime(enterRoom(code, r, isAway(code), n));
+      const { next, save } = followRoom(v, r, isAway(code), n);
+      // Kept before saving, so another window that gets the same news finds it done.
+      putTime(save ? { ...next, ms: 0, taskMs: next.taskMs + next.ms } : next);
+      if (save) saveTime(next);
+    },
+    [putTime, saveTime],
+  );
 
   // Follow the room.
   useEffect(() => {
     if (!code || !user) return;
-    // Back after closing the browser (or a refresh): pick up the time you had collected in this room.
-    let restore = readAcc();
-    if (restore && restore.code !== code) restore = null;
     const off = getBackend().watchRoom(
       code,
       (r) => {
         const prev = roomRef.current;
-        const tk = Date.now();
-        const a = acc.current;
-        if (!prev && restore && r) {
-          const s = restore;
-          restore = null;
-          const counting = (s.phase === "focus" || s.phase === "free") && s.ends_at !== null && s.since !== null;
-          // The same run of the timer is still going: the time while the browser was closed counts too.
-          const sameRun = r.phase === s.phase && r.ends_at === s.ends_at && r.round === s.round;
-          let ms = s.ms;
-          if (counting) {
-            // A focus block ends by itself; a free timer that someone stopped counts until you last had the page open.
-            const until = sameRun ? tk : s.phase === "focus" ? Math.min(tk, s.ends_at!) : s.at;
-            ms += Math.max(0, (s.phase === "focus" ? Math.min(until, s.ends_at!) : until) - s.since!);
-          }
-          a.ms = ms;
-          a.since = null;
-          taskMs.current = s.taskMs;
-          // That run is over: save it now (with the review popup), like when you see it end.
-          if (!sameRun) flushFocus();
-        }
-        if (prev && (prev.phase === "focus" || prev.phase === "free") && prev.ends_at && a.since !== null) {
-          a.ms += Math.max(0, (prev.phase === "focus" ? Math.min(tk, prev.ends_at) : tk) - a.since);
-          a.since = null;
-        }
-        if (prev && r && prev.phase !== r.phase) {
-          if (prev.phase === "focus" || prev.phase === "free") flushFocus();
-          if (prev.phase !== "free" && r.phase !== "free") chime();
-        } else if (prev && r && prev.phase === "free" && r.round !== prev.round) {
-          // Someone stopped the free timer: save what you studied.
-          flushFocus();
-        }
-        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at && !awayRef.current) a.since = tk;
         roomRef.current = r;
-        persistAcc();
+        if (r) {
+          // Only when the timer changed: people coming and going don't matter for your time.
+          if (!prev || !sameRun(prev, r)) follow(code, r);
+          if (prev && prev.phase !== r.phase && prev.phase !== "free" && r.phase !== "free") chime();
+        } else if (prev) {
+          const v = readTime(code);
+          if (v) putTime(closeRoom(v, Date.now()));
+        }
         setRoom(r);
         setError(r ? null : t("This room was closed."));
       },
@@ -273,7 +217,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       off();
       roomRef.current = null;
     };
-  }, [code, user, flushFocus, persistAcc]);
+  }, [code, user, follow, putTime]);
 
   // Say "I'm here" now and then, so others see who is in the room.
   useEffect(() => {
@@ -284,7 +228,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           name: user.name || t("Friend"),
           photoURL: user.photoURL,
           seen: Date.now(),
-          ...(awayRef.current ? { away: true } : {}),
+          ...(isAway(code) ? { away: true } : {}),
         })
         .catch(() => {});
     ping();
@@ -302,19 +246,30 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Tick, and move to the next phase when the time is up (only one person's write wins).
   useEffect(() => {
     if (!code) return;
+    let asked = 0;
     const t = setInterval(() => {
       const n = Date.now();
       setNow(n);
-      persistAcc();
       const r = roomRef.current;
-      // What you're on now: its saved time, plus the room time collected since (up to the end of a focus block).
-      const a = acc.current;
-      const to = r?.phase === "focus" && r.ends_at ? Math.min(n, r.ends_at) : n;
-      setTaskSeconds(
-        taskRef.current
-          ? Math.floor((taskMs.current + a.ms + (a.since !== null ? Math.max(0, to - a.since) : 0)) / 1000)
-          : 0,
-      );
+      const v = readTime(code);
+      if (v && r) {
+        if (n - v.at <= GAP_MS) putTime({ ...v, at: n });
+        else if (n - asked > 10000) {
+          // Just woke up (or reopened): the timer may have been stopped meanwhile, so ask before counting that time.
+          asked = n;
+          getBackend()
+            .getRoom(code)
+            .then((fresh) => {
+              const cur = readTime(code);
+              if (!fresh || !cur || roomRef.current === null) return;
+              if (!sameRun(cur, fresh)) follow(code, fresh);
+              else putTime({ ...cur, at: Date.now() });
+            })
+            .catch(() => {}); // offline: asks again
+        }
+      }
+      // What you're on now: its saved time, plus the room time collected since.
+      setTaskSeconds(v && readTask() ? Math.floor((v.taskMs + countUpTo(v, n).ms) / 1000) : 0);
       if (r?.ends_at && r.phase !== "free" && n >= r.ends_at) {
         const toBreak = r.phase === "focus";
         getBackend()
@@ -329,7 +284,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       }
     }, 1000);
     return () => clearInterval(t);
-  }, [code, persistAcc]);
+  }, [code, follow, putTime]);
 
   const running = !!room?.ends_at;
   const free = room?.phase === "free";
@@ -407,6 +362,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         created_at: new Date().toISOString(),
       });
       setError(null);
+      setLeftCode(null);
       setProfile({ room_code: c });
     },
     async join(raw) {
@@ -422,23 +378,20 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         return false;
       }
       setError(null);
+      setLeftCode(null);
       setProfile({ room_code: c });
       return true;
     },
     async leave() {
       if (!code || !user) return;
       const r = roomRef.current;
-      const a = acc.current;
-      if ((r?.phase === "focus" || r?.phase === "free") && a.since !== null) a.ms += Date.now() - a.since;
-      flushFocus();
-      try {
-        localStorage.removeItem(ACC_STORE);
-      } catch {}
+      const v = readTime(code);
+      // The room can be closed already: then its time was counted when that happened, or we only know it now.
+      if (v) saveTime(r ? countUpTo(v, Date.now()) : closeRoom(v, Date.now()));
+      writeShared(TIME_STORE, null);
       setTaskState(null);
       setAwayCode(null);
-      try {
-        localStorage.removeItem(AWAY_STORE);
-      } catch {}
+      writeRaw(AWAY_STORE, null);
       setProfile({ room_code: null, room_invite: null });
       setRoom(null);
       const b = getBackend();
@@ -477,8 +430,9 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     task,
     setTask(next) {
-      splitOff();
-      taskMs.current = 0;
+      const v = timeNow();
+      // At least a minute is saved for what you were on; less carries over to the next.
+      if (v) putTime({ ...(v.ms >= 60000 ? saveTime(v) : v), taskMs: 0 });
       setTaskSeconds(0);
       setTaskState(next);
     },
@@ -486,55 +440,38 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     away,
     awaySeconds,
     setAway(on) {
-      if (!code || on === awayRef.current) return;
-      if (on) {
-        // Count your time up to now, then stop counting for you.
-        cut();
-        acc.current.since = null;
-      } else {
-        // Back: count from now, if the room is counting.
-        const r = roomRef.current;
-        if (r && (r.phase === "focus" || r.phase === "free") && r.ends_at) acc.current.since = Date.now();
-      }
-      awayRef.current = on;
+      if (!code || on === isAway(code)) return;
+      const now = Date.now();
+      const v = timeNow();
+      // On a break: your time up to now counts. Back: count from now, if the room is counting.
+      if (v) putTime({ ...v, since: !on && isCounting(v) ? now : null });
+      const since = on ? now : null;
+      writeRaw(AWAY_SINCE_STORE, since === null ? null : String(since));
+      writeRaw(AWAY_STORE, on ? code : null);
       setAwayCode(on ? code : null);
-      const since = on ? Date.now() : null;
       setAwaySince(since);
-      try {
-        if (on) {
-          localStorage.setItem(AWAY_STORE, code);
-          localStorage.setItem(AWAY_SINCE_STORE, String(since));
-        } else {
-          localStorage.removeItem(AWAY_STORE);
-          localStorage.removeItem(AWAY_SINCE_STORE);
-        }
-      } catch {}
-      persistAcc();
     },
     taskSeconds,
     completeTask() {
-      const t = taskRef.current;
+      const t = readTask();
       if (!t) return;
       // Everything up to now counts for this one (under a minute isn't saved as a session, but shows here).
-      cut();
-      const since = acc.current.since;
-      flushFocus();
-      acc.current.since = since;
-      persistAcc();
+      const v = timeNow();
+      const spent = v ? saveTime(v) : null;
+      if (spent) putTime({ ...spent, taskMs: 0 });
       // What it was before, so Undo can put it back.
       const before = tickOff(t);
       setDone([
         {
           label: t.label,
           courseId: t.courseId,
-          minutes: Math.round(taskMs.current / 60000),
+          minutes: Math.round((spent?.taskMs ?? 0) / 60000),
           at: Date.now(),
           task: t,
           ...before,
         },
         ...done,
       ]);
-      taskMs.current = 0;
       setTaskState(null);
     },
     undoDone(at) {
@@ -544,14 +481,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       restore(d);
       setDone(done.filter((x) => x.at !== at));
       // Back to working on it, unless you already picked something else.
-      if (t && !taskRef.current) setTaskState({ ...t, again: false, againPrev: undefined, againChanged: undefined });
+      if (t && !readTask()) setTaskState({ ...t, again: false, againPrev: undefined, againChanged: undefined });
     },
     continueDone(at) {
       const d = done.find((x) => x.at === at);
       if (!d?.task) return;
       // Whatever you were on gets its time first, then this one picks up with its earlier minutes.
-      splitOff();
-      taskMs.current = d.minutes * 60000;
+      const v = timeNow();
+      if (v) putTime({ ...(v.ms >= 60000 ? saveTime(v) : v), taskMs: d.minutes * 60000 });
       setTaskSeconds(d.minutes * 60);
       setDone(done.filter((x) => x.at !== at));
       setTaskState({ ...d.task, again: true, againPrev: d.prev ?? null, againChanged: !!d.changed });
