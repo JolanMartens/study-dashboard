@@ -45,10 +45,20 @@ import { NEXT_LESSON_STATUS, tracksLessons } from "./lessons";
 import { parseISO } from "./dates";
 import { SAVE_DELAY_MS, SAVE_MAX_WAIT_MS, mergeOp, minimalSorts, opId, opKey } from "./saveQueue";
 import { showToast } from "./toast";
+import { keepBeating, markBeat } from "./beat";
+import { onSharedChange, readShared, writeShared } from "./tabStore";
+import { onWindowNews, tellWindows, type WindowNews } from "./windowSync";
 import { t } from "@/lib/i18n";
 
-/** How often an open app tells friends you're online (they count you as online for 5 minutes after). */
-const ONLINE_PING_MS = 2 * 60000;
+/** The shared clock for "I'm online" (see beat.ts). */
+const ONLINE_BEAT = "beat-online";
+/** What you're studying, shared by all windows and kept through a refresh. */
+const STUDYING_STORE = "studying-now";
+type Studying = NonNullable<PublicProfile["studying"]>;
+function readStudying(uid: string): Studying | null {
+  const v = readShared<{ uid: string; studying: Studying | null } | null>(STUDYING_STORE, null);
+  return v?.uid === uid && v.studying && Date.parse(v.studying.until) > Date.now() ? v.studying : null;
+}
 
 type Rows = {
   contexts: Context;
@@ -93,7 +103,8 @@ export function nextSort(list: { sort: number }[]) {
 }
 
 /** Where unsaved study time comes from: your own timers, a study room, or a session waiting for your review. */
-type LiveSource = "pomodoro" | "stopwatch" | "room" | "review";
+const LIVE_SOURCES = ["pomodoro", "stopwatch", "room", "review"] as const;
+type LiveSource = (typeof LIVE_SOURCES)[number];
 
 interface DataApi extends State {
   user: AppUser | null;
@@ -197,6 +208,27 @@ export function useData() {
   const ctx = useContext(DataContext);
   if (!ctx) throw new Error("useData must be used inside <DataProvider>");
   return ctx;
+}
+
+/** The rows after these changes. Made for changes from another window, so it never adds a row twice. */
+function applyOps(s: State, ops: WriteOp[]): State {
+  const next = { ...s } as unknown as Record<TableName, Row[]>;
+  for (const op of ops) {
+    const rows = next[op.table];
+    if (op.kind === "delete") next[op.table] = rows.filter((r) => r.id !== op.id);
+    else if (op.kind === "update") next[op.table] = rows.map((r) => (r.id === op.id ? { ...r, ...op.patch } : r));
+    else if (rows.some((r) => r.id === op.row.id))
+      next[op.table] = rows.map((r) => (r.id === op.row.id ? op.row : r));
+    else next[op.table] = [...rows, op.row];
+  }
+  return next as unknown as State;
+}
+
+function applyLook(patch: Partial<Profile>) {
+  if (patch.theme) applyTheme(patch.theme);
+  if (patch.font) applyFont(patch.font);
+  if (patch.icon_weight) applyIconWeight(patch.icon_weight);
+  if (patch.density) applyDensity(patch.density);
 }
 
 const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -386,6 +418,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     stateRef.current = state;
   }, [state]);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("saved");
+  const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
+
+  // ---------- Changes made in other windows of this browser ----------
+  /** Whose data is on the screen (null while it's still loading). */
+  const loadedUid = useRef<string | null>(null);
+  /** What other windows changed while this one was still loading. */
+  const early = useRef<WindowNews[]>([]);
+  const applyNews = useCallback((news: WindowNews) => {
+    if (loadedUid.current === null) return void early.current.push(news);
+    if (news.uid !== loadedUid.current) return;
+    if (news.ops?.length) {
+      stateRef.current = applyOps(stateRef.current, news.ops);
+      setState((s) => applyOps(s, news.ops!));
+    }
+    if (news.profile) {
+      const patch = news.profile;
+      setProfileState((p) => ({ ...(p ?? DEFAULT_PROFILE), ...patch }));
+      applyLook(patch);
+    }
+  }, []);
+  useEffect(() => onWindowNews(applyNews), [applyNews]);
 
   // A new day: re-render everything that shows "today" (due labels, today's plan, goal rings...).
   // Starts empty: the date is only read in the browser (the page itself is prerendered without a clock).
@@ -412,7 +465,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     return backend.onAuth(async (u) => {
       setUser(u);
       setAuthReady(true);
+      loadedUid.current = null;
       if (!u) {
+        early.current = [];
         setState(EMPTY);
         setProfileState(null);
         setLoading(false);
@@ -429,13 +484,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           await backend.saveProfile(u.uid, starter.profile);
           ({ profile: prof, tables } = await backend.loadAll(u.uid));
         }
+        stateRef.current = tables as unknown as State;
         setState(tables as unknown as State);
+        setStudyingState(readStudying(u.uid));
         const p = { ...DEFAULT_PROFILE, ...prof };
         setProfileState(p);
         applyTheme(p.theme);
         applyFont(p.font ?? "default");
         applyIconWeight(p.icon_weight ?? "regular");
         applyDensity(p.density ?? "comfortable");
+        loadedUid.current = u.uid;
+        early.current.splice(0).forEach(applyNews);
       } catch (e) {
         const msg = errMsg(e);
         setError(
@@ -449,7 +508,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       }
       setLoading(false);
     });
-  }, []);
+  }, [applyNews]);
 
   // ---------- Writes: update the screen first, save in bundles; undo on failure ----------
   // Changes wait a moment (SAVE_DELAY_MS after the last one) and go out together, with several edits to
@@ -459,8 +518,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     userRef.current = user;
   }, [user]);
   const pending = useRef(0);
-  /** What we last showed friends (public profile), so unchanged profiles aren't written again. */
-  const lastPublished = useRef("");
   const queue = useRef(new Map<string, { op: WriteOp; orig: Row | null }>());
   const profileQueue = useRef<Partial<Profile> | null>(null);
   const timers = useRef<{ idle: ReturnType<typeof setTimeout> | null; max: ReturnType<typeof setTimeout> | null }>({
@@ -543,6 +600,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             }
             stateRef.current = next as unknown as State;
             setState(next as unknown as State);
+            tellWindows({
+              uid: u.uid,
+              ops: failed.map(({ op, orig }) =>
+                orig
+                  ? { kind: "set", table: op.table, row: orig }
+                  : { kind: "delete", table: op.table, id: opId(op) },
+              ),
+            });
           })
           .finally(() => pending.current--),
       );
@@ -586,6 +651,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const commit = useCallback(
     (ops: WriteOp[], before: State) => {
       if (!user || !ops.length) return;
+      tellWindows({ uid: user.uid, ops });
       const b = before as unknown as Record<TableName, Row[]>;
       for (const op of ops) {
         const key = opKey(op.table, opId(op));
@@ -854,12 +920,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const setProfile = useCallback(
     (patch: Partial<Profile>) => {
       setProfileState((p) => ({ ...(p ?? DEFAULT_PROFILE), ...patch }));
-      if (patch.theme) applyTheme(patch.theme);
-      if (patch.font) applyFont(patch.font);
-      if (patch.icon_weight) applyIconWeight(patch.icon_weight);
-      if (patch.density) applyDensity(patch.density);
+      applyLook(patch);
+      if (user) tellWindows({ uid: user.uid, profile: patch });
       if (user && patch.share_profile === false) {
-        lastPublished.current = "";
         writeLocal(`pub-profile:${user.uid}`, "");
         getBackend()
           .savePublicProfile(user.uid, null)
@@ -1223,16 +1286,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   // ---------- Social ----------
-  const [studying, setStudyingState] = useState<PublicProfile["studying"]>(null);
   const setStudying = useCallback((info: { courseId: string | null; until: Date; since?: Date } | null) => {
-    if (!info) return setStudyingState(null);
-    const course = stateRef.current.courses.find((c) => c.id === info.courseId);
-    setStudyingState({
+    const course = info && stateRef.current.courses.find((c) => c.id === info.courseId);
+    const next = info && {
       course: course?.name ?? null,
       since: (info.since ?? new Date()).toISOString(),
       until: info.until.toISOString(),
-    });
+    };
+    if (userRef.current) writeShared(STUDYING_STORE, { uid: userRef.current.uid, studying: next });
+    setStudyingState(next);
   }, []);
+  // Started or stopped in another window: tell friends the same thing from here.
+  useEffect(
+    () =>
+      onSharedChange([STUDYING_STORE], () => {
+        if (userRef.current) setStudyingState(readStudying(userRef.current.uid));
+      }),
+    [],
+  );
 
   const [roomStatus, setRoomStatusState] = useState<RoomStatus | null>(null);
   const setRoomStatus = useCallback((status: RoomStatus | null) => {
@@ -1245,25 +1316,21 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const next = time && (time.since || time.ms > 0) ? time : undefined;
     setLiveBy((prev) => (JSON.stringify(prev[from]) === JSON.stringify(next) ? prev : { ...prev, [from]: next }));
   }, []);
-  const live = useMemo(() => Object.values(liveBy).filter((x): x is LiveTime => !!x), [liveBy]);
+  // Always in the same order, so every window tells friends exactly the same.
+  const live = useMemo(
+    () => LIVE_SOURCES.map((from) => liveBy[from]).filter((x): x is LiveTime => !!x),
+    [liveBy],
+  );
 
-  // "Online": while the app is open, refresh `seen` on your public profile every couple of minutes.
+  // "Online": while the app is open, refresh `seen` on your public profile now and then.
   const pingUid = user && isSharing(profile) ? user.uid : null;
   useEffect(() => {
     if (!pingUid) return;
-    const ping = () =>
+    return keepBeating(ONLINE_BEAT, pingUid, () => {
       getBackend()
         .touchPublicProfile(pingUid, Date.now())
         .catch(() => {});
-    ping();
-    const tk = setInterval(ping, ONLINE_PING_MS);
-    // Browsers slow down timers in background tabs: coming back says so right away.
-    const onVisible = () => document.visibilityState === "visible" && ping();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(tk);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
+    });
   }, [pingUid]);
 
   // Keep your public profile up to date while sharing is on (a few seconds after changes).
@@ -1352,18 +1419,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         void _skip;
         void _seen;
         const key = hashText(JSON.stringify(visible));
-        // Also remembered in this browser, so simply opening the app doesn't write the same profile again.
+        // Remembered in this browser: opening the app doesn't write the same profile again, and of several windows
+        // only the first one writes.
         const stored = `pub-profile:${user.uid}`;
-        if (!lastPublished.current) lastPublished.current = readLocal(stored);
-        if (key === lastPublished.current) return;
-        lastPublished.current = key;
+        if (key === readLocal(stored)) return;
         writeLocal(stored, key);
-        backend.savePublicProfile(user.uid, pub).catch(() => {
-          lastPublished.current = "";
-          writeLocal(stored, "");
-        });
+        markBeat(ONLINE_BEAT, user.uid);
+        backend.savePublicProfile(user.uid, pub).catch(() => writeLocal(stored, ""));
       },
-      urgent ? 150 : 3000,
+      // A window in the background lets the one you're using go first.
+      (urgent ? 150 : 3000) + (document.visibilityState === "hidden" ? 4000 : 0),
     );
     return () => clearTimeout(tk);
   }, [

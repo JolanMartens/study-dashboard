@@ -160,8 +160,10 @@ Try it with **Actions › New users › Run workflow**: that always posts, also 
 The Spark plan includes 1 GiB of storage, 50,000 reads and 20,000 writes per day for Firestore, which is far more than 10 students need. To stay well below the limits even on busy days:
 
 - **Saves are bundled.** The screen updates instantly, but changes go to Firestore about 1.5 seconds after you stop (at most 6 seconds while you keep going). Ten edits to the same row become one write. Hiding or closing the tab saves right away, and anything that didn't make it out before the tab closed is sent the next time you open the app.
-- **Opening the app only downloads what changed.** Each browser keeps a copy of your data (IndexedDB) and asks Firestore only for rows changed since last time. Every row the app writes carries a server time (`_u`), and deleted rows stay behind as tiny tombstones (`_del`) for 30 days so your other devices notice the delete. Everything is downloaded fully every 3 days, and the copy is removed when you sign out.
-- **Reordering** only rewrites the row that moved, the Friends widget listens for changes instead of asking every minute, your public profile is only written when something friends can see changed, and study room heartbeats are 2 minutes apart.
+- **Opening the app only downloads what changed.** Each browser keeps a copy of your data (IndexedDB) and asks Firestore only for rows changed since last time. Every row the app writes carries a server time (`_u`), and deleted rows stay behind as tiny tombstones (`_del`) for 30 days so your other devices notice the delete. Every 3 days the app compares the number of rows per table and downloads only the tables that differ; everything is downloaded fully once a month, and the copy is removed when you sign out.
+- **Reordering** only rewrites the row that moved, the Friends widget listens for changes instead of asking every minute, and your public profile is only written when something friends can see changed.
+- **Signs of life** (you're online, you're in a study room) go out every 10 minutes, once per browser however many windows are open. Friends count you as online for 12 minutes after the last one.
+- **Windows of the app in the same browser** tell each other about changes directly, without the database.
 
 Study room timers and invites still go out instantly. If a limit were ever reached, Firebase stops accepting requests until the next day. It never charges you without billing set up.
 

@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "../focus/taskFlow";
-import { LIVE_MAX_MS, ROOM_STAY_MS } from "@/lib/presence";
+import { LIVE_MAX_MS, ONLINE_MS, ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
+import { keepBeating } from "@/lib/beat";
 import { getBackend, type StudyRoom } from "@/lib/backend";
 import { useSaveSession } from "@/components/focus/SessionReview";
 import {
@@ -27,9 +28,8 @@ import { t } from "@/lib/i18n";
  * own account, like the normal focus timer.
  */
 
-// Every heartbeat is a write, and a read for everyone in the room, so keep them a couple of minutes apart.
-const HERE_MS = 5 * 60000;
-const HEARTBEAT_MS = 2 * 60000;
+/** No sign of life for this long: their page is closed or asleep (an open one sends one every 10 minutes). */
+const HERE_MS = ONLINE_MS;
 
 function chime() {
   try {
@@ -125,6 +125,24 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     setDoneState({ key: doneKey, list });
     if (doneKey) writeShared(doneKey, list.slice(0, 100));
   };
+  const [room, setRoom] = useState<StudyRoom | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const awaySeconds = away && awaySince ? Math.max(0, Math.floor((now - awaySince) / 1000)) : 0;
+  // Seconds on what you're working on now (updated with the tick).
+  const [taskSeconds, setTaskSeconds] = useState(0);
+  const roomRef = useRef<StudyRoom | null>(null);
+
+  /** Counts your unsaved room time on the leaderboard right away. */
+  const showLive = useCallback(
+    (v: RoomTime) =>
+      setLive("room", {
+        ms: v.ms,
+        since: v.since,
+        until: v.since && (v.phase === "focus" ? v.ends_at : v.since + LIVE_MAX_MS),
+      }),
+    [setLive],
+  );
   // Another window picked something else, completed it, went on a break or left.
   useEffect(() => {
     const keys = [TASK_STORE, AWAY_STORE, AWAY_SINCE_STORE, TIME_STORE, ...(doneKey ? [doneKey] : [])];
@@ -136,29 +154,20 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       else {
         const v = readShared<RoomTime | null>(TIME_STORE, null);
         if (!v) setLeftCode(profileCode);
-        else if (v.code === profileCode) setLeftCode(null);
+        else if (v.code === profileCode) {
+          setLeftCode(null);
+          showLive(v);
+        }
       }
     });
-  }, [doneKey, profileCode]);
-  const [room, setRoom] = useState<StudyRoom | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
-  const awaySeconds = away && awaySince ? Math.max(0, Math.floor((now - awaySince) / 1000)) : 0;
-  // Seconds on what you're working on now (updated with the tick).
-  const [taskSeconds, setTaskSeconds] = useState(0);
-  const roomRef = useRef<StudyRoom | null>(null);
-
-  /** Keeps your unsaved room time, and counts it on the leaderboard right away. */
+  }, [doneKey, profileCode, showLive]);
+  /** Keeps your unsaved room time (for every window). */
   const putTime = useCallback(
     (v: RoomTime) => {
       writeShared(TIME_STORE, v);
-      setLive("room", {
-        ms: v.ms,
-        since: v.since,
-        until: v.since && (v.phase === "focus" ? v.ends_at : v.since + LIVE_MAX_MS),
-      });
+      showLive(v);
     },
-    [setLive],
+    [showLive],
   );
   // Out of the room: nothing is running for you there anymore.
   useEffect(() => () => setLive("room", null), [code, setLive]);
@@ -219,29 +228,25 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     };
   }, [code, user, follow, putTime]);
 
-  // Say "I'm here" now and then, so others see who is in the room.
+  // Say "I'm here" now and then, so others see who is in the room. Going on a break, coming back or a new name or
+  // picture goes out right away.
+  const myName = user?.name || t("Friend");
+  const myPhoto = user?.photoURL ?? null;
+  const myUid = user?.uid;
   useEffect(() => {
-    if (!code || !user) return;
-    const ping = () =>
+    if (!code || !myUid) return;
+    const sig = JSON.stringify([code, myUid, away, myName, myPhoto && myPhoto.length + myPhoto.slice(-40)]);
+    return keepBeating("beat-room", sig, () => {
       getBackend()
-        .setRoomMember(code, user.uid, {
-          name: user.name || t("Friend"),
-          photoURL: user.photoURL,
+        .setRoomMember(code, myUid, {
+          name: myName,
+          photoURL: myPhoto,
           seen: Date.now(),
-          ...(isAway(code) ? { away: true } : {}),
+          ...(away ? { away: true } : {}),
         })
         .catch(() => {});
-    ping();
-    const tk = setInterval(ping, HEARTBEAT_MS);
-    // Back on the page (browsers slow down timers in background tabs): say so right away.
-    const onVisible = () => document.visibilityState === "visible" && ping();
-    document.addEventListener("visibilitychange", onVisible);
-    return () => {
-      clearInterval(tk);
-      document.removeEventListener("visibilitychange", onVisible);
-    };
-    // Going on a break or coming back pings right away too, so the others see it.
-  }, [code, user, away]);
+    });
+  }, [code, myUid, myName, myPhoto, away]);
 
   // Tick, and move to the next phase when the time is up (only one person's write wins).
   useEffect(() => {
