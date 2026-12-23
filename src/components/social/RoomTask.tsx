@@ -8,7 +8,7 @@ import { formatMinutes, studyTasks } from "@/lib/stats";
 import { Icon } from "../Icon";
 import { MenuItem, Popover } from "../ui";
 import { isItemDone, useDayItems } from "../day/useDayItems";
-import { blockLabel } from "../planner/PlanGrid";
+import { timerLabel } from "../planner/PlanGrid";
 import { useRoom, type RoomTask } from "./Room";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -51,7 +51,7 @@ export function RoomTaskPicker() {
       }
       const b = it.block;
       const course = courses.find((c) => c.id === b.course_id);
-      const name = blockLabel(
+      const label = timerLabel(
         b,
         course,
         chapters.find((c) => c.id === b.chapter_id),
@@ -63,8 +63,7 @@ export function RoomTaskPicker() {
         courseId: b.kind === "custom" ? null : (b.course_id ?? null),
         chapterId: b.chapter_id ?? null,
         lessonId: b.lesson_id ?? null,
-        label:
-          (course && b.kind !== "custom" ? `${course.name} · ` : "") + (b.kind === "review" ? "Review: " : "") + name,
+        label,
       };
     });
   const plannedIds = new Set(planned.map((p) => p.itemId));

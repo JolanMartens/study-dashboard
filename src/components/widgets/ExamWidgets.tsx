@@ -26,7 +26,7 @@ import type { Chapter, Exam, Lesson, Profile, SessionLink, Widget, WidgetConfigs
 import { Field } from "../ui";
 import { Icon } from "../Icon";
 import { isItemDone, useDayItems, type DayItem } from "../day/useDayItems";
-import { blockLabel } from "../planner/PlanGrid";
+import { blockLabel, timerLabel } from "../planner/PlanGrid";
 import { useWidgetConfig } from "./FocusWidgets";
 import { PlayButton } from "../focus/PlayButton";
 import { dateLocale, t, tx } from "@/lib/i18n";
@@ -90,6 +90,8 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
   const courseId = item.kind === "block" ? item.block.course_id : item.task.course_id;
   const course = courses.find((c) => c.id === courseId);
   let label: React.ReactNode;
+  // A block for the whole course already shows the course's name.
+  let showCourse = !!course;
   // The same play button as in My Day: start the timer for this, and the time counts for its chapter or lesson.
   let link: SessionLink | null = null;
   if (item.kind === "task") {
@@ -103,16 +105,14 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
     const b = item.block;
     const chapter = chapters.find((c) => c.id === b.chapter_id);
     const lesson = lessons.find((l) => l.id === b.lesson_id);
+    showCourse = !!course && b.kind !== "custom" && blockLabel(b, course, chapter, lesson) !== course.name;
     if (b.kind !== "sport")
       link = {
         itemId: b.id,
         courseId: b.kind === "custom" ? null : (b.course_id ?? null),
         chapterId: b.chapter_id ?? null,
         lessonId: b.lesson_id ?? null,
-        label:
-          (course && b.kind !== "custom" ? `${course.name} · ` : "") +
-          (b.kind === "review" ? "Review: " : "") +
-          blockLabel(b, course, chapter, lesson),
+        label: timerLabel(b, course, chapter, lesson),
       };
     label = (
       <>
@@ -142,7 +142,7 @@ function PlanItem({ item, canStart }: { item: DayItem; canStart: boolean }) {
       </button>
       <div className={`min-w-0 flex-1 ${done ? "text-muted line-through" : ""}`}>
         <div className="truncate">{label}</div>
-        {course && !(item.kind === "block" && item.block.kind === "custom") && (
+        {course && showCourse && (
           <div className="flex items-center gap-1 truncate text-xs text-muted">
             <Icon value={course.icon} size={11} /> {course.name}
           </div>
