@@ -691,11 +691,15 @@ html[data-density="compact"] .card.p-4 {
 }
 .dough-scoop {
   fill: #d49f6b;
-  cursor: pointer;
+  cursor: grab;
+  user-select: none;
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
-.dough-scoop:focus-visible > path:first-child {
+.dough-scoop.dough-held {
+  cursor: grabbing;
+}
+.dough-scoop:focus-visible .dough-body {
   stroke: var(--accent);
   stroke-width: 5;
 }
@@ -703,7 +707,10 @@ html[data-density="compact"] .card.p-4 {
 .dough-chip-falling {
   fill: #331f16;
 }
-.dough-chip-falling {
+.dough-crumb {
+  fill: #d49f6b;
+}
+.dough-falling {
   position: absolute;
   will-change: transform;
 }

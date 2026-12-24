@@ -10,7 +10,7 @@ const RollingDough = dynamic(() => import("./RollingDough").then((m) => m.Rollin
 export function NotFoundPage() {
   const t = useT();
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center overflow-x-clip bg-bg px-5 py-10 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center overflow-clip bg-bg px-5 py-10 text-center">
       <h1 className="sr-only">{t("404: page not found")}</h1>
       <RollingDough label={t("Drop a chocolate chip")} />
       <p className="page-title mt-8 text-2xl font-bold sm:text-3xl">{t("Oops, this page got eaten.")}</p>
