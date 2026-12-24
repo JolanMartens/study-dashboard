@@ -382,6 +382,8 @@ export interface Session {
   lesson_id?: string | null;
   /** Added by hand afterwards ("Add time" in My Day): the day is right, the hour in ended_at isn't. */
   added?: boolean;
+  /** The rest of a session that ran past midnight: its first part is on an earlier day. */
+  continued?: boolean;
   sort: number;
 }
 

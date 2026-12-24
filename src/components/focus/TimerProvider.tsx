@@ -5,6 +5,7 @@ import { useData } from "@/lib/data";
 import type { SessionLink, WidgetConfigs } from "@/lib/types";
 import { useSaveSession } from "./SessionReview";
 import { todayISO } from "@/lib/dates";
+import { addStretch, type DayTime } from "@/lib/dayTime";
 import { LIVE_MAX_MS } from "@/lib/presence";
 import { onSharedChange, readShared } from "@/lib/tabStore";
 import { t } from "@/lib/i18n";
@@ -30,6 +31,10 @@ export interface TimerState {
   len?: number;
   /** Ms of the current focus block already saved (you switched to something else halfway). */
   saved?: number;
+  /** The days the unsaved time was studied on, up to the last pause. */
+  days?: DayTime[];
+  /** When you last switched halfway (ms): time before that is saved. */
+  cutAt?: number;
   /** Ms already saved for the link, over blocks: the timeline shows this plus what isn't saved yet. */
   linkMs?: number;
   /** On your own break since (ms): the block is paused and a break clock runs. */
@@ -66,6 +71,8 @@ interface StopwatchState {
   startedAt: number | null; // running when set
   acc: number; // ms counted before the last start
   saved?: number; // ms already saved (you switched to something else halfway)
+  days?: DayTime[]; // the days the unsaved time was studied on, up to the last pause
+  cutAt?: number; // when you last switched halfway: time before that is saved
   awayAt?: number | null; // on a break since
 }
 const SW_STORE = "stopwatch-state";
@@ -81,6 +88,16 @@ function blockUnsaved(s: TimerState) {
   const left = s.endsAt ? Math.max(0, s.endsAt - Date.now()) : s.remaining * 1000;
   return Math.max(0, (s.len ?? 0) * 1000 - left - (s.saved ?? 0));
 }
+
+/** The unsaved time's running stretch began here: when it was started, or when you switched halfway. */
+const swSince = (s: StopwatchState) => Math.max(s.startedAt ?? 0, s.cutAt ?? 0);
+const blockSince = (s: TimerState) => Math.max((s.endsAt ?? 0) - s.remaining * 1000, s.cutAt ?? 0);
+/** The unsaved time per day, up to now. */
+const swDays = (s: StopwatchState) => (s.startedAt ? addStretch(s.days, swSince(s), Date.now()) : s.days);
+const blockDays = (s: TimerState) =>
+  s.endsAt ? addStretch(s.days, blockSince(s), Math.min(Date.now(), s.endsAt)) : s.days;
+/** For friends: only how much per day. */
+const liveDays = (days?: DayTime[]) => ({ days: (days ?? []).map(({ date, ms }) => ({ date, ms })) });
 
 interface StopwatchApi {
   elapsed: number; // seconds
@@ -250,14 +267,25 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       s.phase !== "focus" || !s.startedAt
         ? null
         : s.endsAt
-          ? { ms: -(s.saved ?? 0), since: s.endsAt - len, until: s.endsAt }
-          : { ms: len - s.remaining * 1000 - (s.saved ?? 0), since: null, until: null },
+          ? {
+              ms: len - (s.endsAt - blockSince(s)) - (s.saved ?? 0),
+              since: blockSince(s),
+              until: s.endsAt,
+              ...(s.days && liveDays(s.days)),
+            }
+          : {
+              ms: len - s.remaining * 1000 - (s.saved ?? 0),
+              since: null,
+              until: null,
+              ...(s.days && liveDays(s.days)),
+            },
     );
   }, [state, setLive]);
   useEffect(() => {
     setLive("stopwatch", {
-      ms: sw.acc - (sw.saved ?? 0),
-      since: sw.startedAt,
+      ms: sw.acc + (sw.startedAt ? swSince(sw) - sw.startedAt : 0) - (sw.saved ?? 0),
+      ...(sw.days && liveDays(sw.days)),
+      since: sw.startedAt && swSince(sw),
       until: sw.startedAt && sw.startedAt + LIVE_MAX_MS,
     });
   }, [sw, setLive]);
@@ -270,7 +298,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       if (s.phase === "focus") {
         const ms = blockUnsaved(s);
         if (ms >= 60000)
-          saveSession(Math.round(ms / 60000), s.courseId, "pomodoro", s.link, `focus:${s.startedAt}:${s.saved ?? 0}`);
+          saveSession(
+            Math.round(ms / 60000),
+            s.courseId,
+            "pomodoro",
+            s.link,
+            blockDays(s),
+            `focus:${s.startedAt}:${s.saved ?? 0}`,
+          );
         setStudying(null);
         const round = completed ? s.round + 1 : s.round;
         const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
@@ -282,6 +317,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           round,
           startedAt: null,
           saved: 0,
+          days: undefined,
+          cutAt: undefined,
           linkMs: (s.linkMs ?? 0) + ms,
           awayAt: null,
         };
@@ -293,6 +330,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         remaining: minutesFor("focus") * 60,
         startedAt: null,
         saved: 0,
+        days: undefined,
+        cutAt: undefined,
       };
     },
     [saveSession, setStudying, minutesFor, settings.rounds],
@@ -349,7 +388,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         endsAt,
         startedAt: s.phase === "focus" ? (s.startedAt ?? Date.now()) : null,
         // A fresh block starts at its full length.
-        ...(s.startedAt ? {} : { len: s.remaining, saved: 0 }),
+        ...(s.startedAt ? {} : { len: s.remaining, saved: 0, days: undefined, cutAt: undefined }),
         awayAt: null,
       };
     });
@@ -363,6 +402,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         ? {
             ...s,
             endsAt: null,
+            days: blockDays(s),
             remaining: Math.max(0, Math.round((s.endsAt - Date.now()) / 1000)),
           }
         : s,
@@ -394,7 +434,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const swPause = useCallback(() => {
     const s = swRef.current;
     if (!s.startedAt) return;
-    setSw({ ...s, startedAt: null, acc: s.acc + (Date.now() - s.startedAt) });
+    setSw({ ...s, startedAt: null, acc: s.acc + (Date.now() - s.startedAt), days: swDays(s) });
     setStudying(null);
   }, [setStudying]);
   const swFinish = useCallback(() => {
@@ -406,6 +446,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         stateRef.current.courseId,
         "stopwatch",
         stateRef.current.link,
+        swDays(s),
         `stopwatch:${s.startedAt}:${s.acc}:${s.saved ?? 0}`,
       );
     setSw({ startedAt: null, acc: 0 });
@@ -433,6 +474,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       startedAt: null,
       link: null,
       saved: 0,
+      days: undefined,
+      cutAt: undefined,
       linkMs: 0,
       awayAt: null,
     }));
@@ -499,6 +542,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           startedAt: t,
           len: minutesFor("focus") * 60,
           saved: 0,
+          days: undefined,
+          cutAt: undefined,
           linkMs: 0,
           awayAt: null,
           courseId: link.courseId,
@@ -561,11 +606,15 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     const s = stateRef.current;
     const ms = unsaved();
     const cut = drop || ms >= 60000;
-    if (ms >= 60000) saveSession(Math.round(ms / 60000), s.courseId, mode, s.link);
-    if (cut && mode === "stopwatch") setSw((x) => ({ ...x, saved: (x.saved ?? 0) + ms }));
+    if (ms >= 60000) {
+      const days = mode === "stopwatch" ? swDays(swRef.current) : blockDays(s);
+      saveSession(Math.round(ms / 60000), s.courseId, mode, s.link, days);
+    }
+    const cutAt = Date.now();
+    if (cut && mode === "stopwatch") setSw((x) => ({ ...x, saved: (x.saved ?? 0) + ms, days: undefined, cutAt }));
     setState((x) => ({
       ...x,
-      ...(cut && mode === "pomodoro" ? { saved: (x.saved ?? 0) + ms } : {}),
+      ...(cut && mode === "pomodoro" ? { saved: (x.saved ?? 0) + ms, days: undefined, cutAt } : {}),
       link: next,
       linkMs,
       courseId: next ? next.courseId : x.courseId,

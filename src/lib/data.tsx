@@ -12,6 +12,7 @@ import {
   type WriteOp,
 } from "./backend";
 
+import { splitMinutes, type DayTime } from "./dayTime";
 import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
 import { NEXT_CHAPTER_STATUS } from "./constants";
 import { suggestCourseLook } from "./courseIcon";
@@ -135,8 +136,17 @@ interface DataApi extends State {
   signOut: () => Promise<void>;
   /** Changes a task's status; finishing a recurring task creates the next one. */
   setTaskStatus: (task: Task, status: Task["status"]) => void;
-  /** Saves study time. `efficiency` is your own 0-100 rating, if you gave one. */
-  addSession: (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => void;
+  /**
+   * Saves study time, on the days it was studied: one session per day when it ran past midnight. `efficiency` is
+   * your own 0-100 rating, if you gave one.
+   */
+  addSession: (
+    minutes: number,
+    courseId: string | null,
+    efficiency?: number | null,
+    link?: SessionLink | null,
+    when?: { days?: DayTime[]; endedAt: number },
+  ) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   /** since: when you started (counting earlier stretches of a paused timer); default now. */
   setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
@@ -1005,17 +1015,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addSession = useCallback(
-    (minutes: number, courseId: string | null, efficiency?: number | null, link?: SessionLink | null) => {
-      if (minutes <= 0) return;
-      insert("sessions", {
-        course_id: courseId,
-        ...(link?.chapterId && { chapter_id: link.chapterId }),
-        ...(link?.lessonId && { lesson_id: link.lessonId }),
-        minutes: Math.round(minutes),
-        date: todayISO(),
-        ended_at: new Date().toISOString(),
-        ...(efficiency != null && { efficiency: Math.round(Math.max(0, Math.min(100, efficiency))) }),
-      });
+    (
+      minutes: number,
+      courseId: string | null,
+      efficiency?: number | null,
+      link?: SessionLink | null,
+      when?: { days?: DayTime[]; endedAt: number },
+    ) => {
+      splitMinutes(minutes, when?.days, when?.endedAt ?? Date.now()).forEach((part, i) =>
+        insert("sessions", {
+          course_id: courseId,
+          ...(link?.chapterId && { chapter_id: link.chapterId }),
+          ...(link?.lessonId && { lesson_id: link.lessonId }),
+          minutes: part.minutes,
+          date: part.date,
+          ended_at: new Date(part.end).toISOString(),
+          ...(i > 0 && { continued: true }),
+          ...(efficiency != null && { efficiency: Math.round(Math.max(0, Math.min(100, efficiency))) }),
+        }),
+      );
     },
     [insert],
   );

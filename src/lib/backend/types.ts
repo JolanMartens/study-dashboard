@@ -99,6 +99,8 @@ export interface LiveTime {
   ms: number;
   since: number | null;
   until: number | null;
+  /** The days `ms` was studied on. Older versions of the app don't send it. */
+  days?: { date: string; ms: number }[];
 }
 
 /** What friends see about the study room you're in. */

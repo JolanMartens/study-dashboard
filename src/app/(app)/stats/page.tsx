@@ -115,7 +115,7 @@ export default function StatsPage() {
             <StatTile
               label={t("Study days")}
               value={String(studyDays)}
-              sub={t("{length} focus sessions", { length: filtered.length })}
+              sub={t("{length} focus sessions", { length: filtered.filter((s) => !s.continued).length })}
             />
             <StatTile label={t("Per study day")} value={studyDays ? formatMinutes(total / studyDays) : "–"} />
             <StatTile

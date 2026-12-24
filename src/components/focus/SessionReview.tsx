@@ -5,6 +5,8 @@ import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { SessionLink } from "@/lib/types";
+import { splitMinutes, type DayTime } from "@/lib/dayTime";
+import { shortDate, todayISO } from "@/lib/dates";
 import { onSharedChange, readShared, writeShared } from "@/lib/tabStore";
 import { dateLocale, t, tx } from "@/lib/i18n";
 
@@ -21,6 +23,8 @@ interface Pending {
   courseId: string | null;
   source: Source;
   endedAt: string;
+  /** The days it was studied on, so a session past midnight counts for both. */
+  days?: DayTime[];
   /** The planned chapter or lesson the timer was started for (play button in My Day). */
   link?: SessionLink | null;
 }
@@ -29,6 +33,8 @@ type SaveFn = (
   courseId: string | null,
   source: Source,
   link?: SessionLink | null,
+  /** The days the time was studied on. */
+  days?: DayTime[],
   /** Names this piece of time, so two windows that both see it end save it once. */
   key?: string,
 ) => void;
@@ -53,6 +59,10 @@ function readQueue(): Pending[] {
   writeShared(STORE, [...list, ...old]);
   return [...list, ...old];
 }
+/** When you stopped studying: a paused timer can be saved much later. */
+const endOf = (days?: DayTime[]) => days?.at(-1)?.end ?? Date.now();
+/** A waiting session's minutes per day. */
+const partsOf = (p: Pending, minutes: number) => splitMinutes(minutes, p.days, new Date(p.endedAt).getTime());
 const Ctx = createContext<SaveFn | null>(null);
 
 /** Saves study time from a timer: through the review window when it's on, straight away otherwise. */
@@ -89,13 +99,15 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
   useEffect(() => onSharedChange([STORE], () => setQueue(readShared<Pending[]>(STORE, []))), []);
 
   // Waiting in the window still counts on the leaderboard, until you save it (maybe with less time) or throw it away.
-  const waiting = queue.reduce((a, p) => a + p.minutes, 0);
-  useEffect(() => setLive("review", { ms: waiting * 60000, since: null, until: null }), [waiting, setLive]);
+  useEffect(() => {
+    const days = queue.flatMap((p) => partsOf(p, p.minutes).map((d) => ({ date: d.date, ms: d.minutes * 60000 })));
+    setLive("review", { ms: days.reduce((a, d) => a + d.ms, 0), days, since: null, until: null });
+  }, [queue, setLive]);
 
   const save = useCallback<SaveFn>(
-    (minutes, courseId, source, link, key) => {
+    (minutes, courseId, source, link, days, key) => {
       if (minutes < 1 || (key && seenBefore(key))) return;
-      if (!reviewRef.current) return addSession(minutes, courseId, null, link);
+      if (!reviewRef.current) return addSession(minutes, courseId, null, link, { days, endedAt: endOf(days) });
       change((q) => [
         ...q,
         {
@@ -103,7 +115,8 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
           minutes: Math.round(minutes),
           courseId,
           source,
-          endedAt: new Date().toISOString(),
+          endedAt: new Date(endOf(days)).toISOString(),
+          days,
           link: link ?? null,
         },
       ]);
@@ -124,7 +137,8 @@ export function SessionReviewProvider({ children }: { children: React.ReactNode 
           rate={profile?.session_efficiency !== false}
           left={queue.length - 1}
           onSave={(minutes, courseId, efficiency) => {
-            if (minutes >= 1) addSession(minutes, courseId, efficiency, current.link);
+            const when = { days: current.days, endedAt: new Date(current.endedAt).getTime() };
+            if (minutes >= 1) addSession(minutes, courseId, efficiency, current.link, when);
             done(current.id);
           }}
           onDiscard={() => done(current.id)}
@@ -169,6 +183,9 @@ function ReviewDialog({
   const what =
     pending.source === "stopwatch" ? t("Stopwatch") : pending.source === "room" ? t("Study room") : t("Focus block");
   const ended = new Date(pending.endedAt).toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
+  // Studied past midnight, or saved on a later day: show which day gets what.
+  const parts = partsOf(pending, minutes);
+  const showDays = parts.length > 1 || (parts.length === 1 && parts[0].date !== todayISO());
   const word = eff != null ? efficiencyWord(eff) : null;
 
   return (
@@ -243,6 +260,14 @@ function ReviewDialog({
             </button>
           ))}
         </div>
+
+        {showDays && (
+          <p className="mb-4 text-sm text-muted" aria-live="polite">
+            {t("Counts for {days}", {
+              days: parts.map((p) => `${shortDate(p.date)}: ${formatMinutes(p.minutes)}`).join(" · "),
+            })}
+          </p>
+        )}
 
         {pending.link ? (
           <div className="mb-4 flex items-center gap-2 text-sm">

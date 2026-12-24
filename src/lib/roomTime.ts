@@ -1,4 +1,5 @@
 import type { StudyRoom } from "./backend";
+import { addStretch, type DayTime } from "./dayTime";
 
 /**
  * Your unsaved time in a study room. There's one of these per browser, shared by all its windows: each change of the
@@ -8,6 +9,8 @@ export interface RoomTime {
   code: string;
   /** Collected, not saved yet. */
   ms: number;
+  /** The days `ms` was studied on. */
+  days?: DayTime[];
   /** Counting since (null: paused, on a break, or on your own break). */
   since: number | null;
   /** Already saved for what you're working on (the timeline shows this plus the time above). */
@@ -35,7 +38,12 @@ export const isCounting = (r: Pick<Run, "phase" | "ends_at">) =>
 export function countUpTo(s: RoomTime, end: number): RoomTime {
   if (s.since === null) return s;
   const to = s.phase === "focus" && s.ends_at !== null ? Math.min(end, s.ends_at) : end;
-  return { ...s, ms: s.ms + Math.max(0, to - s.since), since: Math.max(s.since, to) };
+  return {
+    ...s,
+    ms: s.ms + Math.max(0, to - s.since),
+    days: addStretch(s.days, s.since, to),
+    since: Math.max(s.since, to),
+  };
 }
 
 /** When the run in `s` ended, now that the room says `r`. */

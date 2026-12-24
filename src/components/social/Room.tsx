@@ -138,6 +138,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     (v: RoomTime) =>
       setLive("room", {
         ms: v.ms,
+        ...(v.days && { days: v.days.map(({ date, ms }) => ({ date, ms })) }),
         since: v.since,
         until: v.since && (v.phase === "focus" ? v.ends_at : v.since + LIVE_MAX_MS),
       }),
@@ -176,8 +177,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const saveTime = useCallback(
     (v: RoomTime): RoomTime => {
       const tk = readTask();
-      if (v.ms >= 60000) saveSession(Math.round(v.ms / 60000), tk?.courseId ?? null, "room", tk ?? undefined);
-      return { ...v, ms: 0, taskMs: v.taskMs + v.ms };
+      if (v.ms >= 60000) saveSession(Math.round(v.ms / 60000), tk?.courseId ?? null, "room", tk, v.days);
+      return { ...v, ms: 0, days: undefined, taskMs: v.taskMs + v.ms };
     },
     [saveSession],
   );
@@ -195,7 +196,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       if (!v) return putTime(enterRoom(code, r, isAway(code), n));
       const { next, save } = followRoom(v, r, isAway(code), n);
       // Kept before saving, so another window that gets the same news finds it done.
-      putTime(save ? { ...next, ms: 0, taskMs: next.taskMs + next.ms } : next);
+      putTime(save ? { ...next, ms: 0, days: undefined, taskMs: next.taskMs + next.ms } : next);
       if (save) saveTime(next);
     },
     [putTime, saveTime],

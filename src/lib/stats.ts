@@ -159,6 +159,21 @@ export function liveMinutes(live: LiveTime[], now = Date.now()) {
   return Math.floor(ms / 60000);
 }
 
+/** The part of `liveMinutes` studied since `from` (a midnight). */
+function liveMinutesSince(live: LiveTime[], from: Date, now: number) {
+  const start = from.getTime();
+  const date = todayISO(from);
+  const ms = live.reduce((a, l) => {
+    const to = Math.min(now, l.until ?? now);
+    const all = l.ms + (l.since ? Math.max(0, to - l.since) : 0);
+    const collected = l.days ? l.days.reduce((b, d) => b + (d.date >= date ? d.ms : 0), 0) : l.ms;
+    const running = l.since ? Math.max(0, to - Math.max(l.since, start)) : 0;
+    // Never more than there is, or than fits between then and now.
+    return a + Math.max(0, Math.min(all, collected + running, now - start));
+  }, 0);
+  return Math.floor(ms / 60000);
+}
+
 /** Someone's numbers with the time they're studying right now on top (for the leaderboard). */
 export function withLiveTime<T extends { weekMinutes: number; todayMinutes: number }>(
   p: T & Partial<Pick<PublicProfile, "live" | "studying">>,
@@ -167,6 +182,12 @@ export function withLiveTime<T extends { weekMinutes: number; todayMinutes: numb
   // An older version of the app doesn't share its unsaved time, but its own timer says since when it runs.
   const s = p.studying;
   const live = p.live ?? (s ? [{ ms: 0, since: new Date(s.since).getTime(), until: new Date(s.until).getTime() }] : []);
-  const mins = liveMinutes(live, now);
-  return mins ? { ...p, weekMinutes: p.weekMinutes + mins, todayMinutes: p.todayMinutes + mins } : p;
+  if (!liveMinutes(live, now)) return p;
+  const at = new Date(now);
+  const midnight = new Date(at.getFullYear(), at.getMonth(), at.getDate());
+  return {
+    ...p,
+    weekMinutes: p.weekMinutes + liveMinutesSince(live, weekStart(at), now),
+    todayMinutes: p.todayMinutes + liveMinutesSince(live, midnight, now),
+  };
 }

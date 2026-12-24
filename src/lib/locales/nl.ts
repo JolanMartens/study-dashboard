@@ -340,6 +340,7 @@ export const NL: Record<string, string> = {
   Countdown: "Aftelling",
   "Counting up. Press Stop when you're done: everyone's time is saved.":
     "Aan het optellen. Druk op Stop als je klaar bent: ieders tijd wordt opgeslagen.",
+  "Counts for {days}": "Telt voor {days}",
   "Counts up": "Telt op",
   "Counts up until someone presses Stop. Everyone's time is saved then.":
     "Telt op tot iemand op Stop drukt. Dan wordt ieders tijd opgeslagen.",
