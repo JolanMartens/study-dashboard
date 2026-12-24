@@ -14,7 +14,9 @@ export function NotFoundPage() {
       <h1 className="sr-only">{t("404: page not found")}</h1>
       <RollingDough label={t("Drop a chocolate chip")} />
       <p className="page-title mt-8 text-2xl font-bold sm:text-3xl">{t("Oops, this page got eaten.")}</p>
-      <p className="mt-2 max-w-md text-balance text-muted">{t("The link is half-baked, or the page isn't here anymore.")}</p>
+      <p className="mt-2 max-w-md text-balance text-muted">
+        {t("The link is half-baked, or the page isn't here anymore.")}
+      </p>
       <Link href="/" className="btn btn-primary mt-6">
         {t("Back to studydough")}
       </Link>
