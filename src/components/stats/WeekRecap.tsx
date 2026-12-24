@@ -341,21 +341,26 @@ export function WeekRecap() {
           )}
         </div>
         <div>
-          <div className="flex h-32 items-end gap-2" role="img" aria-label={t("Study time per day")}>
+          <div className="flex h-36 items-end gap-2" role="img" aria-label={t("Study time per day")}>
             {r.perDay.map((m, i) => (
               <div
                 key={i}
                 className="flex h-full flex-1 flex-col items-center justify-end gap-1"
                 title={`${WD[i]}: ${formatMinutes(m)}`}
               >
-                {i === r.bestDay && <span className="text-[10px] text-muted tabular-nums">{formatMinutes(m)}</span>}
-                <div
-                  className="w-full max-w-10 rounded-t-[4px]"
-                  style={{
-                    height: `${Math.max(m ? 4 : 2, (m / max) * 100)}%`,
-                    background: m ? "var(--accent)" : "var(--line)",
-                  }}
-                />
+                {/* Same height on every day, so the label on the best day doesn't shrink its bar */}
+                <span className="h-4 shrink-0 text-[10px] leading-4 text-muted tabular-nums">
+                  {i === r.bestDay && formatMinutes(m)}
+                </span>
+                <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                  <div
+                    className="w-full max-w-10 rounded-t-[4px]"
+                    style={{
+                      height: `${Math.max(m ? 4 : 2, (m / max) * 100)}%`,
+                      background: m ? "var(--accent)" : "var(--line)",
+                    }}
+                  />
+                </div>
                 <span className="text-[11px] text-muted">{WD[i]}</span>
               </div>
             ))}
