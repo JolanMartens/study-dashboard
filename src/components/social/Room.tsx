@@ -67,8 +67,9 @@ interface RoomApi extends TaskFlow {
   canSetPublic: boolean;
   setPublic: (on: boolean) => void;
   create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free", isPublic?: boolean) => Promise<void>;
+  /** Only when you're in no room: you leave yours first, so its time is always saved by you and never halfway. */
   join: (code: string) => Promise<boolean>;
-  /** Joins a friend's public room (and leaves yours). False if it's closed or private by now. */
+  /** Joins a friend's public room. False if it's closed or private by now. */
   joinPublic: (code: string) => Promise<boolean>;
   leave: () => Promise<void>;
   start: () => void;
@@ -396,7 +397,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       setProfile({ room_code: c });
     },
     async join(raw) {
-      if (!user) return false;
+      if (!user || code) return false;
       const c = raw.trim().toUpperCase();
       try {
         await getBackend().setRoomMember(c, user.uid, {
@@ -413,12 +414,12 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       return true;
     },
     async joinPublic(c) {
+      if (code) return false;
       // A friend whose page is asleep can still show the button after the room went private or closed.
       const fresh = await getBackend()
         .getRoom(c)
         .catch(() => null);
       if (!fresh || !isPublicRoom(fresh)) return false;
-      if (code) await api.leave();
       return api.join(c);
     },
     async leave() {

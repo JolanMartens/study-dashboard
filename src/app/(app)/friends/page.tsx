@@ -145,7 +145,7 @@ export default function FriendsPage() {
   const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks, live } = useData();
   const { room, code: myRoom, joinPublic } = useRoom();
   const [joining, setJoining] = useState(false);
-  const [joinMsg, setJoinMsg] = useState<string | null>(null);
+  const [joinMsg, setJoinMsg] = useState<{ text: string; inRoom: boolean } | null>(null);
   const [profiles, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -334,15 +334,18 @@ export default function FriendsPage() {
                   <span className="flex-1" />
                   {g.code && g.code !== myRoom && (
                     <button
-                      className="relative shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-fg after:absolute after:-inset-1.5 hover:brightness-110 disabled:opacity-60"
+                      className="relative shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-fg after:absolute after:-inset-1.5 hover:brightness-110 disabled:opacity-60 aria-disabled:bg-hover aria-disabled:text-muted aria-disabled:hover:brightness-100"
                       disabled={joining}
-                      title={t("Join {name}", { name: g.room ?? "" })}
+                      aria-disabled={!!myRoom}
+                      title={myRoom ? t("Leave your room first") : t("Join {name}", { name: g.room ?? "" })}
                       onClick={async () => {
+                        // One room at a time. It stays clickable, so on a phone you also get to know why.
+                        if (myRoom) return setJoinMsg({ text: t("Leave your room first"), inRoom: true });
                         setJoining(true);
                         setJoinMsg(null);
                         const ok = await joinPublic(g.code!);
                         setJoining(false);
-                        if (!ok) setJoinMsg(t("That room is closed or private now."));
+                        if (!ok) setJoinMsg({ text: t("That room is closed or private now."), inRoom: false });
                       }}
                     >
                       {t("Join")}
@@ -373,7 +376,7 @@ export default function FriendsPage() {
               </div>
             ))}
           </div>
-          {joinMsg && <p className="mt-3 text-sm text-muted">{joinMsg}</p>}
+          {joinMsg && (!joinMsg.inRoom || myRoom) && <p className="mt-3 text-sm text-muted">{joinMsg.text}</p>}
         </section>
       )}
 

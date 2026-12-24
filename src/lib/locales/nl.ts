@@ -2003,6 +2003,7 @@ export const NL: Record<string, string> = {
   "Friends only see it when you share your progress (under Add friend).":
     "Vrienden zien dit alleen als je je voortgang deelt (onder Vriend toevoegen).",
   "Join {name}": "Deelnemen aan {name}",
+  "Leave your room first": "Verlaat eerst je ruimte",
   "That room is closed or private now.": "Die ruimte is nu gesloten of privé.",
   "Pick now: it can't change once the room is made.": "Kies nu: het kan niet meer veranderen als de ruimte er is.",
   "Focus mode settings": "Instellingen van de focusmodus",

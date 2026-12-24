@@ -63,14 +63,15 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           <Face p={f} />
           <span className="flex-1">
             <b>{f.name}</b> {t("invited you to")} <b>{f.room!.name}</b>
+            {r.code && <span className="block text-xs text-muted">{t("Leave your room first")}</span>}
           </span>
           <button
-            className="btn btn-primary py-1 text-sm"
-            disabled={busy}
+            className="btn btn-primary py-1 text-sm disabled:opacity-50"
+            disabled={busy || !!r.code}
+            title={r.code ? t("Leave your room first") : undefined}
             onClick={async () => {
               setBusy(true);
               setMsg(null);
-              if (r.code) await r.leave();
               const ok = await r.join(f.room!.code);
               setBusy(false);
               if (!ok) setMsg(t("That room is closed already."));
