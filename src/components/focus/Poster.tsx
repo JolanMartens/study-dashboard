@@ -116,8 +116,11 @@ export function SoloButtons() {
       (free ? stopwatch.discard : reset)();
   };
   return (
-    <div className="flex flex-wrap justify-center gap-3">
-      <Tip label={on ? t("Pause") : started ? t("Resume") : t("Start")}>
+    <div className="flex flex-wrap justify-center gap-3 [@media(hover:none)]:gap-1">
+      <Tip
+        label={on ? t("Pause") : started ? t("Resume") : t("Start")}
+        caption={on ? t("Pause") : started ? t("Resume") : t("Start")}
+      >
         <button
           className={POSTER_BTN_MAIN}
           onClick={toggle}
@@ -127,14 +130,17 @@ export function SoloButtons() {
         </button>
       </Tip>
       {onBreakPhase ? (
-        <Tip label={t("Back to focus")}>
+        <Tip label={t("Back to focus")} caption={t("Skip")}>
           <button className={POSTER_BTN} onClick={skip} aria-label={t("Back to focus")}>
             <SkipForward size={18} />
           </button>
         </Tip>
       ) : (
         <>
-          <Tip label={flow.away ? t("I'm back") : t("Take a break")}>
+          <Tip
+            label={flow.away ? t("I'm back") : t("Take a break")}
+            caption={flow.away ? t("I'm back") : t("My break")}
+          >
             <button
               className={`${POSTER_BTN} ${flow.away ? POSTER_BTN_ON : ""}`}
               onClick={() => flow.setAway(!flow.away)}
@@ -144,12 +150,12 @@ export function SoloButtons() {
               <Coffee size={18} />
             </button>
           </Tip>
-          <Tip label={t("Stop & save")}>
+          <Tip label={t("Stop & save")} caption={t("Save")}>
             <button className={POSTER_BTN} onClick={stop} disabled={!started} aria-label={t("Stop & save")}>
               <Square size={16} />
             </button>
           </Tip>
-          <Tip label={t("Throw this time away")}>
+          <Tip label={t("Throw this time away")} caption={t("Throw away")}>
             <button className={POSTER_BTN} onClick={discard} disabled={!started} aria-label={t("Throw this time away")}>
               <Trash2 size={17} />
             </button>
@@ -229,15 +235,20 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
   );
 }
 
-/** A label that rises above a control while you hover or focus it. `wide` wraps a longer explanation. */
+/**
+ * A label that rises above a control while you hover or focus it. `wide` wraps a longer explanation.
+ * Touch screens have no hover, so there the label stays away and `caption`, a word or two, sits under the control.
+ */
 export function Tip({
   label,
+  caption,
   className = "",
   wide = false,
   align = "center",
   children,
 }: {
   label: string;
+  caption?: string;
   className?: string;
   wide?: boolean;
   align?: "center" | "right";
@@ -245,11 +256,23 @@ export function Tip({
 }) {
   const pos = align === "right" ? "right-0" : "left-1/2 -translate-x-1/2";
   return (
-    <span className={`group/tip relative inline-flex ${className}`}>
+    <span
+      className={`group/tip relative inline-flex ${
+        caption ? "flex-col items-center [@media(hover:none)]:w-15" : ""
+      } ${className}`}
+    >
       {children}
+      {caption && (
+        <span
+          aria-hidden
+          className="mt-1.5 hidden text-center text-[11px] leading-tight font-medium whitespace-nowrap text-(--poster-ink) group-has-[:disabled]/tip:opacity-40 [@media(hover:none)]:block"
+        >
+          {caption}
+        </span>
+      )}
       <span
         role="tooltip"
-        className={`pointer-events-none absolute bottom-full z-20 mb-2 translate-y-1 scale-95 rounded-md bg-black/85 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition duration-150 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 ${pos} ${
+        className={`pointer-events-none absolute bottom-full [@media(hover:none)]:hidden z-20 mb-2 translate-y-1 scale-95 rounded-md bg-black/85 px-2 py-1 text-xs font-medium text-white opacity-0 shadow-lg transition duration-150 group-hover/tip:translate-y-0 group-hover/tip:scale-100 group-hover/tip:opacity-100 group-has-[:focus-visible]/tip:translate-y-0 group-has-[:focus-visible]/tip:scale-100 group-has-[:focus-visible]/tip:opacity-100 ${pos} ${
           wide ? "w-56 text-center leading-snug whitespace-normal" : "whitespace-nowrap"
         }`}
       >

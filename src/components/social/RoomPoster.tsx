@@ -397,8 +397,8 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
   const [look] = useRoomLook();
   const block = !!onBig && look.block;
   return (
-    <div className={`flex ${onBig ? "gap-2" : "gap-3"} ${block ? "" : "justify-center"}`}>
-      <Tip label={r.running ? t("Pause") : t("Start")}>
+    <div className={`flex ${onBig ? "gap-2" : "gap-3"} [@media(hover:none)]:gap-1 ${block ? "" : "justify-center"}`}>
+      <Tip label={r.running ? t("Pause") : t("Start")} caption={r.running ? t("Pause") : t("Start")}>
         <button
           className={POSTER_BTN_MAIN}
           onClick={r.running ? r.pause : r.start}
@@ -411,7 +411,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
           )}
         </button>
       </Tip>
-      <Tip label={r.away ? t("I'm back") : t("My break")}>
+      <Tip label={r.away ? t("I'm back") : t("My break")} caption={r.away ? t("I'm back") : t("My break")}>
         <button
           className={`${POSTER_BTN} ${r.away ? POSTER_BTN_ON : ""}`}
           onClick={() => r.setAway(!r.away)}
@@ -421,7 +421,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
         </button>
       </Tip>
       {free ? (
-        <Tip label={t("End for everyone")}>
+        <Tip label={t("End for everyone")} caption={t("Stop")}>
           <button
             className={POSTER_BTN}
             onClick={stopAll}
@@ -432,14 +432,14 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
           </button>
         </Tip>
       ) : (
-        <Tip label={r.room!.phase === "focus" ? t("Skip to the break") : t("Back to focus")}>
+        <Tip label={r.room!.phase === "focus" ? t("Skip to the break") : t("Back to focus")} caption={t("Skip")}>
           <button className={POSTER_BTN} onClick={r.skip} aria-label={t("Skip")}>
             <SkipForward size={18} />
           </button>
         </Tip>
       )}
       {onBig && (
-        <Tip label={t("Focus mode")} className={block ? "ml-auto" : ""}>
+        <Tip label={t("Focus mode")} caption={t("Focus")} className={block ? "ml-auto" : ""}>
           <button className={POSTER_BTN} onClick={onBig} aria-label={t("Focus mode")}>
             <Maximize2 size={17} />
           </button>
