@@ -5,7 +5,7 @@ import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } 
 import { LIVE_MAX_MS, ONLINE_MS, ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { keepBeating } from "@/lib/beat";
-import { getBackend, type StudyRoom } from "@/lib/backend";
+import { getBackend, isPublicRoom, type StudyRoom } from "@/lib/backend";
 import { useSaveSession } from "@/components/focus/SessionReview";
 import {
   GAP_MS,
@@ -61,8 +61,15 @@ interface RoomApi extends TaskFlow {
   elapsed: number;
   /** Everyone in the room. idle: their page is closed or in the background, but they didn't leave. */
   here: { uid: string; name: string; photoURL: string | null; away: boolean; idle: boolean }[];
-  create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free") => Promise<void>;
+  /** Public: friends get a Join button under "Studying right now". Otherwise they need the code or an invite. */
+  isPublic: boolean;
+  /** Only the person who made the room can switch it. */
+  canSetPublic: boolean;
+  setPublic: (on: boolean) => void;
+  create: (name: string, focus: number, brk: number, mode?: "pomodoro" | "free", isPublic?: boolean) => Promise<void>;
   join: (code: string) => Promise<boolean>;
+  /** Joins a friend's public room (and leaves yours). False if it's closed or private by now. */
+  joinPublic: (code: string) => Promise<boolean>;
   leave: () => Promise<void>;
   start: () => void;
   pause: () => void;
@@ -239,11 +246,12 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     const sig = JSON.stringify([code, myUid, away, myName, myPhoto && myPhoto.length + myPhoto.slice(-40)]);
     return keepBeating("beat-room", sig, () => {
       getBackend()
-        .setRoomMember(code, myUid, {
+        // Only these fields: whether your room is public has to stay as it is.
+        .patchRoomMember(code, myUid, {
           name: myName,
           photoURL: myPhoto,
           seen: Date.now(),
-          ...(away ? { away: true } : {}),
+          away: away || undefined,
         })
         .catch(() => {});
     });
@@ -308,6 +316,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       // Free timer: ends_at is when it read 0:00. Focus: the block started one focus length before it ends.
       since: counting ? (room.phase === "free" ? room.ends_at! : room.ends_at! - room.focus * 60000) : null,
       course: statusCourse,
+      ...(isPublicRoom(room) && { code }),
     });
   }, [code, room, away, statusCourse, setRoomStatus]);
   useEffect(() => () => setRoomStatus(null), [setRoomStatus]);
@@ -353,7 +362,15 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     mode: free ? "free" : "pomodoro",
     elapsed,
     here,
-    async create(name, focus, brk, mode = "pomodoro") {
+    isPublic: !!room && isPublicRoom(room),
+    canSetPublic: !!room && room.owner === user?.uid,
+    setPublic(on) {
+      if (!code || !user || room?.owner !== user.uid) return;
+      getBackend()
+        .patchRoomMember(code, user.uid, { open: on || undefined })
+        .catch((e) => setError(e.message));
+    },
+    async create(name, focus, brk, mode = "pomodoro", isPublic = false) {
       if (!user) return;
       const c = await getBackend().createRoom({
         owner: user.uid,
@@ -364,7 +381,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         ends_at: null,
         remaining: mode === "free" ? 0 : focus * 60,
         round: 0,
-        members: { [user.uid]: { name: user.name || t("Friend"), photoURL: user.photoURL, seen: Date.now() } },
+        members: {
+          [user.uid]: {
+            name: user.name || t("Friend"),
+            photoURL: user.photoURL,
+            seen: Date.now(),
+            ...(isPublic && { open: true }),
+          },
+        },
         created_at: new Date().toISOString(),
       });
       setError(null);
@@ -387,6 +411,15 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       setLeftCode(null);
       setProfile({ room_code: c });
       return true;
+    },
+    async joinPublic(c) {
+      // A friend whose page is asleep can still show the button after the room went private or closed.
+      const fresh = await getBackend()
+        .getRoom(c)
+        .catch(() => null);
+      if (!fresh || !isPublicRoom(fresh)) return false;
+      if (code) await api.leave();
+      return api.join(c);
     },
     async leave() {
       if (!code || !user) return;

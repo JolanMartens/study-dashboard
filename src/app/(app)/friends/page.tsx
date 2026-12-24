@@ -78,7 +78,7 @@ function activity(
 
 type Status = { text: string; resting: boolean };
 type StudyRow = { f: PublicProfile; course: string | null; resting: boolean; status: Status | null };
-type StudyGroup = { key: string; room: string | null; status: Status | null; people: StudyRow[] };
+type StudyGroup = { key: string; room: string | null; code: string | null; status: Status | null; people: StudyRow[] };
 
 /**
  * Friends studying now, grouped: one group per study room, then everyone on their own timer. A room's time is the
@@ -89,7 +89,7 @@ function studyGroups(list: PublicProfile[], now: number): StudyGroup[] {
     const mins = Math.max(0, Math.floor((now - since) / 60000));
     return mins < 1 ? t("just started") : formatMinutes(mins);
   };
-  const own: StudyGroup = { key: "own", room: null, status: null, people: [] };
+  const own: StudyGroup = { key: "own", room: null, code: null, status: null, people: [] };
   const rooms: StudyGroup[] = [];
   // People whose app is open first: their profile has the room's timer as it is now.
   const sorted = [...list].sort((a, b) => Number(isOnline(b, now)) - Number(isOnline(a, now)));
@@ -111,8 +111,10 @@ function studyGroups(list: PublicProfile[], now: number): StudyGroup[] {
           : { text: time(r.since), resting: false };
     // Two rooms can have the same name: a timer that started at another moment is another room.
     const key = isOnline(f, now) && r.since !== null ? `${r.name}|${r.since}` : null;
-    let g = rooms.find((x) => (key ? x.key === key : x.room === r.name));
-    if (!g) rooms.push((g = { key: key ?? r.name, room: r.name, status, people: [] }));
+    const code = r.code ?? null;
+    let g = rooms.find((x) => (x.code && code ? x.code === code : key ? x.key === key : x.room === r.name));
+    // The first one is online if anyone is, so a sleeping page can't keep a room public that isn't anymore.
+    if (!g) rooms.push((g = { key: key ?? r.name, room: r.name, code, status, people: [] }));
     g.status ??= status;
     g.people.push({
       f,
@@ -141,7 +143,9 @@ function StatusPill({ status }: { status: Status }) {
 
 export default function FriendsPage() {
   const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks, live } = useData();
-  const { room } = useRoom();
+  const { room, code: myRoom, joinPublic } = useRoom();
+  const [joining, setJoining] = useState(false);
+  const [joinMsg, setJoinMsg] = useState<string | null>(null);
   const [profiles, setFriends] = useState<PublicProfile[]>([]);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
@@ -322,12 +326,28 @@ export default function FriendsPage() {
           <h2 className="mb-3 font-semibold">{t("Studying right now")}</h2>
           <div className="flex flex-col gap-4">
             {studyGroups(studyingNow, now).map((g) => (
-              <div key={g.key}>
+              <div key={`${g.key}|${g.code ?? ""}`}>
                 <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted">
                   {g.room ? <Users size={12} /> : <Timer size={12} />}
                   <span className="truncate">{g.room ?? t("On their own timer")}</span>
                   <span className="shrink-0 tabular-nums">· {g.people.length}</span>
                   <span className="flex-1" />
+                  {g.code && g.code !== myRoom && (
+                    <button
+                      className="relative shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs font-medium text-accent-fg after:absolute after:-inset-1.5 hover:brightness-110 disabled:opacity-60"
+                      disabled={joining}
+                      title={t("Join {name}", { name: g.room ?? "" })}
+                      onClick={async () => {
+                        setJoining(true);
+                        setJoinMsg(null);
+                        const ok = await joinPublic(g.code!);
+                        setJoining(false);
+                        if (!ok) setJoinMsg(t("That room is closed or private now."));
+                      }}
+                    >
+                      {t("Join")}
+                    </button>
+                  )}
                   {g.status && <StatusPill status={g.status} />}
                 </div>
                 <div className="divide-y divide-line rounded-lg border border-line">
@@ -353,6 +373,7 @@ export default function FriendsPage() {
               </div>
             ))}
           </div>
+          {joinMsg && <p className="mt-3 text-sm text-muted">{joinMsg}</p>}
         </section>
       )}
 

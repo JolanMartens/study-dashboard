@@ -11,6 +11,7 @@ export function getBackend(): Backend {
   return backend;
 }
 
+export { isPublicRoom } from "./types";
 export type {
   AppUser,
   Backend,

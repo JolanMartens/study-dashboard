@@ -732,6 +732,13 @@ export function createDemoBackend(): Backend {
       all[code] = { ...r, members };
       writeRooms(all);
     },
+    async patchRoomMember(code, uid, patch) {
+      const all = readRooms();
+      const r = all[code];
+      if (!r) throw new Error("Room not found");
+      all[code] = { ...r, members: { ...r.members, [uid]: { ...r.members[uid], ...patch } } };
+      writeRooms(all);
+    },
     async advanceRoom(code, expectedEndsAt, patch) {
       const all = readRooms();
       if (all[code]?.ends_at !== expectedEndsAt) return;

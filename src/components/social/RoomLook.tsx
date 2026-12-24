@@ -193,6 +193,58 @@ function Lengths() {
   );
 }
 
+/** A tiny switch with its state in words, as high as the timer label next to it. */
+export function PublicSwitch({
+  on,
+  onChange,
+  disabled = false,
+  title,
+}: {
+  on: boolean;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+  title?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={t("Public room")}
+      title={title}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className="flex shrink-0 items-center gap-1.5 rounded-md bg-hover px-2 py-0.5 text-xs font-medium text-muted enabled:hover:text-text disabled:cursor-default"
+    >
+      <span
+        className={`relative h-3 w-5 rounded-full transition-colors ${disabled ? "opacity-60" : ""}`}
+        style={{ background: on ? "var(--accent)" : "color-mix(in srgb, var(--muted) 45%, transparent)" }}
+      >
+        <span
+          className={`absolute top-0.5 left-0.5 h-2 w-2 rounded-full bg-surface transition-transform ${on ? "translate-x-2" : ""}`}
+        />
+      </span>
+      {on ? t("Public") : t("Private")}
+    </button>
+  );
+}
+
+/** Private or public, in the room itself. Everyone sees it; only the person who made the room can switch it. */
+export function RoomPrivacy() {
+  const r = useRoom();
+  const what = r.isPublic
+    ? t("Public: friends can join from Studying right now")
+    : t("Private: friends need the code or an invite");
+  return (
+    <PublicSwitch
+      on={r.isPublic}
+      onChange={r.setPublic}
+      disabled={!r.canSetPublic}
+      title={r.canSetPublic ? what : `${what}. ${t("Only the person who made the room can change this.")}`}
+    />
+  );
+}
+
 /** What the room's timer is: picked when the room was made, so it's only shown. */
 export function RoomMode() {
   const r = useRoom();

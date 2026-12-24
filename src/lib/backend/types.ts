@@ -115,6 +115,8 @@ export interface RoomStatus {
   since: number | null;
   /** The course you're working on in the room, if any. */
   course: string | null;
+  /** Only while the room is public: its code, so friends get a Join button. */
+  code?: string;
 }
 
 /** A study room: friends share one focus timer (Friends tab). Lives at rooms/{code}. */
@@ -146,7 +148,15 @@ export interface RoomMember {
   seen: number;
   /** On a personal break: the room's timer keeps going, but this person's time isn't counted. */
   away?: boolean;
+  /**
+   * On the owner only: the room is public (see isPublicRoom). It's kept here and not on the room itself, so it needs
+   * no new database rules; without it (every older room) the room is private.
+   */
+  open?: boolean;
 }
+
+/** Friends of the people in a public room can join it without a code. */
+export const isPublicRoom = (room: StudyRoom) => !!room.members[room.owner]?.open;
 
 export type Row = { id: string } & Record<string, unknown>;
 
@@ -199,6 +209,8 @@ export interface Backend {
   updateRoom(code: string, patch: Partial<Omit<StudyRoom, "members" | "owner" | "created_at">>): Promise<void>;
   /** Adds, refreshes or (with null) removes one member. */
   setRoomMember(code: string, uid: string, member: RoomMember | null): Promise<void>;
+  /** Changes only these fields of someone in the room; undefined removes a field. */
+  patchRoomMember(code: string, uid: string, patch: Partial<RoomMember>): Promise<void>;
   /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
   advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;
   deleteRoom(code: string): Promise<void>;

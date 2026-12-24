@@ -534,6 +534,14 @@ export function createFirebaseBackend(): Backend {
       countWrites("room-here");
       await updateDoc(doc(db, "rooms", code), { [`members.${uid}`]: member ?? deleteField() });
     },
+    async patchRoomMember(code, uid, patch) {
+      countWrites("room-here");
+      const fields = Object.entries(patch).map(([k, v]) => [
+        `members.${uid}.${k}`,
+        v === undefined ? deleteField() : v,
+      ]);
+      await updateDoc(doc(db, "rooms", code), Object.fromEntries(fields));
+    },
     async advanceRoom(code, expectedEndsAt, patch) {
       const ref = doc(db, "rooms", code);
       await runTransaction(db, async (tx) => {

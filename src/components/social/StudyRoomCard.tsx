@@ -5,7 +5,7 @@ import { DoorOpen, Users } from "lucide-react";
 import { useRoom } from "./Room";
 import { PosterHeader, RoomPoster } from "./RoomPoster";
 import { ClassicHeader, RoomClassic } from "./RoomClassic";
-import { NewLookNote, RoomMode, RoomSettingsButton, useRoomLook } from "./RoomLook";
+import { NewLookNote, PublicSwitch, RoomMode, RoomPrivacy, RoomSettingsButton, useRoomLook } from "./RoomLook";
 import { useTimer } from "../focus/TimerProvider";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -34,6 +34,7 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   const [focus, setFocus] = useState(50);
   const [brk, setBrk] = useState(10);
   const [mode, setMode] = useState<"pomodoro" | "free">("pomodoro");
+  const [isPublic, setIsPublic] = useState(false);
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,6 +136,16 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                 </label>
               </div>
             )}
+            <div className="mb-3 flex items-center gap-2 text-xs text-muted">
+              <PublicSwitch on={isPublic} onChange={setIsPublic} />
+              <span className="min-w-0">
+                {!isPublic
+                  ? t("Friends need the code or an invite.")
+                  : sharing
+                    ? t("Friends can join from Studying right now.")
+                    : t("Friends only see it when you share your progress (under Add friend).")}
+              </span>
+            </div>
             <button
               className="btn btn-primary w-full justify-center"
               disabled={busy}
@@ -142,7 +153,14 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
                 setBusy(true);
                 setMsg(null);
                 try {
-                  await r.create(name, Math.min(180, Math.max(1, focus)), Math.min(60, Math.max(1, brk)), mode);
+                  await r.create(
+                    name,
+                    Math.min(180, Math.max(1, focus)),
+                    Math.min(60, Math.max(1, brk)),
+                    mode,
+                    isPublic,
+                  );
+                  setIsPublic(false);
                 } catch (e) {
                   setMsg(e instanceof Error ? e.message : t("Could not create the room."));
                 } finally {
@@ -193,8 +211,12 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           <h2 className="flex min-w-0 items-center gap-2 font-semibold">
             <Users size={16} className="shrink-0" /> <span className="truncate">{r.room.name}</span>
           </h2>
-          <RoomMode />
-          <RoomSettingsButton />
+          {/* Together, so on a phone they move under the name as one line. */}
+          <div className="flex shrink-0 items-center gap-2">
+            <RoomPrivacy />
+            <RoomMode />
+            <RoomSettingsButton />
+          </div>
           {classic ? <ClassicHeader /> : <PosterHeader friends={friends} sharing={sharing} />}
         </div>
         {classic ? (
