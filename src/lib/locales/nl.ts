@@ -2069,4 +2069,8 @@ export const NL: Record<string, string> = {
   "contexts": "contexten",
   "widgets": "widgets",
   "7 days": "7 dagen",
+  "404: page not found": "404: pagina niet gevonden",
+  "Drop a chocolate chip": "Laat een stukje chocolade vallen",
+  "Oops, this page got eaten.": "Oeps, deze pagina is opgegeten.",
+  "The link is half-baked, or the page isn't here anymore.": "De link is halfbakken, of de pagina bestaat niet meer.",
 };

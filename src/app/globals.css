@@ -675,6 +675,43 @@ html[data-density="compact"] .card.p-4 {
   }
 }
 
+/* The 404 page: the 4s in the colors of the wordmark, the scoop in the colors of the logo. */
+.dough-404 {
+  --digit: #2d1b14;
+}
+[data-mode="dark"] .dough-404 {
+  --digit: #f5ead8;
+}
+.dough-digit {
+  fill: var(--digit);
+  fill-rule: evenodd;
+  stroke: var(--digit);
+  stroke-width: 10;
+  stroke-linejoin: round;
+}
+.dough-scoop {
+  fill: #d49f6b;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.dough-scoop:focus-visible > path:first-child {
+  stroke: var(--accent);
+  stroke-width: 5;
+}
+.dough-chip,
+.dough-chip-falling {
+  fill: #331f16;
+}
+.dough-chip-falling {
+  position: absolute;
+  will-change: transform;
+}
+/* Dark chips would disappear against a dark page, so the falling ones are milk chocolate there. */
+[data-mode="dark"] .dough-chip-falling {
+  fill: #8f5b3a;
+}
+
 /* Settings > Find a setting: sections without a match hide, and the "nothing found" note only shows
    when every section is hidden. */
 [data-settings-search] [data-settings-group]:not(:has([data-setting])) {
