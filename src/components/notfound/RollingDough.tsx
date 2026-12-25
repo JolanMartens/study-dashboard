@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { CHIPS, CHIP_CENTER, DOUGH } from "@/components/dough/shapes";
 
 /*
  * The 404 with the cookie-dough scoop as its 0. The scoop drops in, rolls between the two 4s, squishes against them
@@ -12,16 +13,6 @@ import { useEffect, useRef } from "react";
  * Distances are in the drawing's units, times in seconds. With reduced motion the scoop just sits there.
  */
 
-// Traced from public/brand/mark.png, centered on 0,0.
-const DOUGH =
-  "M-28.1 92.8C-25.9 92.4 -20.3 90.9 -15.7 89.4C-1.2 84.8 2.3 84.8 17.3 89.6C38.6 96.5 49.7 94.5 65.9 81C74 74.3 76.9 73.3 87.3 73.3C117.2 73.2 130.5 43.5 110.1 22.4C104.2 16.4 104.3 16.6 103.8 5.8C102.6 -21.1 92.8 -43.9 74.4 -62.6C10.5 -127.2 -99.6 -85 -103.3 5.5C-103.8 16.5 -103.7 16.3 -109.9 22.7C-130.3 43.8 -117.5 71.9 -86.7 73.2C-75.1 73.7 -73.2 74.4 -65.9 80.8C-53.7 91.4 -41.9 95.2 -28.1 92.8Z";
-const CHIPS = [
-  "M24.3 43.3C46.6 39.7 52 28.1 36.2 17.9C25 10.6 18 11.2 16.7 19.5C16.4 21.4 15.4 25.1 14.5 27.9C10.3 40.4 13.3 45.1 24.3 43.3Z",
-  "M-40.3 3C-35.2 1 -34.6 -3 -38.3 -12.5C-39.6 -15.8 -40.9 -19.7 -41.2 -21C-43.6 -30.7 -50.3 -30.5 -60.2 -20.5C-70.5 -10.2 -71.2 -2.5 -62.1 1.3C-56.4 3.7 -44.5 4.6 -40.3 3Z",
-  "M40.9 -33C45.7 -35 46.1 -41.8 42.2 -52.6C38.1 -63.7 33.5 -66.5 27.6 -61.3C26.1 -60.1 23 -58 20.7 -56.8C11.2 -51.8 8.8 -47.8 12.2 -43.1C17.1 -36.3 34.4 -30.2 40.9 -33Z",
-];
-/** Middle of the first chip, so a falling one spins around itself. */
-const CHIP_CENTER = "translate(-28 -28)";
 /** A 4 in the style of the wordmark's letters, 188 wide and 250 high. */
 const FOUR = "M106 0H152V162H188V196H152V250H116V196H0V164ZM116 162V51L44 162Z";
 

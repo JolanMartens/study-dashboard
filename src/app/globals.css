@@ -721,6 +721,26 @@ html[data-density="compact"] .card.p-4 {
   fill: #8f5b3a;
 }
 
+/* The error page: the scoop that exploded. */
+.dough-boom,
+.dough-mess {
+  fill: #d49f6b;
+}
+.dough-boom g {
+  transform-origin: 0 60px;
+}
+.dough-under,
+.dough-inside {
+  fill: #b98350;
+}
+.dough-splat {
+  pointer-events: auto;
+  cursor:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36'%3E%3Ctext y='28' font-size='28'%3E🧽%3C/text%3E%3C/svg%3E")
+      16 18,
+    pointer;
+}
+
 /* Settings > Find a setting: sections without a match hide, and the "nothing found" note only shows
    when every section is hidden. */
 [data-settings-search] [data-settings-group]:not(:has([data-setting])) {

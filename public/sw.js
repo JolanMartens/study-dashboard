@@ -1,11 +1,54 @@
 /*
- * studydough's service worker. It only does notifications: it shows the morning overview and due-soon
- * reminders that scripts/notify/send.mjs pushes, and opens the app when you tap one. It caches nothing,
- * so the app always loads fresh from the network, exactly like before.
+ * studydough's service worker. It does two things:
+ *   - notifications: it shows the morning overview and due-soon reminders that scripts/notify/send.mjs pushes,
+ *     and opens the app when you tap one;
+ *   - the offline page: it keeps a copy of /offline (src/app/offline/route.ts) and shows it when a page can't
+ *     be loaded because there is no internet.
+ * It keeps nothing else, so the app itself always loads fresh from the network.
  */
 
-self.addEventListener("install", () => self.skipWaiting());
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+const OFFLINE_CACHE = "offline-page";
+const OFFLINE_URL = "/offline";
+const DAY = 24 * 60 * 60 * 1000;
+
+async function saveOfflinePage() {
+  const response = await fetch(OFFLINE_URL, { cache: "no-cache" });
+  if (!response.ok) return;
+  // The time goes with it, to know when to get a newer one
+  const headers = { "content-type": "text/html; charset=utf-8", "x-saved": String(Date.now()) };
+  const cache = await caches.open(OFFLINE_CACHE);
+  await cache.put(OFFLINE_URL, new Response(await response.text(), { headers }));
+}
+
+self.addEventListener("install", (event) => {
+  self.skipWaiting();
+  // Notifications have to work even if this fails
+  event.waitUntil(saveOfflinePage().catch(() => {}));
+});
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    (async () => {
+      // Lets the browser ask for a page while this worker is still starting, so it doesn't make loading slower
+      await self.registration.navigationPreload?.enable().catch(() => {});
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  // Only whole pages. Everything else goes to the network as if this worker wasn't here.
+  if (event.request.mode !== "navigate") return;
+  const page = (async () => (await event.preloadResponse) || fetch(event.request))();
+  event.respondWith(page.catch(async () => (await caches.match(OFFLINE_URL)) || Response.error()));
+  event.waitUntil(
+    page
+      .then(async () => {
+        const saved = await caches.match(OFFLINE_URL);
+        if (Date.now() - Number(saved?.headers.get("x-saved") ?? 0) > DAY) await saveOfflinePage();
+      })
+      .catch(() => {}),
+  );
+});
 
 self.addEventListener("push", (event) => {
   let data = {};
