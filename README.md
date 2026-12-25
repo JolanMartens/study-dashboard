@@ -116,7 +116,7 @@ Try it with **Actions › Notifications › Run workflow** (tick "Only log what 
 
 ### 8. Spotify account in the Spotify widget (optional)
 
-The Spotify widget can use a Spotify link (works for everyone) or **My Spotify account**: log in with Spotify and the widget shows what's playing on any of your devices (phone, desktop app, this browser) and controls it, and it can play in the browser itself (Spotify's Web Playback SDK). It uses Spotify's login for browser apps (PKCE), so there's no secret and no server; the login stays in the browser.
+The Spotify widget can use a Spotify link (works for everyone) or **My Spotify account**: log in with Spotify and the widget shows what's playing on any of your devices (phone, desktop app, this browser) and controls it, and it can play in the browser itself (Spotify's Web Playback SDK). **Compact** in the widget's settings puts it all on one slim row, handy in focus mode. It uses Spotify's login for browser apps (PKCE), so there's no secret and no server; the login stays in the browser.
 
 1. Go to the [Spotify developer dashboard](https://developer.spotify.com/dashboard), log in and click **Create app**. Any name and description.
 2. **Redirect URI:** `https://studydough.vercel.app/spotify-callback` (your own address + `/spotify-callback`). For trying it on your computer, also add `http://127.0.0.1:3000/spotify-callback` and open the app on 127.0.0.1 instead of localhost.

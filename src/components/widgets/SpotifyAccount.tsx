@@ -75,7 +75,8 @@ function useProgress(n: NowPlaying | null) {
 const deviceIcon = (type: string) =>
   type === "Smartphone" ? Smartphone : type === "Computer" ? Laptop : type === "Speaker" ? Speaker : Monitor;
 
-function DevicePicker({ current }: { current: NowPlaying["device"] }) {
+/** Icon only: the device's name is in the tooltip, for the compact widget. */
+function DevicePicker({ current, iconOnly = false }: { current: NowPlaying["device"]; iconOnly?: boolean }) {
   const [devices, setDevices] = useState<SpotifyDevice[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const Icon = deviceIcon(current?.type ?? "");
@@ -85,17 +86,17 @@ function DevicePicker({ current }: { current: NowPlaying["device"] }) {
       width={240}
       trigger={({ toggle }) => (
         <button
-          className="flex max-w-full min-w-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs text-accent hover:bg-hover"
+          className={`flex items-center rounded-full text-xs text-accent hover:bg-hover ${iconOnly ? "h-8 w-8 justify-center" : "max-w-full min-w-0 gap-1.5 px-2 py-1"}`}
           onClick={() => {
             setDevices(null);
             setErr(null);
             spotifyControls.devices().then(setDevices);
             toggle();
           }}
-          title={t("Choose where it plays")}
+          title={iconOnly && current ? `${t("Choose where it plays")} (${current.name})` : t("Choose where it plays")}
         >
-          <Icon size={13} className="shrink-0" />
-          <span className="truncate">{current?.name ?? t("Choose a device")}</span>
+          <Icon size={iconOnly ? 15 : 13} className="shrink-0" />
+          <span className={iconOnly ? "sr-only" : "truncate"}>{current?.name ?? t("Choose a device")}</span>
         </button>
       )}
     >
@@ -148,19 +149,22 @@ function DevicePicker({ current }: { current: NowPlaying["device"] }) {
   );
 }
 
-function Controls({ n, size = 38 }: { n: NowPlaying; size?: number }) {
-  const small = "flex h-9 w-9 items-center justify-center rounded-full hover:bg-hover";
+/** Compact: no shuffle, and closer together. */
+function Controls({ n, size = 38, compact = false }: { n: NowPlaying; size?: number; compact?: boolean }) {
+  const small = `flex shrink-0 items-center justify-center rounded-full hover:bg-hover ${compact ? "h-8 w-8" : "h-9 w-9"}`;
   return (
-    <div className="flex items-center gap-1">
-      <button
-        className={`${small} ${n.shuffle ? "text-accent" : "text-muted"}`}
-        onClick={() => spotifyControls.shuffle(!n.shuffle)}
-        aria-label={t("Shuffle")}
-        title={t("Shuffle")}
-        aria-pressed={n.shuffle}
-      >
-        <Shuffle size={15} />
-      </button>
+    <div className={`flex items-center ${compact ? "gap-0.5" : "gap-1"}`}>
+      {!compact && (
+        <button
+          className={`${small} ${n.shuffle ? "text-accent" : "text-muted"}`}
+          onClick={() => spotifyControls.shuffle(!n.shuffle)}
+          aria-label={t("Shuffle")}
+          title={t("Shuffle")}
+          aria-pressed={n.shuffle}
+        >
+          <Shuffle size={15} />
+        </button>
+      )}
       <button
         className={small}
         onClick={() => spotifyControls.previous()}
@@ -189,8 +193,8 @@ function Controls({ n, size = 38 }: { n: NowPlaying; size?: number }) {
   );
 }
 
-/** The widget itself. */
-export function SpotifyAccountWidget({ title }: { title?: string }) {
+/** The widget itself. Compact is one row: cover, song, buttons, with a thin progress line under it. */
+export function SpotifyAccountWidget({ title, compact = false }: { title?: string; compact?: boolean }) {
   useMarkShown();
   const { loggedIn, now, status, error } = useSpotifyNow();
   const pos = useProgress(now);
@@ -198,13 +202,29 @@ export function SpotifyAccountWidget({ title }: { title?: string }) {
 
   const shell = (children: React.ReactNode) => (
     <div>
-      {title && <div className="px-1 pb-1.5 text-sm font-semibold">{title}</div>}
-      <div className="card p-3">{children}</div>
+      {title && !compact && <div className="px-1 pb-1.5 text-sm font-semibold">{title}</div>}
+      <div className={compact ? "card @container px-3 py-2" : "card p-3"}>{children}</div>
     </div>
   );
 
   if (!SPOTIFY_CLIENT_ID)
     return shell(<p className="text-sm text-muted">{t("Logging in with Spotify isn't set up on this site yet.")}</p>);
+
+  const logIn = () => {
+    setBusy(true);
+    spotifyLogin().catch(() => setBusy(false));
+  };
+
+  if (!loggedIn && compact)
+    return shell(
+      <div className="flex items-center gap-2.5">
+        <Music size={18} className="shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate text-sm font-medium">{title || t("Spotify")}</span>
+        <button className="btn btn-primary shrink-0 text-sm" disabled={busy} onClick={logIn}>
+          {t("Log in with Spotify")}
+        </button>
+      </div>,
+    );
 
   if (!loggedIn)
     return shell(
@@ -213,14 +233,7 @@ export function SpotifyAccountWidget({ title }: { title?: string }) {
         <p className="text-sm text-muted">
           {t("See and control what you're playing on your phone, computer or here.")}
         </p>
-        <button
-          className="btn btn-primary text-sm"
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            spotifyLogin().catch(() => setBusy(false));
-          }}
-        >
+        <button className="btn btn-primary text-sm" disabled={busy} onClick={logIn}>
           {t("Log in with Spotify")}
         </button>
         <p className="text-xs text-muted">{t("Needs Spotify Premium.")}</p>
@@ -252,6 +265,48 @@ export function SpotifyAccountWidget({ title }: { title?: string }) {
         </p>
         {logout}
       </div>,
+    );
+
+  if (compact)
+    return shell(
+      <>
+        <div className="flex items-center gap-2.5">
+          {now?.cover ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={now.cover} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover shadow-sm" />
+          ) : (
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-hover text-accent">
+              <Music size={16} />
+            </div>
+          )}
+          <div className="min-w-0 flex-1 leading-tight">
+            <div className="truncate text-sm font-semibold" title={now?.title}>
+              {now?.title ?? (status === "idle" ? t("Loading…") : t("Nothing playing"))}
+            </div>
+            {now && (
+              <div className="truncate text-xs text-muted" title={now.artist}>
+                {now.artist}
+              </div>
+            )}
+          </div>
+          {now && <Controls n={now} size={34} compact />}
+          {/* In a narrow sidebar the song's name needs the room more than the device picker. */}
+          <div className={now ? "hidden shrink-0 @min-[17rem]:block" : "shrink-0"}>
+            <DevicePicker current={now?.device ?? null} iconOnly />
+          </div>
+        </div>
+        {now && (
+          <ProgressBar
+            pos={pos / 1000}
+            dur={now.duration / 1000}
+            seek={(s) => spotifyControls.seek(s * 1000)}
+            className="mt-2"
+            track="bg-line"
+            fill="bg-accent"
+            slim
+          />
+        )}
+      </>,
     );
 
   if (!now)

@@ -17,6 +17,7 @@ export function ProgressBar({
   className = "",
   track = "bg-black/20",
   fill = "bg-accent-fg",
+  slim = false,
 }: {
   pos: number;
   dur: number;
@@ -24,11 +25,13 @@ export function ProgressBar({
   className?: string;
   track?: string;
   fill?: string;
+  /** Slim: a thin line without the times under it (the area you can click is taller than the line). */
+  slim?: boolean;
 }) {
   return (
     <div className={className}>
       <div
-        className={`relative h-1.5 rounded-full ${track} ${dur ? "cursor-pointer" : ""}`}
+        className={`relative rounded-full ${slim ? "h-1 before:absolute before:inset-x-0 before:-inset-y-1.5" : "h-1.5"} ${track} ${dur ? "cursor-pointer" : ""}`}
         onClick={(e) => {
           if (!dur) return;
           const r = e.currentTarget.getBoundingClientRect();
@@ -51,10 +54,12 @@ export function ProgressBar({
           style={{ width: dur ? `${(pos / dur) * 100}%` : "0%" }}
         />
       </div>
-      <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
-        <span>{dur ? clock(pos) : "–:––"}</span>
-        <span>{dur ? clock(dur) : "–:––"}</span>
-      </div>
+      {!slim && (
+        <div className="mt-0.5 flex justify-between text-[10px] tabular-nums opacity-80">
+          <span>{dur ? clock(pos) : "–:––"}</span>
+          <span>{dur ? clock(dur) : "–:––"}</span>
+        </div>
+      )}
     </div>
   );
 }

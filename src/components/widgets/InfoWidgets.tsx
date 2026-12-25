@@ -1016,7 +1016,7 @@ const SPOTIFY_STYLES: { id: SpotifyStyle; label: string; hint: string; height: n
 export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => void; liveH?: number }) {
   const { widgets } = useData();
   const cfg = widget.config as WidgetConfigs["spotify"];
-  if (cfg.source === "account") return <SpotifyAccountGate title={cfg.title} />;
+  if (cfg.source === "account") return <SpotifyAccountGate title={cfg.title} compact={cfg.compact} />;
   const src = cfg.url ? spotifyEmbed(cfg.url) : null;
   if (!src) {
     return (
@@ -1090,7 +1090,26 @@ export function SpotifyEditor({ widget }: { widget: Widget }) {
     return (
       <div>
         {sourcePicker}
-        <WidgetTitle widget={widget} label={t("Title (optional)")} />
+        <span className="mb-1 block text-xs font-medium text-muted">{t("Style")}</span>
+        <div className="mb-3 grid grid-cols-2 gap-2">
+          {(
+            [
+              [false, t("Standard"), t("Big cover, all the buttons and the time")],
+              [true, t("Compact"), t("Everything on one slim row, handy in focus mode")],
+            ] as const
+          ).map(([compact, label, hint]) => (
+            <button
+              key={label}
+              onClick={() => set({ compact })}
+              aria-pressed={!!cfg.compact === compact}
+              className={`rounded-lg border px-2 py-2 text-left ${!!cfg.compact === compact ? "border-accent bg-hover" : "border-line"}`}
+            >
+              <span className="block text-sm font-medium">{label}</span>
+              <span className="block text-xs text-muted">{hint}</span>
+            </button>
+          ))}
+        </div>
+        {!cfg.compact && <WidgetTitle widget={widget} label={t("Title (optional)")} />}
         <p className="text-xs text-muted">
           {t(
             "Shows the song playing on your Spotify account, on any device (your phone, the Spotify app, this browser), with play/pause, previous, next, shuffle and a device picker. You log in once per device. Spotify only allows people the site owner added to its list, with Premium.",
@@ -1213,7 +1232,7 @@ function PixelField({
 }
 
 /** The account mode, only for people on the list; anyone else sees a short note (and can switch to a link). */
-function SpotifyAccountGate({ title }: { title?: string }) {
+function SpotifyAccountGate({ title, compact }: { title?: string; compact?: boolean }) {
   const { user } = useData();
   const allowed = useSpotifyAllowed(user?.email);
   if (allowed === null) return null;
@@ -1223,5 +1242,5 @@ function SpotifyAccountGate({ title }: { title?: string }) {
         {t("This Spotify widget uses a Spotify account. Open its settings to use a Spotify link instead.")}
       </div>
     );
-  return <SpotifyAccountWidget title={title} />;
+  return <SpotifyAccountWidget title={title} compact={compact} />;
 }

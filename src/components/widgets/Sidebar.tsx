@@ -628,7 +628,10 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const imgAlign = img?.align ?? "center";
   const freeSize = widget.type === "embed" || widget.type === "spotify";
   // In focus mode the players lie over the screen, so their buttons and corner get a strip of their own around it.
-  const lined = isFocusZone(widget.zone) && freeSize;
+  // The compact Spotify account widget is no such player (the site draws it), and it's there to save space.
+  const spotify = widget.type === "spotify" ? (widget.config as WidgetConfigs["spotify"]) : null;
+  const slim = spotify?.source === "account" && !!spotify.compact;
+  const lined = isFocusZone(widget.zone) && freeSize && !slim;
   // An embed draws its own height (exactly what you set); other widgets get it as a minimum.
   const h = fitted || freeSize ? undefined : (size?.h ?? widget.h);
   const w = bar
