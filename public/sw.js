@@ -7,7 +7,8 @@
  * It keeps nothing else, so the app itself always loads fresh from the network.
  */
 
-const OFFLINE_CACHE = "offline-page";
+// Changing this file, like the number here, makes every device get the new offline page right away instead of within a day.
+const OFFLINE_CACHE = "offline-page-2";
 const OFFLINE_URL = "/offline";
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -31,6 +32,8 @@ self.addEventListener("activate", (event) => {
       // Lets the browser ask for a page while this worker is still starting, so it doesn't make loading slower
       await self.registration.navigationPreload?.enable().catch(() => {});
       await self.clients.claim();
+      const old = (await caches.keys()).filter((key) => key.startsWith("offline-page") && key !== OFFLINE_CACHE);
+      await Promise.all(old.map((key) => caches.delete(key)));
     })(),
   );
 });
