@@ -525,6 +525,8 @@ export interface WidgetConfigs {
     style?: "mini" | "compact" | "full" | "bar" | "cover" | "vinyl";
     /** "account": log in with Spotify and control what's playing on any device. Missing: a Spotify link. */
     source?: "link" | "account";
+    /** Account mode, compact: everything on one row, for small places like focus mode. */
+    compact?: boolean;
   };
   todayplan: { title?: string; showTomorrow?: boolean };
   exams: { title?: string; count?: number; /** Room and time under each exam (default on). */ showDetails?: boolean };

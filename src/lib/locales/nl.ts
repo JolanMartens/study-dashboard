@@ -1936,6 +1936,8 @@ export const NL: Record<string, string> = {
     "Inloggen met Spotify is niet gelukt. Probeer opnieuw vanuit de Spotify-widget.",
   "Logging in with Spotify isn't set up on this site yet.": "Inloggen met Spotify is nog niet ingesteld op deze site.",
   "My Spotify account": "Mijn Spotify-account",
+  "Big cover, all the buttons and the time": "Grote cover, alle knoppen en de tijd",
+  "Everything on one slim row, handy in focus mode": "Alles op één smalle rij, handig in de focusmodus",
   "Needs Spotify Premium.": "Vereist Spotify Premium.",
   "Nothing playing": "Er speelt niets",
   "Now playing on Spotify": "Speelt nu op Spotify",
