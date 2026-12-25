@@ -184,7 +184,7 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className={`overflow-visible ${block ? "" : "poster-glow"} ${big ? "w-[min(100%,54vh)] max-w-[460px]" : "w-[200px] max-w-full"}`}
+      className={`overflow-visible ${block ? "" : "poster-glow"} ${big ? "w-[min(100%,54vh)] max-w-[460px] split:w-[min(100%,54vh,100dvh-19rem)]" : "w-[200px] max-w-full"}`}
       role="img"
       aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
     >

@@ -122,7 +122,9 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
       role="dialog"
       aria-label={room ? t("Study room focus mode") : t("Focus mode")}
     >
-      <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-5 p-4 sm:p-6">
+      {/* Side by side it's exactly as tall as the screen: the timer stays put and only the widgets scroll. Stacked
+          (phones, small windows) the whole view scrolls. */}
+      <div className="mx-auto flex min-h-full max-w-6xl flex-col gap-5 p-4 sm:p-6 split:h-full">
         <div className="flex flex-wrap items-center gap-2">
           {room ? (
             <h2 className="flex min-w-0 items-center gap-2 text-lg font-semibold">
@@ -161,12 +163,16 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
           </div>
         </div>
 
-        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-8">
-          <div className="grid lg:sticky lg:top-6 lg:h-[calc(100dvh-7rem)] lg:min-h-[480px]">
+        <div className="grid flex-1 grid-cols-[minmax(0,1fr)] gap-6 split:min-h-0 split:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] split:grid-rows-[minmax(0,1fr)] split:gap-8">
+          <div className="grid">
             <Poster big>{room ? <RoomButtons /> : <SoloButtons />}</Poster>
           </div>
-          <div className="flex min-w-0 flex-col gap-6">
-            <FocusPanel />
+          {/* The scroll area reaches into the page's padding: room for the scrollbar and for card shadows, and the
+              widgets run on to the bottom of the screen. */}
+          <div className="min-w-0 split:-mt-2 split:-mr-6 split:-mb-6 split:-ml-3 split:overflow-y-auto split:overscroll-contain split:pt-2 split:pr-3 split:pb-6 split:pl-3 split:[scrollbar-gutter:stable] split:[scrollbar-width:thin]">
+            <div className="flex flex-col gap-6">
+              <FocusPanel />
+            </div>
           </div>
         </div>
       </div>

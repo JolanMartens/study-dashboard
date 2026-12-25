@@ -3,7 +3,7 @@
 import { VideoHost } from "./widgets/VideoHost";
 import { DialogHost } from "./Dialogs";
 import { LessonSync } from "./courses/LessonSync";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, LogOut, Search, Settings, ShieldCheck } from "lucide-react";
@@ -72,133 +72,135 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <DialogHost />
           <LessonSync />
           <div className="min-h-screen">
-            <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
-              <FestiveLights />
-              <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
-                <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold xl:mr-4">
-                  <span className="hidden sm:inline-flex">
-                    <Wordmark height={24} />
-                  </span>
-                  <span className="sm:hidden">
-                    <Logo size={26} />
-                  </span>
-                </Link>
-                {/* Labels only show when there's room for all of them; otherwise icons with a tooltip. */}
-                <nav className="hidden min-w-0 gap-0.5 md:flex xl:gap-1">
-                  {nav.map(({ href, label, icon: Icon }) => {
-                    const active = href === "/" ? path === "/" : path.startsWith(href);
-                    return (
-                      <Link
-                        key={href}
-                        href={href}
-                        data-tour={`nav-${href}`}
-                        aria-current={active ? "page" : undefined}
-                        title={label}
-                        aria-label={label}
-                        className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm xl:px-2.5 ${
-                          active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
-                        }`}
-                      >
-                        <Icon size={15} />
-                        {/* Names show from laptop width; with only a few tabs a bit sooner. */}
-                        <span className={nav.length <= 3 ? "hidden md:inline" : "hidden lg:inline"}>{label}</span>
-                      </Link>
-                    );
-                  })}
-                </nav>
-                <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-                  <ChristmasCountdown />
-                  <RoomPill />
-                  <TimerPill />
-                  <button
-                    data-tour="search"
-                    onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-                    className={`flex ${iconLink(false)}`}
-                    title={t("Search or run (Ctrl K)")}
-                    aria-label={t("Search or run (Ctrl K)")}
-                  >
-                    <Search size={15} />
-                  </button>
-                  {showStats && (
-                    <Link
-                      href="/stats"
-                      title={t("Stats")}
-                      aria-label={t("Stats")}
-                      aria-current={path.startsWith("/stats") ? "page" : undefined}
-                      className={`hidden md:flex ${iconLink(path.startsWith("/stats"))}`}
-                    >
-                      <BarChart3 size={15} />
-                    </Link>
-                  )}
-                  <Link
-                    href="/settings"
-                    data-tour="nav-/settings"
-                    title={t("Settings")}
-                    aria-label={t("Settings")}
-                    aria-current={path.startsWith("/settings") ? "page" : undefined}
-                    className={`hidden md:flex ${iconLink(path.startsWith("/settings"))}`}
-                  >
-                    <Settings size={15} />
+            <PageBehindFocus>
+              <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
+                <FestiveLights />
+                <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
+                  <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold xl:mr-4">
+                    <span className="hidden sm:inline-flex">
+                      <Wordmark height={24} />
+                    </span>
+                    <span className="sm:hidden">
+                      <Logo size={26} />
+                    </span>
                   </Link>
-                  <Popover
-                    align="right"
-                    trigger={({ toggle }) => (
-                      <button onClick={toggle} className="flex items-center rounded-full" title={name}>
-                        {avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
-                        ) : (
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
-                            {name.slice(0, 1).toUpperCase()}
-                          </span>
-                        )}
-                      </button>
+                  {/* Labels only show when there's room for all of them; otherwise icons with a tooltip. */}
+                  <nav className="hidden min-w-0 gap-0.5 md:flex xl:gap-1">
+                    {nav.map(({ href, label, icon: Icon }) => {
+                      const active = href === "/" ? path === "/" : path.startsWith(href);
+                      return (
+                        <Link
+                          key={href}
+                          href={href}
+                          data-tour={`nav-${href}`}
+                          aria-current={active ? "page" : undefined}
+                          title={label}
+                          aria-label={label}
+                          className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm xl:px-2.5 ${
+                            active ? "bg-hover font-medium" : "text-muted hover:bg-hover hover:text-text"
+                          }`}
+                        >
+                          <Icon size={15} />
+                          {/* Names show from laptop width; with only a few tabs a bit sooner. */}
+                          <span className={nav.length <= 3 ? "hidden md:inline" : "hidden lg:inline"}>{label}</span>
+                        </Link>
+                      );
+                    })}
+                  </nav>
+                  <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+                    <ChristmasCountdown />
+                    <RoomPill />
+                    <TimerPill />
+                    <button
+                      data-tour="search"
+                      onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+                      className={`flex ${iconLink(false)}`}
+                      title={t("Search or run (Ctrl K)")}
+                      aria-label={t("Search or run (Ctrl K)")}
+                    >
+                      <Search size={15} />
+                    </button>
+                    {showStats && (
+                      <Link
+                        href="/stats"
+                        title={t("Stats")}
+                        aria-label={t("Stats")}
+                        aria-current={path.startsWith("/stats") ? "page" : undefined}
+                        className={`hidden md:flex ${iconLink(path.startsWith("/stats"))}`}
+                      >
+                        <BarChart3 size={15} />
+                      </Link>
                     )}
-                  >
-                    {() => (
-                      <>
-                        <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
-                        <MenuItem onClick={() => router.push("/privacypolicy")}>
-                          <ShieldCheck size={14} /> {t("Privacy policy")}
-                        </MenuItem>
-                        <MenuItem onClick={signOut}>
-                          <LogOut size={14} /> {t("Sign out")}
-                        </MenuItem>
-                      </>
-                    )}
-                  </Popover>
+                    <Link
+                      href="/settings"
+                      data-tour="nav-/settings"
+                      title={t("Settings")}
+                      aria-label={t("Settings")}
+                      aria-current={path.startsWith("/settings") ? "page" : undefined}
+                      className={`hidden md:flex ${iconLink(path.startsWith("/settings"))}`}
+                    >
+                      <Settings size={15} />
+                    </Link>
+                    <Popover
+                      align="right"
+                      trigger={({ toggle }) => (
+                        <button onClick={toggle} className="flex items-center rounded-full" title={name}>
+                          {avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={avatar} alt="" className="h-7 w-7 rounded-full" referrerPolicy="no-referrer" />
+                          ) : (
+                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-hover text-xs font-semibold">
+                              {name.slice(0, 1).toUpperCase()}
+                            </span>
+                          )}
+                        </button>
+                      )}
+                    >
+                      {() => (
+                        <>
+                          <div className="truncate px-2 py-1.5 text-xs text-muted">{user?.email}</div>
+                          <MenuItem onClick={() => router.push("/privacypolicy")}>
+                            <ShieldCheck size={14} /> {t("Privacy policy")}
+                          </MenuItem>
+                          <MenuItem onClick={signOut}>
+                            <LogOut size={14} /> {t("Sign out")}
+                          </MenuItem>
+                        </>
+                      )}
+                    </Popover>
+                  </div>
                 </div>
-              </div>
-            </header>
-            {profile && !profile.privacy_accepted_at && (
-              <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
-                <ShieldCheck size={16} className="text-accent" />
-                <span className="flex-1">
-                  {t("studydough now has a")}{" "}
-                  <Link href="/privacypolicy" className="text-accent underline">
-                    {t("privacy policy")}
-                  </Link>{" "}
-                  {t("explaining what is stored and your rights. Please read it.")}
-                </span>
-                <button
-                  className="btn btn-primary py-1"
-                  onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
-                >
-                  {t("OK, I agree")}
-                </button>
-              </div>
-            )}
-            {error && (
-              <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
-                <span>{error}</span>
-                <button className="underline" onClick={clearError}>
-                  {t("Dismiss")}
-                </button>
-              </div>
-            )}
-            <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
-              {children}
-            </main>
+              </header>
+              {profile && !profile.privacy_accepted_at && (
+                <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
+                  <ShieldCheck size={16} className="text-accent" />
+                  <span className="flex-1">
+                    {t("studydough now has a")}{" "}
+                    <Link href="/privacypolicy" className="text-accent underline">
+                      {t("privacy policy")}
+                    </Link>{" "}
+                    {t("explaining what is stored and your rights. Please read it.")}
+                  </span>
+                  <button
+                    className="btn btn-primary py-1"
+                    onClick={() => setProfile({ privacy_accepted_at: new Date().toISOString() })}
+                  >
+                    {t("OK, I agree")}
+                  </button>
+                </div>
+              )}
+              {error && (
+                <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
+                  <span>{error}</span>
+                  <button className="underline" onClick={clearError}>
+                    {t("Dismiss")}
+                  </button>
+                </div>
+              )}
+              <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
+                {children}
+              </main>
+            </PageBehindFocus>
             <MobileNav items={showStats ? [...nav, STATS, SETTINGS] : [...nav, SETTINGS]} />
             <Snow />
             <Shortcuts />
@@ -213,6 +215,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </TimerProvider>
     </SessionReviewProvider>
   );
+}
+
+/**
+ * The page itself. Focus mode covers the whole screen, so the page is taken out of the layout while it's open: otherwise
+ * it keeps its own scrollbar next to focus mode's, and scrolls along behind it. Afterwards you're back where you were.
+ */
+function PageBehindFocus({ children }: { children: React.ReactNode }) {
+  const { focusMode } = useTimer();
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!focusMode || !el) return;
+    // Read before hiding: without the page there's nothing to scroll, and the position is lost.
+    const top = window.scrollY;
+    const path = window.location.pathname;
+    el.hidden = true;
+    return () => {
+      el.hidden = false;
+      if (window.location.pathname === path) window.scrollTo({ top, behavior: "instant" });
+    };
+  }, [focusMode]);
+  return <div ref={ref}>{children}</div>;
 }
 
 /** Page names for the browser tab, so a row of studydough tabs can be told apart. */

@@ -16,6 +16,8 @@
 }
 
 @custom-variant dark (&:where([data-mode="dark"], [data-mode="dark"] *));
+/* Focus mode's two columns: wide enough for both, and tall enough for the whole timer to stay in view. */
+@custom-variant split (@media (width >= 64rem) and (height >= 30rem));
 
 html {
   color-scheme: var(--scheme, light);
