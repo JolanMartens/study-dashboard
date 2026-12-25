@@ -3,7 +3,7 @@
 /**
  * Phone notifications, the browser side. This asks for permission, registers public/sw.js and gives back the
  * push subscription that gets saved in your profile. The pushes themselves come from scripts/notify/send.mjs,
- * which a GitHub Action runs every 15 minutes (see README › Phone notifications).
+ * which a GitHub Action runs every 5 minutes (see README › Phone notifications).
  */
 
 import type { PushSub } from "./types";

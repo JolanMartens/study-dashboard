@@ -1,6 +1,6 @@
 /**
  * Sends studydough's phone notifications. A GitHub Action (.github/workflows/notifications.yml) runs this
- * every 15 minutes. For everyone who turned notifications on (Settings > Notifications) it sends:
+ * every 5 minutes. For everyone who turned notifications on (Settings > Notifications) it sends:
  *
  *   - the morning overview: exams, planned study blocks and tasks due today or late, once a day, at the
  *     time they picked (or up to 3 hours later, if a run was late);
@@ -218,7 +218,8 @@ async function push(subs, payload) {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
         TTL: 4 * 3600,
-        urgency: "normal",
+        // "normal" lets Android hold a push back until the phone wakes up, so a 07:00 overview would come late.
+        urgency: "high",
       });
       delivered++;
     } catch (e) {

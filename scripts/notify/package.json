@@ -2,7 +2,7 @@
   "name": "studydough-notify",
   "private": true,
   "type": "module",
-  "description": "Sends the phone notifications (morning overview, due soon). Run by .github/workflows/notifications.yml.",
+  "description": "Sends the phone notifications (morning overview, due soon) and new users to Discord. Run by .github/workflows/notifications.yml.",
   "scripts": {
     "send": "node send.mjs"
   },

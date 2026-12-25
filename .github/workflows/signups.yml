@@ -1,11 +1,10 @@
-# Every morning: yesterday's number of new users in a private Discord channel.
+# Start this by hand to post a test message in the Discord channel for new users.
+# The real messages come from notifications.yml, which checks for new users every 5 minutes.
 # Needs the repository secrets FIREBASE_SERVICE_ACCOUNT and DISCORD_WEBHOOK_URL
-# (see README › Daily new users on Discord). Without them it does nothing.
-name: New users
+# (see README › New users on Discord). Without them it does nothing.
+name: New users (test)
 
 on:
-  schedule:
-    - cron: "37 5 * * *" # 06:37 in Belgium in winter, 07:37 in summer; GitHub often starts it later
   workflow_dispatch: {}
 
 permissions:
@@ -32,5 +31,4 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          # Started by hand: always post, so you can see that it works.
-          ALWAYS_SEND: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          TEST: "1"

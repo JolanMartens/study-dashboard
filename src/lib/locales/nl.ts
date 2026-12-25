@@ -2027,7 +2027,7 @@ export const NL: Record<string, string> = {
   "Back to the new design": "Terug naar het nieuwe ontwerp",
   "Use the old design": "Gebruik het oude ontwerp",
   "Sends a real push from the server to all your devices, like the morning overview": "Stuurt een echte melding van de server naar al je toestellen, zoals het ochtendoverzicht",
-  "Coming within 15 minutes…": "Komt binnen 15 minuten…",
+  "Coming in a few minutes…": "Komt binnen een paar minuten…",
   "Test from the server": "Test vanaf de server",
   "Add study time you forgot to record": "Voeg studietijd toe die je vergat op te nemen",
   "Add time": "Tijd toevoegen",

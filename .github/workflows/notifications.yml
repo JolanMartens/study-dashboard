@@ -1,7 +1,12 @@
-# Phone notifications: the morning overview and due-soon reminders (Settings > Notifications).
-# Runs scripts/notify/send.mjs every 15 minutes. GitHub may start a scheduled run a few minutes late;
-# the script allows for that. Needs the repository secrets FIREBASE_SERVICE_ACCOUNT, VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY
+# Phone notifications (the morning overview and due-soon reminders, Settings > Notifications) and a Discord
+# message when someone new joins.
+#
+# cron-job.org starts this every 5 minutes through workflow_dispatch (see README › On time). GitHub's own
+# schedule below is only a backup: it skips most runs, in practice it starts about every 4 to 6 hours.
+#
+# Needs the repository secrets FIREBASE_SERVICE_ACCOUNT, VAPID_PUBLIC_KEY and VAPID_PRIVATE_KEY
 # (see README › Phone notifications). Without them it does nothing.
+# The Discord message also needs DISCORD_WEBHOOK_URL.
 name: Notifications
 
 on:
@@ -13,6 +18,9 @@ on:
         description: "Only log what would be sent"
         type: boolean
         default: false
+
+permissions:
+  contents: read
 
 concurrency:
   group: notifications
@@ -41,3 +49,9 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      # Also when the phone notifications failed: the two have nothing to do with each other.
+      - if: ${{ !cancelled() && !inputs.dry_run }}
+        run: node signups.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

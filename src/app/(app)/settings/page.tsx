@@ -872,7 +872,7 @@ function NotificationsSection() {
               onClick={() => setProfile({ push_test: true })}
               title={t("Sends a real push from the server to all your devices, like the morning overview")}
             >
-              {profile?.push_test ? t("Coming within 15 minutes…") : t("Test from the server")}
+              {profile?.push_test ? t("Coming in a few minutes…") : t("Test from the server")}
             </button>
           </div>
         ) : (

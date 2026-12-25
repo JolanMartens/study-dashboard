@@ -101,7 +101,7 @@ Every push to `main` deploys automatically. Send the link to your friends and th
 
 Settings › Notifications sends a **morning overview** (exams, planned study blocks and tasks due today or late) and a **due soon** reminder before a task or to-do is due, at the times each person picks. They're real push notifications, so they arrive with the app closed. On Android they work in Chrome; on an iPhone or iPad (iOS 16.4 or later) only after **Share › Add to Home Screen**, opened from there.
 
-A GitHub Action (`.github/workflows/notifications.yml`) runs `scripts/notify/send.mjs` every 15 minutes and sends them. Set it up once:
+A GitHub Action (`.github/workflows/notifications.yml`) runs `scripts/notify/send.mjs` and sends them. Set it up once, then do [On time](#10-on-time-notifications):
 
 1. Make a key pair on your computer: `npx web-push generate-vapid-keys`. It prints a public key and a private key.
 2. On Vercel (Project › Settings › Environment Variables), add `NEXT_PUBLIC_VAPID_PUBLIC_KEY` with the **public** key, then redeploy. Until then, Settings › Notifications says notifications aren't set up yet.
@@ -127,16 +127,31 @@ The Spotify widget can use a Spotify link (works for everyone) or **My Spotify a
 
 Spotify's rules for apps like this (2026): at most **5 people** can log in, they need **Spotify Premium**, and more needs Spotify's extended access, which is only for registered businesses.
 
-### 9. Daily new users on Discord (optional)
+### 9. New users on Discord (optional)
 
-A GitHub Action (`.github/workflows/signups.yml`) posts yesterday's number of new users to a Discord channel every morning, with the last 7 days and the total. Days without new users send nothing. Only numbers are sent, never names or email addresses. GitHub can start it a few hours late; the numbers stay the same.
+Posts a message in a Discord channel when someone new joins, with the total number of users. The Notifications Action checks for new users every time it runs, so with [On time](#10-on-time-notifications) set up it comes within about 5 minutes. Only numbers are sent, never names or email addresses.
 
 1. In Discord, in a server and channel only you can see: **Edit channel › Integrations › Webhooks › New webhook**, then **Copy webhook URL**. Anyone with this address can post in the channel, so keep it private.
 2. On GitHub (Settings › Secrets and variables › Actions › New repository secret), add:
    - `DISCORD_WEBHOOK_URL`: that address;
    - `FIREBASE_SERVICE_ACCOUNT`: the same key as in step 7, if you haven't added it yet.
 
-Try it with **Actions › New users › Run workflow**: that always posts, also when there were no new users.
+Try it with **Actions › New users (test) › Run workflow**, which posts a test message.
+
+### 10. On-time notifications
+
+GitHub's own schedule isn't reliable: it skips most runs of a job that should run every few minutes, and in practice starts it about every 4 to 6 hours. Runs started from outside do start right away, so a free timer, [cron-job.org](https://cron-job.org), starts the Action every 5 minutes.
+
+1. On GitHub, make a [fine-grained token](https://github.com/settings/personal-access-tokens/new): **Repository access › Only select repositories ›** this one, and **Permissions › Repository permissions › Actions › Read and write**. Nothing else. Note when it expires: notifications are late again after that until you make a new one.
+2. On cron-job.org, create a cronjob:
+   - **URL:** `https://api.github.com/repos/JolanMartens/study-dashboard/actions/workflows/notifications.yml/dispatches`
+   - **Schedule:** every 5 minutes
+   - **Advanced › Headers:** `Authorization` = `Bearer ` followed by the token, and `Accept` = `application/vnd.github+json`
+   - **Advanced › Request method:** `POST`, **Request body:** `{"ref":"main"}`
+   - Turn on the notification for when the job fails.
+3. Click **Test run**. A 2xx answer is good, and a new run shows up under **Actions › Notifications**.
+
+Only put the token in cron-job.org, never in the code. With it someone could start or stop this repository's Actions, but not change the code or read the secrets.
 
 ## Where the reads and writes come from
 
