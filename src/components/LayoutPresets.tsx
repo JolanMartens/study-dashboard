@@ -5,7 +5,7 @@ import { Check, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { confirmDelete, askConfirm } from "./Dialogs";
 import { InlineEdit } from "./ui";
-import { PRESET_PROFILE_KEYS, type LayoutPreset, type Profile, type Widget } from "@/lib/types";
+import { PRESET_PROFILE_KEYS, isFocusZone, type LayoutPreset, type Profile, type Widget } from "@/lib/types";
 import { t } from "@/lib/i18n";
 
 const newId = () => Math.random().toString(36).slice(2, 10);
@@ -26,9 +26,9 @@ export function useLayoutPresets() {
       return {
         id,
         name,
-        // Focus mode isn't part of a layout: its widget stays the same in every preset.
+        // Focus mode isn't part of a layout: its widgets stay the same in every preset.
         widgets: widgets
-          .filter((w) => w.zone !== "focus")
+          .filter((w) => !isFocusZone(w.zone))
           .map((w) => ({
             id: w.id,
             type: w.type,
@@ -80,7 +80,7 @@ export function useLayoutPresets() {
       const byId = new Map(widgets.map((w) => [w.id, w]));
       const wanted = new Set(preset.widgets.map((w) => w.id));
       widgets
-        .filter((w) => w.zone !== "focus" && !wanted.has(w.id))
+        .filter((w) => !isFocusZone(w.zone) && !wanted.has(w.id))
         .forEach((w) => remove("widgets", w.id, { silent: true }));
       for (const w of preset.widgets) {
         const place = { zone: w.zone ?? "right", sort: w.sort, w: w.w ?? null, h: w.h ?? null };

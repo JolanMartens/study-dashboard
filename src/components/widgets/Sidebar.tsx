@@ -29,6 +29,7 @@ import {
   CalendarRange,
   ListTodo,
   Users,
+  UsersRound,
   CheckSquare,
   Clock,
   CloudSun,
@@ -60,10 +61,20 @@ import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
 import { addDays } from "@/lib/plan";
 import { shrinkImage } from "@/lib/image";
-import type { ChecklistItem, LinkAlign, LinkItem, Widget, WidgetConfigs, WidgetType, WidgetZone } from "@/lib/types";
+import {
+  isFocusZone,
+  type ChecklistItem,
+  type LinkAlign,
+  type LinkItem,
+  type Widget,
+  type WidgetConfigs,
+  type WidgetType,
+  type WidgetZone,
+} from "@/lib/types";
 import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
+import { StudyingEditor, StudyingWidget } from "../social/StudyingNow";
 import { ClassesWidget } from "./ClassesWidget";
 import { CoursesWidget } from "./CoursesWidget";
 import {
@@ -279,6 +290,12 @@ const WIDGET_TYPES: {
     hint: t("Who is studying and the week ranking"),
   },
   {
+    type: "studying",
+    label: t("Studying now"),
+    icon: UsersRound,
+    hint: t("Friends studying right now, and for how long"),
+  },
+  {
     type: "classes",
     label: t("Today's classes"),
     icon: CalendarDays,
@@ -292,6 +309,7 @@ const ZONE_LABEL: Record<WidgetZone, string> = {
   top: t("Top bar"),
   bottom: t("Bottom bar"),
   day: t("My Day sidebar"),
+  focustop: t("Focus mode"),
   focus: t("Focus mode"),
 };
 
@@ -382,6 +400,21 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
   const items = widgets.filter((w) => zoneOf(w) === zone);
   const bar = zone === "top" || zone === "bottom";
 
+  // Nothing above the timeline: it takes no room. While you drag a widget, a drop area lies over the timeline's top.
+  if (zone === "focustop" && items.length === 0)
+    return (
+      <div className="relative z-10 -mb-6 h-0">
+        <div
+          ref={setNodeRef}
+          className={`pointer-events-none absolute inset-x-0 top-0 flex h-16 items-center justify-center rounded-xl border border-dashed bg-surface text-sm text-muted ${
+            dragging ? "" : "invisible"
+          } ${isOver ? "border-accent" : "border-line"}`}
+        >
+          {t("Drop here to put it above the timeline")}
+        </div>
+      </div>
+    );
+
   return (
     <div
       ref={setNodeRef}
@@ -402,22 +435,24 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
               {t("{v}: drag widgets here or add one", { v: ZONE_LABEL[zone] })}
             </div>
           )}
-          <AddWidgetButton
-            bar={bar}
-            focus={zone === "focus"}
-            onAdd={(type, preset) =>
-              addWidget(
-                type,
-                (preset ??
-                  (type === "countdown"
-                    ? { useTerm: true }
-                    : // Focus mode starts with the Spotify you already set up elsewhere.
-                      (zone === "focus" && widgets.find((w) => w.type === type && type === "spotify")?.config) ||
-                      {})) as never,
-                zone === "right" ? {} : { zone },
-              )
-            }
-          />
+          {zone !== "focustop" && (
+            <AddWidgetButton
+              bar={bar}
+              focus={zone === "focus"}
+              onAdd={(type, preset) =>
+                addWidget(
+                  type,
+                  (preset ??
+                    (type === "countdown"
+                      ? { useTerm: true }
+                      : // Focus mode starts with the Spotify you already set up elsewhere.
+                        (zone === "focus" && widgets.find((w) => w.type === type && type === "spotify")?.config) ||
+                        {})) as never,
+                  zone === "right" ? {} : { zone },
+                )
+              }
+            />
+          )}
         </div>
       </SortableContext>
     </div>
@@ -432,7 +467,7 @@ const WIDGET_GROUPS: { label: string; types: string[] }[] = [
   },
   {
     label: t("Focus & friends"),
-    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends"],
+    types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends", "studying"],
   },
   { label: t("Personal"), types: ["checklist", "notes", "habits", "reading", "quote"] },
   { label: t("Pictures & web"), types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
@@ -450,7 +485,7 @@ function AddWidgetButton({
 }) {
   const { widgets } = useData();
   const [q, setQ] = useState("");
-  const used = new Set(widgets.filter((w) => !focus || w.zone === "focus").map((w) => w.type));
+  const used = new Set(widgets.filter((w) => !focus || isFocusZone(w.zone)).map((w) => w.type));
   const query = q.trim().toLowerCase();
   const match = (t: (typeof WIDGET_TYPES)[number]) =>
     !query || t.label.toLowerCase().includes(query) || t.hint.toLowerCase().includes(query);
@@ -593,7 +628,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
   const imgAlign = img?.align ?? "center";
   const freeSize = widget.type === "embed" || widget.type === "spotify";
   // In focus mode the players lie over the screen, so their buttons and corner get a strip of their own around it.
-  const lined = widget.zone === "focus" && freeSize;
+  const lined = isFocusZone(widget.zone) && freeSize;
   // An embed draws its own height (exactly what you set); other widgets get it as a minimum.
   const h = fitted || freeSize ? undefined : (size?.h ?? widget.h);
   const w = bar
@@ -739,7 +774,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
         className={`widget-tools absolute right-1 z-10 flex items-center gap-0.5 rounded-md border border-line bg-surface px-1 py-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 ${lined ? "-top-0.5" : "-top-3"}`}
       >
         {handle}
-        {zones.length > 1 && widget.zone !== "focus" && (
+        {zones.length > 1 && !isFocusZone(widget.zone) && (
           <Popover
             width={170}
             align="right"
@@ -811,7 +846,7 @@ function WidgetFrame({ widget, handle, bar }: { widget: Widget; handle: React.Re
           {t("{v}{h} px", { v: size.w ? `${size.w} × ` : "", h: size.h })}
         </div>
       )}
-      {editing && (widget.zone === "focus" ? createPortal(editor, document.body) : editor)}
+      {editing && (isFocusZone(widget.zone) ? createPortal(editor, document.body) : editor)}
     </div>
   );
 }
@@ -882,6 +917,8 @@ function WidgetBody({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => v
       return <PanicWidget widget={widget} onEdit={onEdit} />;
     case "friends":
       return <FriendsWidget widget={widget} />;
+    case "studying":
+      return <StudyingWidget widget={widget} />;
     case "classes":
       return <ClassesWidget widget={widget} />;
     case "courses":
@@ -1159,6 +1196,8 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <PanicEditor widget={widget} />;
     case "friends":
       return <CountEditor widget={widget} label={t("Friends shown")} def={t("Friends")} />;
+    case "studying":
+      return <StudyingEditor widget={widget} />;
     case "classes":
       return <TodayPlanEditor widget={widget} def={t("Today's classes")} />;
   }

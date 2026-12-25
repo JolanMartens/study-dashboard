@@ -708,10 +708,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const update = useCallback(
     <K extends TableName>(table: K, id: string, patch: Partial<Rows[K]>) => {
       const before = stateRef.current;
-      setState((s) => ({
-        ...s,
-        [table]: (s[table] as { id: string }[]).map((r) => (r.id === id ? { ...r, ...patch } : r)),
-      }));
+      const apply = (s: State) =>
+        ({
+          ...s,
+          [table]: (s[table] as { id: string }[]).map((r) => (r.id === id ? { ...r, ...patch } : r)),
+        }) as State;
+      // Right away too, so a reorder() straight after this (a widget dragged to another area) builds on it.
+      stateRef.current = apply(stateRef.current);
+      setState(apply);
       commit(
         [
           {

@@ -8,14 +8,14 @@ import { useData } from "@/lib/data";
 import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer } from "./TimerProvider";
 import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { Poster, SoloButtons } from "./Poster";
-import { Timeline } from "./Timeline";
+import { TimelineCard } from "./Timeline";
 import { RoomButtons, RoomFaces } from "../social/RoomPoster";
 import { RoomSettingsButton } from "../social/RoomLook";
 
 import { t } from "@/lib/i18n";
 
-// Every widget comes along with this, so it only loads when you open focus mode.
-const FocusPanel = dynamic(() => import("./FocusPanel"), { ssr: false });
+// Every widget comes along with this, so it only loads when you open focus mode. The timeline shows right away.
+const FocusPanel = dynamic(() => import("./FocusPanel"), { ssr: false, loading: () => <TimelineCard /> });
 
 declare global {
   interface Window {
@@ -166,9 +166,6 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
             <Poster big>{room ? <RoomButtons /> : <SoloButtons />}</Poster>
           </div>
           <div className="flex min-w-0 flex-col gap-6">
-            <div className="card p-4 sm:p-5">
-              <Timeline />
-            </div>
             <FocusPanel />
           </div>
         </div>

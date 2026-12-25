@@ -8,7 +8,7 @@ import { parseISO, todayISO } from "@/lib/dates";
 import { shrinkImage } from "@/lib/image";
 import { PRIORITIES, PRIORITY_RANK, tagFg } from "@/lib/constants";
 import { dayISO } from "@/lib/stats";
-import type { Widget, WidgetConfigs } from "@/lib/types";
+import { isFocusZone, type Widget, type WidgetConfigs } from "@/lib/types";
 import { Field } from "../ui";
 import { useWidgetConfig } from "./FocusWidgets";
 import { SpotifyAccountWidget } from "./SpotifyAccount";
@@ -1031,11 +1031,11 @@ export function SpotifyWidget({ widget, onEdit, liveH }: { widget: Widget; onEdi
   const height = liveH ?? widget.h ?? style.height;
   // In focus mode, the same playlist as on your dashboard or My Day is the same player: the music just goes on.
   const twin =
-    widget.zone === "focus" &&
+    isFocusZone(widget.zone) &&
     widgets.find((w) => {
       const c = w.config as WidgetConfigs["spotify"];
       return (
-        w.type === "spotify" && w.zone !== "focus" && c.source !== "account" && !!c.url && spotifyEmbed(c.url) === src
+        w.type === "spotify" && !isFocusZone(w.zone) && c.source !== "account" && !!c.url && spotifyEmbed(c.url) === src
       );
     });
   const player = twin ? twin.id : widget.id;

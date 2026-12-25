@@ -26,23 +26,8 @@ import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
 import { useRoom } from "@/components/social/Room";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
+import { Avatar, StatusPill, StudyFace, studyGroups } from "@/components/social/StudyingNow";
 import { dateLocale, t } from "@/lib/i18n";
-
-function Avatar({ p, size = 36 }: { p: { name: string; photoURL: string | null }; size?: number }) {
-  if (p.photoURL)
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={p.photoURL} alt="" width={size} height={size} className="rounded-full" referrerPolicy="no-referrer" />
-    );
-  return (
-    <span
-      className="flex items-center justify-center rounded-full bg-hover font-semibold"
-      style={{ width: size, height: size, fontSize: size * 0.4 }}
-    >
-      {p.name.slice(0, 1).toUpperCase()}
-    </span>
-  );
-}
 
 /** What a friend is doing right now, for the "Studying right now" chips and their card. */
 function activity(
@@ -74,71 +59,6 @@ function activity(
     course: r.course,
     resting: false,
   };
-}
-
-type Status = { text: string; resting: boolean };
-type StudyRow = { f: PublicProfile; course: string | null; resting: boolean; status: Status | null };
-type StudyGroup = { key: string; room: string | null; code: string | null; status: Status | null; people: StudyRow[] };
-
-/**
- * Friends studying now, grouped: one group per study room, then everyone on their own timer. A room's time is the
- * same for everyone in it, so it's on the group; a row only has a status of its own (own timer, personal break).
- */
-function studyGroups(list: PublicProfile[], now: number): StudyGroup[] {
-  const time = (since: number) => {
-    const mins = Math.max(0, Math.floor((now - since) / 60000));
-    return mins < 1 ? t("just started") : formatMinutes(mins);
-  };
-  const own: StudyGroup = { key: "own", room: null, code: null, status: null, people: [] };
-  const rooms: StudyGroup[] = [];
-  // People whose app is open first: their profile has the room's timer as it is now.
-  const sorted = [...list].sort((a, b) => Number(isOnline(b, now)) - Number(isOnline(a, now)));
-  for (const f of sorted) {
-    if (isStudying(f, now)) {
-      const s = f.studying!;
-      const status = { text: time(new Date(s.since).getTime()), resting: false };
-      own.people.push({ f, course: s.course, resting: false, status });
-      continue;
-    }
-    if (!isInRoom(f, now)) continue;
-    const r = f.inRoom!;
-    const status: Status | null = isRoomTimerUnknown(f, now)
-      ? null
-      : r.phase === "break" && r.running
-        ? { text: t("on a break"), resting: true }
-        : !r.running || r.since === null
-          ? { text: t("timer paused"), resting: true }
-          : { text: time(r.since), resting: false };
-    // Two rooms can have the same name: a timer that started at another moment is another room.
-    const key = isOnline(f, now) && r.since !== null ? `${r.name}|${r.since}` : null;
-    const code = r.code ?? null;
-    let g = rooms.find((x) => (x.code && code ? x.code === code : key ? x.key === key : x.room === r.name));
-    // The first one is online if anyone is, so a sleeping page can't keep a room public that isn't anymore.
-    if (!g) rooms.push((g = { key: key ?? r.name, room: r.name, code, status, people: [] }));
-    g.status ??= status;
-    g.people.push({
-      f,
-      course: r.away ? null : r.course,
-      resting: r.away || !!status?.resting,
-      status: r.away ? { text: t("on a break"), resting: true } : null,
-    });
-  }
-  rooms.sort((x, y) => y.people.length - x.people.length);
-  const groups = own.people.length ? [...rooms, own] : rooms;
-  for (const g of groups) g.people.sort((x, y) => x.f.name.localeCompare(y.f.name));
-  return groups;
-}
-
-/** The time, "on a break" or "timer paused", for a study room or one person. */
-function StatusPill({ status }: { status: Status }) {
-  return (
-    <span
-      className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium tabular-nums ${status.resting ? "" : "bg-hover text-text"}`}
-      style={status.resting ? { background: "var(--st-mastered-bg)", color: "var(--st-mastered-fg)" } : undefined}
-    >
-      {status.text}
-    </span>
-  );
 }
 
 export default function FriendsPage() {
@@ -356,13 +276,7 @@ export default function FriendsPage() {
                 <div className="divide-y divide-line rounded-lg border border-line">
                   {g.people.map(({ f, course, resting, status }) => (
                     <div key={f.uid} className="flex items-center gap-3 px-3 py-2">
-                      <span className="relative shrink-0">
-                        <Avatar p={f} size={30} />
-                        <span
-                          className={`absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${resting ? "" : "animate-pulse"}`}
-                          style={{ background: resting ? "var(--st-mastered)" : "var(--st-ready)" }}
-                        />
-                      </span>
+                      <StudyFace p={f} resting={resting} />
                       <span className="w-32 shrink-0 truncate text-sm font-medium sm:w-40" title={f.name}>
                         {f.name}
                       </span>

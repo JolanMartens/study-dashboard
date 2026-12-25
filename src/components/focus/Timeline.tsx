@@ -225,3 +225,12 @@ export function Timeline() {
     </div>
   );
 }
+
+/** The timeline on its card, in focus mode. */
+export function TimelineCard() {
+  return (
+    <div className="card p-4 sm:p-5">
+      <Timeline />
+    </div>
+  );
+}

@@ -30,12 +30,14 @@ export type WidgetType =
   | "todayplan"
   | "exams"
   | "friends"
+  | "studying"
   | "classes"
   | "panic"
   | "courses";
 
-/** Where a widget sits: on the dashboard, in My Day's own sidebar, or under the timeline in focus mode. */
-export type WidgetZone = "right" | "left" | "top" | "bottom" | "day" | "focus";
+/** Where a widget sits: on the dashboard, in My Day's own sidebar, or above or under the timeline in focus mode. */
+export type WidgetZone = "right" | "left" | "top" | "bottom" | "day" | "focustop" | "focus";
+export const isFocusZone = (z: WidgetZone | undefined) => z === "focus" || z === "focustop";
 export type CourseLayout = "list" | "grid2" | "grid3" | "masonry";
 
 export type Repeat = "none" | "daily" | "weekdays" | "weekly" | "monthly";
@@ -170,6 +172,8 @@ export interface Profile {
   session_efficiency?: boolean;
   /** Focus mode got its first widget (the sounds), so it isn't added again once you remove it. */
   focus_widgets?: boolean;
+  /** Same for the "Studying now" widget above the timeline. */
+  focus_studying?: boolean;
   /** Focus timer lengths when you have no focus timer widget (the widget's own settings win). */
   timer?: WidgetConfigs["pomodoro"];
   /** How study rooms look for you. Without it: the new design, with the small timeline. */
@@ -534,6 +538,8 @@ export interface WidgetConfigs {
     unit?: "chapters" | "time";
   };
   friends: { title?: string; count?: number };
+  /** Compact: only the pictures of who's studying. */
+  studying: { title?: string; compact?: boolean };
   classes: { title?: string; showTomorrow?: boolean };
 }
 

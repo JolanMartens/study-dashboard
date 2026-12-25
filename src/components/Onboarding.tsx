@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { useData } from "@/lib/data";
 import { START_TOUR_EVENT, TEMPLATES, type Template } from "@/lib/templates";
-import type { Widget } from "@/lib/types";
+import { isFocusZone, type Widget } from "@/lib/types";
 import { StackedLogo } from "./Logo";
 import { t } from "@/lib/i18n";
 
@@ -16,7 +16,7 @@ export function useApplyTemplate() {
     (t: Template) => {
       // Only the dashboard: widgets in My Day's own sidebar and in focus mode stay.
       widgets
-        .filter((w) => w.zone !== "day" && w.zone !== "focus")
+        .filter((w) => w.zone !== "day" && !isFocusZone(w.zone))
         .forEach((w) => remove("widgets", w.id, { silent: true }));
       t.widgets.forEach((w, i) =>
         insert("widgets", {
