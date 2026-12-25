@@ -28,7 +28,7 @@ export function RoomSettingsButton({ focus = false }: { focus?: boolean }) {
       width={270}
       trigger={({ toggle, open }) => (
         <button
-          className={focus ? "btn" : `icon-btn ${open ? "bg-hover text-text" : ""} ${mark ? "room-gear-new" : ""}`}
+          className={focus ? "btn h-9" : `icon-btn ${open ? "bg-hover text-text" : ""} ${mark ? "room-gear-new" : ""}`}
           title={label}
           aria-label={label}
           aria-expanded={open}

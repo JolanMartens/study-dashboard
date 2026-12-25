@@ -135,7 +135,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
             {room && <RoomFaces />}
             <RoomSettingsButton focus />
             <button
-              className={`btn ${pipSupported ? "" : "hidden sm:inline-flex"}`}
+              className={`btn h-9 ${pipSupported ? "" : "hidden sm:inline-flex"}`}
               title={pipSupported ? t("Keep a small timer on top of other windows") : t("Works in Chrome and Edge")}
               disabled={!pipSupported}
               onClick={onPip}
@@ -146,7 +146,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
             {/* iPhones have no full screen for web pages */}
             {fullscreenSupported && (
               <button
-                className="btn"
+                className="btn h-9"
                 title={t("Full screen")}
                 onClick={() =>
                   document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()
@@ -155,7 +155,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
                 <Expand size={15} />
               </button>
             )}
-            <button className="btn" onClick={onClose} title={t("Leave focus mode (Esc)")}>
+            <button className="btn h-9" onClick={onClose} title={t("Leave focus mode (Esc)")}>
               <X size={15} /> {t("Exit")}
             </button>
           </div>
