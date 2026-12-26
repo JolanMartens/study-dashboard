@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DoorOpen, Users } from "lucide-react";
+import { ChevronRight, DoorOpen, Users } from "lucide-react";
 import { useRoom } from "./Room";
 import { PosterHeader, RoomPoster } from "./RoomPoster";
 import { ClassicHeader, RoomClassic } from "./RoomClassic";
@@ -9,6 +9,8 @@ import { NewLookNote, PublicSwitch, RoomMode, RoomPrivacy, RoomSettingsButton, u
 import { useTimer } from "../focus/TimerProvider";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
+import { useIsPhone } from "@/lib/useIsPhone";
+import { Modal } from "../ui";
 import { t } from "@/lib/i18n";
 
 export function Face({ p }: { p: { name: string; photoURL: string | null } }) {
@@ -38,6 +40,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const isPhone = useIsPhone();
   const { setFocusMode } = useTimer();
   const [look] = useRoomLook();
   const classic = look.design === "classic";
@@ -85,12 +89,8 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
   );
 
   if (!r.code) {
-    return (
-      <section className="card mb-6 p-5">
-        <h2 className="mb-1 flex items-center gap-2 font-semibold">
-          <Users size={16} /> {t("Study room")}
-        </h2>
-        {inviteList}
+    const form = (
+      <>
         <p className="mb-4 text-sm text-muted">
           {t(
             "Study together: everyone in the room shares one timer (Pomodoro or a free timer that counts up) and sees who's there. Your study time is saved in your own stats.",
@@ -187,6 +187,38 @@ export function StudyRoomCard({ friends = [], sharing = false }: { friends?: Pub
           </div>
         </div>
         {msg && <p className="mt-2 text-sm text-muted">{msg}</p>}
+      </>
+    );
+    // On phones the room is one row you tap, and starting or joining one happens in a sheet.
+    if (isPhone)
+      return (
+        <section className="card mb-4 p-4">
+          {inviteList}
+          <button className="flex w-full items-center gap-3 text-left" onClick={() => setOpen(true)}>
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-fg">
+              <Users size={20} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="app-title block font-semibold">{t("Study together")}</span>
+              <span className="block truncate text-xs text-muted">{t("Start a room or join one with a code")}</span>
+            </span>
+            <ChevronRight size={17} className="shrink-0 text-muted opacity-60" />
+          </button>
+          {msg && !open && <p className="mt-2 text-sm text-muted">{msg}</p>}
+          {open && (
+            <Modal title={t("Study room")} onClose={() => setOpen(false)}>
+              {form}
+            </Modal>
+          )}
+        </section>
+      );
+    return (
+      <section className="card mb-6 p-5">
+        <h2 className="mb-1 flex items-center gap-2 font-semibold">
+          <Users size={16} /> {t("Study room")}
+        </h2>
+        {inviteList}
+        {form}
       </section>
     );
   }

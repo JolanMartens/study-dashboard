@@ -2,7 +2,7 @@
 
 import { clickHashTarget, useHashOpen } from "@/lib/useHashOpen";
 import { useDragSensors } from "@/components/dragSensors";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { DndContext, DragOverlay, type DragEndEvent } from "@dnd-kit/core";
 import {
@@ -29,7 +29,7 @@ import { addDays, slotsFor } from "@/lib/plan";
 import { tagBg, tagFg } from "@/lib/constants";
 import { Help, Popover, SettingTitle } from "@/components/ui";
 import { Icon } from "@/components/Icon";
-import { DayProgress, PROGRESS_STYLES, type ProgressItem } from "@/components/day/DayProgress";
+import { DayProgress, PROGRESS_STYLES } from "@/components/day/DayProgress";
 import { ANIMALS } from "@/components/day/Bunny";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { LESSON_DRAG, SPORT_DRAG, TASK_DRAG, ToPlan, ToPlanCard, useToPlanEntry } from "@/components/day/ToPlan";
@@ -53,11 +53,14 @@ import {
   PlanKindProvider,
   blockLabel,
   celebrate,
-  isWeekBlock,
   mondayOf,
   useCalDensity,
   timerLabel,
 } from "@/components/planner/PlanGrid";
+import { useDayProgressItems } from "@/components/day/useDayProgressItems";
+import { useRollover } from "@/components/day/useRollover";
+import { MobilePlanner } from "@/components/mobile/Planner";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { AddTimeButton } from "@/components/day/AddTime";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 import { dateLocale, t } from "@/lib/i18n";
@@ -73,6 +76,7 @@ export default function MyDayPage() {
   /** The day Today shows. Kept here so "Add time" starts on the day you're looking at. */
   const [date, setDate] = useState(todayISO);
 
+  if (useIsPhone()) return <MobilePlanner actions={<DaySettings />} />;
   return (
     <WidgetBoard>
       <div className="flex flex-col gap-8 xl:flex-row">
@@ -114,7 +118,9 @@ export default function MyDayPage() {
               <DaySettings />
             </div>
           </div>
-          <PlanKindProvider value="week">{tab === "day" ? <Today date={date} setDate={setDate} /> : <WeekPlanner />}</PlanKindProvider>
+          <PlanKindProvider value="week">
+            {tab === "day" ? <Today date={date} setDate={setDate} /> : <WeekPlanner />}
+          </PlanKindProvider>
         </div>
         {sidebar !== "none" && (
           <aside className="w-full shrink-0 xl:w-[340px]">
@@ -133,20 +139,11 @@ export default function MyDayPage() {
 type Item = DayItem;
 
 function Today({ date, setDate }: { date: string; setDate: (date: string) => void }) {
-  const { blocks, courses, profile, update } = useData();
+  const { profile } = useData();
   const today = todayISO();
   const ahead = profile?.day_tasks ?? 1;
 
-  // Roll unfinished week planner blocks from the last two weeks over to today (if turned on).
-  const rolled = useRef(false);
-  useEffect(() => {
-    if (rolled.current || !profile?.day_rollover) return;
-    rolled.current = true;
-    const since = addDays(today, -14);
-    blocks
-      .filter((b) => isWeekBlock(b) && !b.done && b.date < today && b.date >= since)
-      .forEach((b) => update("blocks", b.id, { date: today }));
-  }, [profile?.day_rollover, blocks, today, update]);
+  useRollover();
 
   const { groups, all } = useDayItems(date);
   const festive = useFestive();
@@ -156,16 +153,7 @@ function Today({ date, setDate }: { date: string; setDate: (date: string) => voi
   const estStudy = openBlocks.filter((b) => b.kind !== "sport").reduce((a, b) => a + (b.est ?? 0), 0);
   const estSport = openBlocks.filter((b) => b.kind === "sport").reduce((a, b) => a + (b.est ?? 0), 0);
   const done = all.filter(isDone).length;
-  const progressItems: ProgressItem[] = all.map((i) => {
-    const courseId = i.kind === "block" ? i.block.course_id : i.task.course_id;
-    const course = courses.find((c) => c.id === courseId);
-    return {
-      id: i.kind === "block" ? i.block.id : i.task.id,
-      done: isDone(i),
-      color: i.kind === "block" && i.block.kind === "sport" ? sportColor(i.block.icon) : (course?.color ?? null),
-      label: i.kind === "block" && i.block.kind === "sport" ? i.block.text || t("Sport") : course?.name,
-    };
-  });
+  const progressItems = useDayProgressItems(all);
 
   return (
     <div>
@@ -676,7 +664,7 @@ function DaySettings() {
       align="right"
       trigger={({ toggle }) => (
         <button
-          className="btn"
+          className="btn max-md:h-9 max-md:w-9 max-md:justify-center max-md:rounded-full! max-md:border-transparent max-md:p-0! max-md:shadow-[var(--card-shadow)]"
           onClick={toggle}
           data-tour="day-settings"
           data-hash-open="settings"
@@ -684,7 +672,7 @@ function DaySettings() {
           aria-label={t("My Day settings")}
         >
           {/* Just the gear on phones, so it stays on the same line as the title. */}
-          <Settings2 size={14} /> <span className="hidden sm:inline">{t("My Day settings")}</span>
+          <Settings2 size={14} /> <span className="max-md:hidden">{t("My Day settings")}</span>
         </button>
       )}
     >

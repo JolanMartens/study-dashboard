@@ -54,10 +54,17 @@ import { TemplatePicker, useApplyTemplate } from "@/components/Onboarding";
 import { LayoutPresetList } from "@/components/LayoutPresets";
 import { START_TOUR_EVENT, TEMPLATES } from "@/lib/templates";
 import { FIXED_TABS, NAV, SETTINGS, STATS } from "@/components/navItems";
+import { AppHeader, MenuRow, RowCard, ScreenLink, UserAvatar, closeScreen, useHash } from "@/components/mobile/kit";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { t, getLang, LANGUAGES, setLanguage } from "@/lib/i18n";
 
 /** What you typed in "Find a setting" (lowercase), and whether the section around a row already matches. */
-const SearchCtx = createContext<{ q: string; groupHit: boolean }>({ q: "", groupHit: false });
+/** `only`: the one section that shows (on phones), or null for all of them. */
+const SearchCtx = createContext<{ q: string; groupHit: boolean; only: string | null }>({
+  q: "",
+  groupHit: false,
+  only: null,
+});
 
 /** Plain text of a title or help text, for searching. */
 const textOf = (n: React.ReactNode): string =>
@@ -71,79 +78,73 @@ export default function SettingsPage() {
   const active = useActiveSection();
   const [query, setQuery] = useState("");
   const q = query.trim().toLowerCase();
-  // On phones, keep the chip of the section you're in visible in the row.
+  const isPhone = useIsPhone();
+  // On phones, Settings is a list of sections and each opens as its own screen (#appearance).
+  const hash = useHash();
+  const only = isPhone ? (GROUPS.find(([id]) => id === hash)?.[0] ?? null) : null;
   useEffect(() => {
-    document
-      .querySelector("[data-settings-chips] [data-active]")
-      ?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
-  }, [active]);
-  return (
-    // A list of sections on the left that follows you as you scroll (on phones: a row of chips at the top).
-    <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-10">
-      <aside className="hidden lg:block">
-        <nav className="sticky top-20 flex flex-col gap-0.5 pt-14 text-sm" aria-label={t("Settings sections")}>
-          {GROUPS.map(([id, label, GroupIcon]) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              aria-current={active === id ? "true" : undefined}
-              className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 ${
-                active === id ? "bg-hover font-medium text-text" : "text-muted hover:bg-hover hover:text-text"
-              }`}
-            >
-              <GroupIcon size={15} className="shrink-0" />
-              {label}
-            </a>
-          ))}
-        </nav>
-      </aside>
-      <div className="min-w-0 max-w-3xl">
-        <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="page-title text-3xl font-bold">{t("Settings")}</h1>
-          {/* Find a setting by name or by what it does ("snow", "rest days", "sound"). */}
-          <label className="relative ml-auto w-full sm:w-64">
-            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-            <input
-              className="input pl-8 pr-8"
-              placeholder={t("Find a setting…")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-              aria-label={t("Find a setting")}
-            />
-            {query && (
-              <button
-                className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
-                onClick={() => setQuery("")}
-                aria-label={t("Clear")}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </label>
-        </div>
-        <nav
-          className="sticky top-12 z-20 -mx-4 mb-6 flex gap-1 overflow-x-auto bg-bg/90 px-4 py-2 text-sm backdrop-blur [scrollbar-width:none] lg:hidden"
-          aria-label={t("Settings sections")}
-          data-settings-chips
+    window.scrollTo(0, 0);
+  }, [only]);
+  // Find a setting by name or by what it does ("snow", "rest days", "sound").
+  const search = (
+    <label className="relative block w-full md:ml-auto md:w-64">
+      <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+      <input
+        className="input pl-8 pr-8"
+        placeholder={t("Find a setting…")}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+        aria-label={t("Find a setting")}
+      />
+      {query && (
+        <button
+          className="icon-btn absolute right-1 top-1/2 -translate-y-1/2"
+          onClick={() => setQuery("")}
+          aria-label={t("Clear")}
         >
-          {GROUPS.map(([id, label]) => (
-            <a
-              key={id}
-              href={`#${id}`}
-              data-active={active === id || undefined}
-              className={`shrink-0 rounded-full border px-3 py-1 ${
-                active === id
-                  ? "border-accent bg-hover text-text"
-                  : "border-line text-muted hover:bg-hover hover:text-text"
-              }`}
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
+          <X size={13} />
+        </button>
+      )}
+    </label>
+  );
+  return (
+    // A list of sections on the left that follows you as you scroll.
+    <div className="mx-auto max-w-5xl lg:grid lg:grid-cols-[176px_minmax(0,1fr)] lg:gap-10">
+      {!isPhone && (
+        <aside className="hidden lg:block">
+          <nav className="sticky top-20 flex flex-col gap-0.5 pt-14 text-sm" aria-label={t("Settings sections")}>
+            {GROUPS.map(([id, label, GroupIcon]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                aria-current={active === id ? "true" : undefined}
+                className={`flex items-center gap-2 rounded-md px-2.5 py-1.5 ${
+                  active === id ? "bg-hover font-medium text-text" : "text-muted hover:bg-hover hover:text-text"
+                }`}
+              >
+                <GroupIcon size={15} className="shrink-0" />
+                {label}
+              </a>
+            ))}
+          </nav>
+        </aside>
+      )}
+      <div className="min-w-0 max-w-3xl">
+        {isPhone ? (
+          <>
+            <AppHeader title={only ? GROUPS.find(([id]) => id === only)![1] : t("Settings")} back={closeScreen} />
+            {!only && <div className="mb-4">{search}</div>}
+            {!only && !q && <SettingsIndex />}
+          </>
+        ) : (
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <h1 className="page-title text-3xl font-bold">{t("Settings")}</h1>
+            {search}
+          </div>
+        )}
 
-        <SearchCtx.Provider value={{ q, groupHit: false }}>
+        <SearchCtx.Provider value={{ q, groupHit: false, only: isPhone && !q ? (only ?? "none") : null }}>
           <div data-settings-search={q ? "" : undefined}>
             {q && (
               <p className="settings-empty mb-6 rounded-xl border border-dashed border-line p-6 text-center text-sm text-muted">
@@ -196,7 +197,7 @@ export default function SettingsPage() {
                           key={t.id}
                           data-theme={t.id}
                           onClick={() => setProfile({ theme: t.id })}
-                          className={`w-36 rounded-lg border-2 p-3 text-left ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
+                          className={`w-36 rounded-lg border-2 p-3 text-left max-md:w-[calc(50%-6px)] ${profile?.theme === t.id ? "border-accent" : "border-line"}`}
                           style={{ background: "var(--bg)", color: "var(--text)" }}
                         >
                           {/* The theme's own colors: its accent, text, soft text and lines. */}
@@ -425,6 +426,28 @@ const GROUPS = [
   ["privacy", t("Privacy"), ShieldCheck],
 ] as const;
 
+/** The first screen of Settings on phones: you, and a row for every section. */
+function SettingsIndex() {
+  const { user } = useData();
+  return (
+    <>
+      <ScreenLink id="profile" className="card press mb-4 flex items-center gap-3.5 p-4">
+        <UserAvatar size={52} />
+        <span className="min-w-0 flex-1">
+          <span className="app-title block truncate text-lg font-semibold">{user?.name || t("Profile")}</span>
+          <span className="block truncate text-sm text-muted">{user?.email}</span>
+        </span>
+        <ChevronRight size={17} className="shrink-0 text-muted opacity-60" />
+      </ScreenLink>
+      <RowCard>
+        {GROUPS.filter(([id]) => id !== "profile").map(([id, label, GroupIcon]) => (
+          <MenuRow key={id} screen={id} icon={<GroupIcon size={17} />} label={label} />
+        ))}
+      </RowCard>
+    </>
+  );
+}
+
 /** Your name and picture, as you and your friends see them. */
 function ProfileSection() {
   const { user, profile, setProfile } = useData();
@@ -527,16 +550,26 @@ function Group({
   more?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const { q } = useContext(SearchCtx);
+  const { q, only } = useContext(SearchCtx);
+  if (only && only !== id) return null;
   // Typing a section's name shows all of it; otherwise only the matching settings in it.
   const groupHit = !!q && matches(q, title);
   return (
-    <SearchCtx.Provider value={{ q, groupHit }}>
+    <SearchCtx.Provider value={{ q, groupHit, only }}>
       <section id={id} data-settings-group className="mb-10 scroll-mt-28 lg:scroll-mt-20">
-        <SettingTitle className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase" help={help} more={more}>
-          {title}
-        </SettingTitle>
-        <div className="divide-y divide-line rounded-xl border border-line bg-surface">{children}</div>
+        {/* On its own screen the title is already at the top. */}
+        {only !== id && (
+          <SettingTitle
+            className="mb-2 text-xs font-semibold tracking-wide text-muted uppercase"
+            help={help}
+            more={more}
+          >
+            {title}
+          </SettingTitle>
+        )}
+        <div className="divide-y divide-line rounded-xl border border-line bg-surface max-md:rounded-[20px] max-md:border-transparent">
+          {children}
+        </div>
       </section>
     </SearchCtx.Provider>
   );

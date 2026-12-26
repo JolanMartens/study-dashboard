@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-const QUERY = "(max-width: 639px)";
+const QUERY = "(max-width: 767px)";
 
 function subscribe(cb: () => void) {
   const mq = window.matchMedia(QUERY);
@@ -10,7 +10,7 @@ function subscribe(cb: () => void) {
   return () => mq.removeEventListener("change", cb);
 }
 
-/** True on phone-sized screens (narrower than Tailwind's sm breakpoint, 640px). */
+/** True on phone-sized screens (narrower than Tailwind's md breakpoint, 768px): these get the app design in components/mobile. */
 export function useIsPhone() {
   return useSyncExternalStore(
     subscribe,

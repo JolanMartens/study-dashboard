@@ -32,6 +32,7 @@ import {
 import type { ClassEntry, ClassKind, TagColor, TimetableFeed } from "@/lib/types";
 import { ColorPicker, Field, Modal } from "@/components/ui";
 import { Icon } from "@/components/Icon";
+import { MobileClasses } from "@/components/mobile/Classes";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { dateLocale, t, tx } from "@/lib/i18n";
 
@@ -40,6 +41,7 @@ const WEEKDAYS = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t(
 
 export default function TimetablePage() {
   const { profile, setProfile } = useData();
+  const isPhone = useIsPhone();
   const [week, setWeek] = useState(() => mondayOf(new Date()));
   const [editing, setEditing] = useState<ClassEntry | "new" | null>(null);
   const [showing, setShowing] = useState<TimetableEvent | null>(null);
@@ -51,12 +53,7 @@ export default function TimetablePage() {
   const hasWeekend = events.some((e) => e.start.getDay() === 0 || e.start.getDay() === 6);
   const showWeekend = !!profile?.timetable_weekend || hasWeekend;
   const days = Array.from({ length: showWeekend ? 7 : 5 }, (_, i) => addDaysDate(week, i));
-  // Phones show one day at a time, picked from a row of day buttons
-  const isPhone = useIsPhone();
-  const [pickedDay, setPickedDay] = useState(() => (new Date().getDay() + 6) % 7);
-  const dayIdx = Math.min(pickedDay, days.length - 1);
-  const shown = isPhone ? [days[dayIdx]] : days;
-  const cols = `${isPhone ? 44 : 52}px repeat(${shown.length}, minmax(0, 1fr))`;
+  const cols = `52px repeat(${days.length}, minmax(0, 1fr))`;
 
   const timed = events.filter((e) => !e.allDay);
   const allDay = events.filter((e) => e.allDay);
@@ -71,6 +68,24 @@ export default function TimetablePage() {
   ).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" })}`;
   const feedErrors = feeds.filter((f) => errors[f.url]);
 
+  // A class you typed in opens its form, one from a calendar link its details.
+  const open = (e: TimetableEvent) =>
+    e.classId ? setEditing(profile?.timetable?.find((c) => c.id === e.classId) ?? null) : setShowing(e);
+  const dialogs = (
+    <>
+      {editing && <ClassModal entry={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      {showing && <EventModal event={showing} onClose={() => setShowing(null)} />}
+      {feedsOpen && <FeedsModal onClose={() => setFeedsOpen(false)} />}
+    </>
+  );
+
+  if (isPhone)
+    return (
+      <>
+        <MobileClasses onOpen={open} onAdd={() => setEditing("new")} onFeeds={() => setFeedsOpen(true)} />
+        {dialogs}
+      </>
+    );
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center gap-2">
@@ -133,38 +148,12 @@ export default function TimetablePage() {
         </div>
       )}
 
-      {isPhone && (
-        <div className="mb-3 flex gap-1">
-          {days.map((d, i) => {
-            const today = d.toDateString() === new Date().toDateString();
-            const count = events.filter((e) => !e.allDay && e.start.toDateString() === d.toDateString()).length;
-            return (
-              <button
-                key={d.getTime()}
-                onClick={() => setPickedDay(i)}
-                className={`flex flex-1 flex-col items-center rounded-lg border py-1.5 text-xs ${
-                  i === dayIdx ? "border-accent bg-accent text-accent-fg" : "border-line"
-                }`}
-              >
-                <span className={i === dayIdx ? "" : "text-muted"}>{WEEKDAYS[(d.getDay() + 6) % 7]}</span>
-                <span className={`text-sm tabular-nums ${today || i === dayIdx ? "font-semibold" : "font-medium"}`}>
-                  {d.getDate()}
-                </span>
-                <span
-                  className={`mt-0.5 h-1 w-1 rounded-full ${count ? (i === dayIdx ? "bg-accent-fg" : "bg-accent") : ""}`}
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
-
       <div className="card overflow-x-auto p-0">
-        <div className={isPhone ? "" : "min-w-[640px]"}>
+        <div className="min-w-[640px]">
           {/* Day headers */}
           <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
             <div />
-            {shown.map((d) => {
+            {days.map((d) => {
               const today = d.toDateString() === new Date().toDateString();
               return (
                 <div key={d.getTime()} className="border-l border-line px-2 py-2 text-sm">
@@ -185,7 +174,7 @@ export default function TimetablePage() {
           {allDay.length > 0 && (
             <div className="grid border-b border-line" style={{ gridTemplateColumns: cols }}>
               <div className="px-1 py-1 text-[10px] text-muted">{t("All day")}</div>
-              {shown.map((d) => (
+              {days.map((d) => (
                 <div key={d.getTime()} className="flex flex-col gap-0.5 border-l border-line p-1">
                   {allDay
                     .filter((e) => e.start <= d && e.end > d)
@@ -215,25 +204,21 @@ export default function TimetablePage() {
                 </div>
               ))}
             </div>
-            {shown.map((d) => (
+            {days.map((d) => (
               <DayColumn
                 key={d.getTime()}
                 day={d}
                 firstHour={firstHour}
                 hours={hours.length}
                 events={timed.filter((e) => e.start.toDateString() === d.toDateString())}
-                onOpen={(e) =>
-                  e.classId ? setEditing(profile?.timetable?.find((c) => c.id === e.classId) ?? null) : setShowing(e)
-                }
+                onOpen={open}
               />
             ))}
           </div>
         </div>
       </div>
 
-      {editing && <ClassModal entry={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
-      {showing && <EventModal event={showing} onClose={() => setShowing(null)} />}
-      {feedsOpen && <FeedsModal onClose={() => setFeedsOpen(false)} />}
+      {dialogs}
     </div>
   );
 }

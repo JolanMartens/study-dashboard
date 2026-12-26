@@ -38,7 +38,7 @@ export function AddTimeButton({ date }: { date: string }) {
   );
 }
 
-function AddTimeDialog({ date, onClose }: { date: string; onClose: () => void }) {
+export function AddTimeDialog({ date, onClose }: { date: string; onClose: () => void }) {
   const { insert, remove } = useData();
   const today = todayISO();
   const [day, setDay] = useState(date < today ? date : today);
@@ -159,14 +159,12 @@ function TargetPicker({
         chapters
           .filter((ch) => ch.course_id === c.id)
           .sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
-          .map(
-            (ch): SessionLink => ({
-              itemId: ch.id,
-              courseId: c.id,
-              chapterId: ch.id,
-              label: `${c.name} · ${ch.title}`,
-            }),
-          ),
+          .map((ch): SessionLink => ({
+            itemId: ch.id,
+            courseId: c.id,
+            chapterId: ch.id,
+            label: `${c.name} · ${ch.title}`,
+          })),
       ),
     },
     {
@@ -177,14 +175,12 @@ function TargetPicker({
           lessons
             .filter((l) => l.course_id === c.id)
             .sort((a, b) => a.sort - b.sort)
-            .map(
-              (l): SessionLink => ({
-                itemId: l.id,
-                courseId: c.id,
-                lessonId: l.id,
-                label: `${c.name} · ${l.title}`,
-              }),
-            ),
+            .map((l): SessionLink => ({
+              itemId: l.id,
+              courseId: c.id,
+              lessonId: l.id,
+              label: `${c.name} · ${l.title}`,
+            })),
         ),
     },
     {

@@ -26,6 +26,8 @@ import { SortableList } from "@/components/Sortable";
 import { ColorPicker, Field, InlineEdit, Modal } from "@/components/ui";
 import { IconPicker } from "@/components/IconPicker";
 import { Icon } from "@/components/Icon";
+import { MobileCourses } from "@/components/mobile/Courses";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { t } from "@/lib/i18n";
 
 export default function CoursesPage() {
@@ -33,6 +35,9 @@ export default function CoursesPage() {
   const [yearId, setYearId] = useState<string | null>(activeTerm?.year_id ?? years[years.length - 1]?.id ?? null);
   const year = years.find((y) => y.id === yearId) ?? years[years.length - 1];
   const [importing, setImporting] = useState(false);
+  const isPhone = useIsPhone();
+  const [editing, setEditing] = useState<Course | null>(null);
+  const [adding, setAdding] = useState(false);
 
   const newYear = async () => {
     const last = years[years.length - 1]?.name.match(/(\d{4})/);
@@ -41,11 +46,11 @@ export default function CoursesPage() {
     if (name?.trim()) addYear(name.trim());
   };
 
-  return (
+  const page = (
     <div>
       <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-3xl font-bold">{t("Courses")}</h1>
-        <div className="ml-auto flex flex-wrap items-center gap-1">
+        {!isPhone && <h1 className="page-title text-3xl font-bold">{t("Courses")}</h1>}
+        <div className="flex flex-wrap items-center gap-1 md:ml-auto">
           {years.map((y) => (
             <button
               key={y.id}
@@ -73,6 +78,26 @@ export default function CoursesPage() {
       {year ? <YearView year={year} /> : <p className="text-muted">{t("Add a year to get started.")}</p>}
       {importing && year && <ImportModal yearId={year.id} onClose={() => setImporting(false)} />}
     </div>
+  );
+  if (!isPhone) return page;
+  // A new course goes in the semester you're looking at.
+  const kind = activeTerm?.kind;
+  return (
+    <>
+      <MobileCourses
+        manage={page}
+        onEdit={setEditing}
+        onAdd={() => (activeTerm || year ? setAdding(true) : void newYear())}
+      />
+      {editing && <CourseModal course={editing} onClose={() => setEditing(null)} />}
+      {adding && (
+        <CourseModal
+          yearId={activeTerm?.year_id ?? year!.id}
+          period={kind === "s1" || kind === "s2" ? kind : "s1"}
+          onClose={() => setAdding(false)}
+        />
+      )}
+    </>
   );
 }
 

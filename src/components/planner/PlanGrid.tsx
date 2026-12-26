@@ -877,10 +877,7 @@ export function BlockChip({
 /** What the plus menu adds for a course: the whole course, one chapter or one lesson. */
 /** "task": your own task for the course (exercises, old exams…), not tied to a chapter or lesson. */
 type AddTarget =
-  | { type: "whole" }
-  | { type: "task" }
-  | { type: "chapter"; id: string }
-  | { type: "lesson"; id: string };
+  { type: "whole" } | { type: "task" } | { type: "chapter"; id: string } | { type: "lesson"; id: string };
 /** The plus menu remembers your last pick on this device (no saves to your account needed). */
 const ADD_LAST = "plan-add-last";
 type AddLast = { courseId?: string; review?: boolean; lessons?: boolean; target?: AddTarget };
@@ -945,7 +942,7 @@ export function AddBlock({ date, slot, labeled = false }: { date: string; slot: 
  * The plus menu: course, then chapter or lesson (each opens a panel on the right), estimated time,
  * and Add. It starts on what you picked last time, with the next chapter ready.
  */
-function AddPanel({
+export function AddPanel({
   date,
   slot,
   close,
@@ -1349,6 +1346,12 @@ function Flyout({
       const a = anchor.current;
       if (!a) return;
       const panel = (a.closest("[data-popover-panel]") as HTMLElement | null) ?? a;
+      // Phones: a sheet of its own on top of the menu, big enough for a long list.
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        const maxHeight = Math.round(window.innerHeight * 0.7);
+        const top = window.innerHeight - maxHeight;
+        return setPos({ left: 0, top, width: window.innerWidth, maxHeight, over: true });
+      }
       const pr = panel.getBoundingClientRect();
       const ar = a.getBoundingClientRect();
       const vw = window.innerWidth;
@@ -1391,7 +1394,7 @@ function Flyout({
     <div
       ref={ref}
       data-keep-popover
-      className="flyout-in fixed z-[61] flex flex-col rounded-lg border border-line bg-surface p-1.5 shadow-lg"
+      className="flyout-in fixed z-[61] flex flex-col rounded-lg border border-line bg-surface p-1.5 shadow-lg max-md:rounded-t-3xl max-md:rounded-b-none max-md:p-4"
       style={{
         left: pos.left,
         top: pos.top,
@@ -1441,6 +1444,7 @@ function Segmented<T>({ options, value, onChange }: { options: [T, string][]; va
 /** A planned block, opened from the planner: the full title, notes, estimate and where it sits. */
 export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; slots: string[]; onClose: () => void }) {
   const { blocks, update } = useData();
+  const isPhone = useIsPhone();
   // Follow the live block so edits show right away; close if it was removed.
   const block = blocks.find((x) => x.id === b0.id);
   if (!block) return null;
@@ -1463,6 +1467,18 @@ export function BlockModal({ block: b0, slots, onClose }: { block: PlanBlock; sl
         />
       )}
       <BlockDetail block={block} slots={slots} />
+      {/* No dragging to another day on a phone: pick the day here. */}
+      {isPhone && (
+        <label className="mt-3 flex items-center gap-3 text-sm">
+          <span className="flex-1 font-medium">{t("Day")}</span>
+          <input
+            type="date"
+            className="input w-auto"
+            value={block.date}
+            onChange={(e) => e.target.value && update("blocks", block.id, { date: e.target.value })}
+          />
+        </label>
+      )}
       {!block.done && <BlockGoal block={block} />}
       {block.kind !== "sport" && (
         <textarea
