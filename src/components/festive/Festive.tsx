@@ -78,15 +78,17 @@ export function FestiveLights() {
       </svg>
       <div className="flex h-full justify-around">
         {Array.from({ length: 40 }, (_, i) => (
-          <span
-            key={i}
-            className={`festive-bulb ${i >= 20 ? "max-md:hidden" : ""}`}
-            style={{
-              background: BULBS[i % BULBS.length],
-              color: BULBS[i % BULBS.length],
-              animationDelay: `${(i % 7) * 0.35}s`,
-            }}
-          />
+          // A narrower bar gets fewer: 10 on a phone, 20 on a tablet. (Hidden around the bulb: its own style shows it.)
+          <span key={i} className={i >= 20 ? "max-md:hidden" : i >= 10 ? "max-sm:hidden" : ""}>
+            <span
+              className="festive-bulb"
+              style={{
+                background: BULBS[i % BULBS.length],
+                color: BULBS[i % BULBS.length],
+                animationDelay: `${(i % 7) * 0.35}s`,
+              }}
+            />
+          </span>
         ))}
       </div>
     </div>
