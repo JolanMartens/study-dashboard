@@ -39,6 +39,7 @@ const NAMES: Record<string, string> = {
   room: t("Study rooms: live updates"),
   "room-here": t('Study rooms: "I\'m here" signals'),
   "room-timer": t("Study rooms: timer"),
+  "room-me": t("Study rooms: your timeline and break"),
   share: t("Shared courses and exams"),
   settings: t("Settings and profile"),
   usage: t("This page and its counts"),

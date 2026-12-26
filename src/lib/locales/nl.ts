@@ -2063,6 +2063,7 @@ export const NL: Record<string, string> = {
   "Study rooms: live updates": "Studieruimtes: live updates",
   "Study rooms: \"I'm here\" signals": "Studieruimtes: signalen \"ik ben hier\"",
   "Study rooms: timer": "Studieruimtes: timer",
+  "Study rooms: your timeline and break": "Studieruimtes: je tijdlijn en pauze",
   "Shared courses and exams": "Gedeelde vakken en examens",
   "Settings and profile": "Instellingen en profiel",
   "This page and its counts": "Deze pagina en haar aantallen",

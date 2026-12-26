@@ -4,6 +4,7 @@
  * Data is kept in localStorage in this browser only. Never used in production.
  */
 import type { Profile } from "../types";
+import type { RoomMe } from "../roomMe";
 import {
   TABLES,
   type AppUser,
@@ -509,8 +510,10 @@ function seed(): DB {
 const FRIENDS_KEY = KEY + "-public";
 const SHARED_KEY = KEY + "-shared";
 const ROOMS_KEY = KEY + "-rooms";
+const ROOM_ME_KEY = KEY + "-room-me";
 /** Demo rooms live in this browser; other tabs see changes through the storage event. */
 const roomWatchers = new Set<() => void>();
+const roomMeWatchers = new Set<() => void>();
 function readRooms() {
   return readJSON<Record<string, StudyRoom>>(ROOMS_KEY, {});
 }
@@ -631,7 +634,7 @@ export function createDemoBackend(): Backend {
     resetPassword: async () => {},
     reauthKind: () => "none" as const,
     async deleteAccount() {
-      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY, ROOMS_KEY]) localStorage.removeItem(k);
+      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY, ROOMS_KEY, ROOM_ME_KEY]) localStorage.removeItem(k);
       localStorage.setItem(KEY + "-signed-out", "1");
       emit();
     },
@@ -749,6 +752,25 @@ export function createDemoBackend(): Backend {
       const all = readRooms();
       delete all[code];
       writeRooms(all);
+    },
+    watchRoomMe(_uid, cb) {
+      const emit = () => cb(readJSON<RoomMe | null>(ROOM_ME_KEY, null));
+      const onStorage = (e: StorageEvent) => e.key === ROOM_ME_KEY && emit();
+      roomMeWatchers.add(emit);
+      window.addEventListener("storage", onStorage);
+      queueMicrotask(emit);
+      return () => {
+        roomMeWatchers.delete(emit);
+        window.removeEventListener("storage", onStorage);
+      };
+    },
+    async changeRoomMe(uid, change) {
+      const next = change(readJSON<RoomMe | null>(ROOM_ME_KEY, null));
+      if (next) await this.saveRoomMe(uid, next);
+    },
+    async saveRoomMe(_uid, me) {
+      localStorage.setItem(ROOM_ME_KEY, JSON.stringify(me));
+      roomMeWatchers.forEach((f) => f());
     },
     async getUsage(days) {
       return days.map((day, i) => ({

@@ -1,4 +1,5 @@
 import type { Profile } from "../types";
+import type { RoomMe } from "../roomMe";
 import type { UsageDay } from "../usage";
 
 export type TableName =
@@ -214,6 +215,15 @@ export interface Backend {
   /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
   advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;
   deleteRoom(code: string): Promise<void>;
+  /** Your own side of the room you're in (only you can read it), live from all your devices. */
+  watchRoomMe(uid: string, cb: (me: RoomMe | null) => void, onError: (e: Error) => void): () => void;
+  /**
+   * Changes it based on what's on the server right now, so two devices never both do the same thing. `change` can run
+   * again when another device was just first; null changes nothing. Fails without a connection.
+   */
+  changeRoomMe(uid: string, change: (me: RoomMe | null) => RoomMe | null): Promise<void>;
+  /** Overwrites it; without a connection it's sent later. */
+  saveRoomMe(uid: string, me: RoomMe): Promise<void>;
 
   /** Everyone's reads and writes per feature on these days (see lib/usage.ts). */
   getUsage(days: string[]): Promise<UsageDay[]>;

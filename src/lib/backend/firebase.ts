@@ -45,6 +45,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../types";
+import type { RoomMe } from "../roomMe";
 import { firebaseConfig, useEmulator } from "./env";
 import {
   TABLES,
@@ -73,7 +74,7 @@ const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
 const readsOf = (snap: QuerySnapshot) => (snap.metadata.fromCache ? 0 : Math.max(1, snap.size));
 
 /** Counts the reads of a live document: one to start, then one per change from the server. */
-function liveReads(source: "friends" | "room") {
+function liveReads(source: "friends" | "room" | "room-me") {
   countReads(source);
   let first = true;
   return (snap: DocumentSnapshot) => {
@@ -554,6 +555,34 @@ export function createFirebaseBackend(): Backend {
     },
     async deleteRoom(code) {
       await deleteDoc(doc(db, "rooms", code));
+    },
+    // On your own (private) user document, so it needs no new database rules.
+    watchRoomMe(uid, cb, onError) {
+      const counted = liveReads("room-me");
+      return onSnapshot(
+        userDoc(uid),
+        (snap) => {
+          counted(snap);
+          cb((snap.data()?.room_me as RoomMe | undefined) ?? null);
+        },
+        (e) => onError(e),
+      );
+    },
+    async changeRoomMe(uid, change) {
+      // The transaction would keep trying for a while first.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("Offline");
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(userDoc(uid));
+        countReads("room-me");
+        const next = change((snap.data()?.room_me as RoomMe | undefined) ?? null);
+        if (!next) return;
+        countWrites("room-me");
+        tx.update(userDoc(uid), { room_me: next });
+      });
+    },
+    async saveRoomMe(uid, me) {
+      countWrites("room-me");
+      await updateDoc(userDoc(uid), { room_me: me });
     },
 
     async getUsage(days) {

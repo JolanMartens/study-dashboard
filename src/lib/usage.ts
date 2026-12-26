@@ -20,6 +20,7 @@ export type UsageSource =
   | "room"
   | "room-here"
   | "room-timer"
+  | "room-me"
   | "share"
   | "settings"
   | "usage"
