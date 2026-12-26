@@ -146,7 +146,7 @@ GitHub's own schedule isn't reliable: it skips most runs of a job that should ru
 2. On cron-job.org, create a cronjob:
    - **URL:** `https://api.github.com/repos/JolanMartens/study-dashboard/actions/workflows/notifications.yml/dispatches`
    - **Schedule:** every 5 minutes
-   - **Advanced › Headers:** `Authorization` = `Bearer ` followed by the token, and `Accept` = `application/vnd.github+json`
+   - **Advanced › Headers:** `Authorization` = `Bearer ` followed by the token, `Accept` = `application/vnd.github+json`, and `Content-Type` = `application/json` (without it, cron-job.org can refuse the job as "malformed")
    - **Advanced › Request method:** `POST`, **Request body:** `{"ref":"main"}`
    - Turn on the notification for when the job fails.
 3. Click **Test run**. A 2xx answer is good, and a new run shows up under **Actions › Notifications**.
