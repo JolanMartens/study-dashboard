@@ -3,7 +3,8 @@
  * every 5 minutes. For everyone who turned notifications on (Settings > Notifications) it sends:
  *
  *   - the morning overview: exams, planned study blocks and tasks due today or late, once a day, at the
- *     time they picked (or up to 3 hours later, if a run was late);
+ *     time they picked (or up to 3 hours later, if a run was late). Picking a later time after it was sent
+ *     sends it again at that time;
  *   - due soon: one reminder per task or to-do, once per due date, from the chosen number of days before
  *     it's due, at the time they picked (never after 22:00).
  *
@@ -260,11 +261,11 @@ async function run() {
         if (delivered) sent++;
       }
 
-      // Morning overview
+      // Morning overview: once a day, but if you pick a later time after it was sent, it comes again then.
       const at = minutes(p.notify_morning_at || "07:30");
       if (
         p.notify_morning !== false &&
-        state.morning !== today &&
+        (state.morning !== today || at > minutes(state.morning_at ?? "00:00")) &&
         minutes(now) >= at &&
         minutes(now) < at + MORNING_WINDOW_MIN
       ) {
@@ -273,6 +274,7 @@ async function run() {
         gone.forEach((g) => goneAll.add(g));
         if (delivered) {
           patch.morning = today;
+          patch.morning_at = now;
           sent++;
         }
       }
