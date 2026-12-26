@@ -8,6 +8,9 @@ import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
 import { dayISO, formatMinutes, streak, studyTasks } from "@/lib/stats";
 import type { Session } from "@/lib/types";
+import { useIsPhone } from "@/lib/useIsPhone";
+import { Icon } from "@/components/Icon";
+import { AppHeader, Chip, ChipRow, Segments, closeScreen } from "@/components/mobile/kit";
 import { dateLocale, t } from "@/lib/i18n";
 
 const RANGES = [
@@ -53,6 +56,7 @@ function byWeekday(sessions: Session[]) {
 
 export default function StatsPage() {
   const { sessions, tasks, courses, contexts } = useData();
+  const isPhone = useIsPhone();
   const [range, setRange] = useState<number>(90);
   const [courseId, setCourseId] = useState<string>("");
 
@@ -76,30 +80,61 @@ export default function StatsPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="page-title text-3xl font-bold">{t("Stats")}</h1>
-        <div className="ml-auto flex flex-wrap gap-2">
-          <select className="input w-auto py-1 text-sm" value={courseId} onChange={(e) => setCourseId(e.target.value)}>
-            <option value="">{t("All courses")}</option>
-            {usedCourses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <div className="flex rounded-md border border-line p-0.5">
-            {RANGES.map((r) => (
-              <button
-                key={r.id}
-                onClick={() => setRange(r.id)}
-                className={`rounded px-2.5 py-1 text-sm ${range === r.id ? "bg-hover font-medium" : "text-muted"}`}
-              >
-                {r.label}
-              </button>
-            ))}
+      {isPhone ? (
+        <>
+          <AppHeader title={t("Stats")} back={closeScreen} />
+          <Segments
+            className="mb-2.5!"
+            value={String(range)}
+            onChange={(v) => setRange(Number(v))}
+            options={RANGES.map((r) => [String(r.id), r.label] as const)}
+          />
+          {usedCourses.length > 0 && (
+            <div className="mb-4">
+              <ChipRow>
+                <Chip on={!courseId} onClick={() => setCourseId("")}>
+                  {t("All courses")}
+                </Chip>
+                {usedCourses.map((c) => (
+                  <Chip key={c.id} on={courseId === c.id} onClick={() => setCourseId(courseId === c.id ? "" : c.id)}>
+                    <Icon value={c.icon} size={14} />
+                    <span className="max-w-40 truncate">{c.name}</span>
+                  </Chip>
+                ))}
+              </ChipRow>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="mb-6 flex flex-wrap items-center gap-3">
+          <h1 className="page-title text-3xl font-bold">{t("Stats")}</h1>
+          <div className="ml-auto flex flex-wrap gap-2">
+            <select
+              className="input w-auto py-1 text-sm"
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+            >
+              <option value="">{t("All courses")}</option>
+              {usedCourses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <div className="flex rounded-md border border-line p-0.5">
+              {RANGES.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => setRange(r.id)}
+                  className={`rounded px-2.5 py-1 text-sm ${range === r.id ? "bg-hover font-medium" : "text-muted"}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {sessions.length === 0 ? (
         <div className="card p-10 text-center text-muted">
@@ -128,13 +163,22 @@ export default function StatsPage() {
             <ChapterTime course={selectedCourse} sessions={filtered} from={range ? dayISO(-(range - 1)) : "0000"} />
           )}
 
-          <WhenChart hours={hours} days={days} bestHour={hours[bestHour] ? bestHour : null} bestDay={total ? bestDay : null} />
+          <WhenChart
+            hours={hours}
+            days={days}
+            bestHour={hours[bestHour] ? bestHour : null}
+            bestDay={total ? bestDay : null}
+          />
 
           <EfficiencyCard sessions={filtered} allMinutes={hours} />
 
           <div className="card mt-6 p-5">
             <h2 className="mb-1 font-semibold">{t("Study days")}</h2>
-            <p className="mb-4 text-sm text-muted">{t("The last 12 months. Darker means more study time that day.")}</p>
+            <p className="mb-4 text-sm text-muted">
+              {isPhone
+                ? t("The last 5 months. Darker means more study time that day.")
+                : t("The last 12 months. Darker means more study time that day.")}
+            </p>
             <Heatmap sessions={forCourse} />
           </div>
         </>
@@ -179,9 +223,11 @@ function WhenChart({
   const top = Math.ceil(max / step) * step;
   const ticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
 
-  const W = 760;
-  const H = 220;
-  const padL = 44;
+  // Drawn at about its real size on phones, so the labels stay readable.
+  const isPhone = useIsPhone();
+  const W = isPhone ? 340 : 760;
+  const H = isPhone ? 190 : 220;
+  const padL = isPhone ? 32 : 44;
   const padB = 24;
   const plotW = W - padL - 8;
   const plotH = H - padB - 8;
@@ -337,13 +383,14 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
   const perDay = new Map<string, number>();
   sessions.forEach((s) => perDay.set(s.date, (perDay.get(s.date) ?? 0) + s.minutes));
 
-  // 53 columns ending with the current week.
+  // A year of columns (on phones what fits with squares you can see), ending with the current week.
+  const cols = useIsPhone() ? 22 : 53;
   const today = new Date(todayISO() + "T12:00");
   const dow = (today.getDay() + 6) % 7;
   const start = new Date(today);
-  start.setDate(start.getDate() - dow - 52 * 7);
+  start.setDate(start.getDate() - dow - (cols - 1) * 7);
   const weeks: { date: string; future: boolean }[][] = [];
-  for (let w = 0; w < 53; w++) {
+  for (let w = 0; w < cols; w++) {
     const col = [];
     for (let d = 0; d < 7; d++) {
       const day = new Date(start);
@@ -356,7 +403,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
   const months: { label: string; col: number }[] = [];
   weeks.forEach((col, i) => {
     const first = col.find((c) => c.date.endsWith("-01"));
-    if (first && i < 52)
+    if (first && i < cols - 1)
       months.push({
         label: new Date(first.date + "T12:00").toLocaleDateString(dateLocale(), {
           month: "short",
@@ -371,7 +418,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
         <div />
         <div className="relative h-4 text-[11px] text-muted">
           {months.map((m) => (
-            <span key={m.col} className="absolute" style={{ left: `${(m.col / 53) * 100}%` }}>
+            <span key={m.col} className="absolute" style={{ left: `${(m.col / cols) * 100}%` }}>
               {m.label}
             </span>
           ))}
@@ -387,7 +434,7 @@ function Heatmap({ sessions }: { sessions: Session[] }) {
           className="grid grid-flow-col grid-rows-7"
           style={{
             gap: GAP,
-            gridTemplateColumns: "repeat(53, minmax(0, 1fr))",
+            gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`,
           }}
         >
           {weeks.flat().map((c) => {

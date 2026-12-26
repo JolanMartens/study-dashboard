@@ -5,6 +5,7 @@ import {
   CalendarClock,
   Check,
   ChevronDown,
+  ChevronRight,
   Copy,
   Flame,
   MoreHorizontal,
@@ -15,7 +16,7 @@ import {
   UserPlus,
   Users,
 } from "lucide-react";
-import { Help, MenuItem, Popover } from "@/components/ui";
+import { Help, MenuItem, Modal, Popover } from "@/components/ui";
 import { askConfirm } from "@/components/Dialogs";
 import { useData } from "@/lib/data";
 import { getBackend, type PublicProfile } from "@/lib/backend";
@@ -24,6 +25,8 @@ import { todayISO } from "@/lib/dates";
 import { isInRoom, isOnline, isRoomTimerUnknown, isStudying, withLiveRoom } from "@/lib/presence";
 import { isSharing } from "@/lib/types";
 import { Icon } from "@/components/Icon";
+import { AppHeader, HeaderButton, RowCard } from "@/components/mobile/kit";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { useRoom } from "@/components/social/Room";
 import { StudyRoomCard } from "@/components/social/StudyRoomCard";
 import { Avatar, StatusPill, StudyFace, studyGroups } from "@/components/social/StudyingNow";
@@ -64,6 +67,8 @@ function activity(
 export default function FriendsPage() {
   const { user, profile, setProfile, addFriend, removeFriend, sessions, tasks, contexts, blocks, live } = useData();
   const { room, code: myRoom, joinPublic } = useRoom();
+  const isPhone = useIsPhone();
+  const [openFriend, setOpenFriend] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [joinMsg, setJoinMsg] = useState<{ text: string; inRoom: boolean } | null>(null);
   const [profiles, setFriends] = useState<PublicProfile[]>([]);
@@ -142,107 +147,129 @@ export default function FriendsPage() {
   );
   const studyingNow = friends.filter((f) => activity(f, now));
 
+  const addPanel = (
+    <div className="flex flex-col gap-3 p-3 text-sm">
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          checked={sharing}
+          onChange={(e) => setProfile({ share_profile: e.target.checked })}
+        />
+        <span className="font-medium">{t("Share my progress with friends")}</span>
+        <Help more={t("Turn it off any time and it disappears.")}>
+          {t(
+            "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course, and your upcoming exams (you can turn those off under Share on the Exams page). Never your tasks or notes.",
+          )}
+        </Help>
+      </label>
+      {user && (
+        <div>
+          <div className="mb-1 text-xs text-muted">{t("Your friend code")}</div>
+          <div className="flex items-center gap-2 rounded-lg bg-hover px-2.5 py-1.5">
+            <code className="min-w-0 flex-1 truncate font-mono text-xs select-all">{user.uid}</code>
+            <button
+              className="btn py-0.5 text-xs"
+              onClick={() => {
+                navigator.clipboard?.writeText(user.uid);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              }}
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("Copied") : t("Copy")}
+            </button>
+          </div>
+          {!sharing && (
+            <p className="mt-1 text-xs text-muted">{t("Turn on sharing above so friends who add you can see you.")}</p>
+          )}
+        </div>
+      )}
+      <div>
+        <div className="mb-1 text-xs text-muted">{t("Add a friend")}</div>
+        <div className="flex gap-2">
+          <input
+            className="input py-1"
+            placeholder={t("Paste their friend code")}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && add()}
+          />
+          <button className="btn btn-primary py-1" onClick={add} disabled={!code.trim()}>
+            {t("Add")}
+          </button>
+        </div>
+        {msg ? (
+          <p className="mt-1.5 text-xs text-muted">{msg}</p>
+        ) : (
+          <p className="mt-1.5 text-xs text-muted">{t("One code is enough: they get you back automatically.")}</p>
+        )}
+      </div>
+      {hidden.length > 0 && (
+        <div>
+          <div className="mb-1 text-xs text-muted">{t("Not sharing right now")}</div>
+          {hidden.map((id) => (
+            <div key={id} className="flex items-center gap-2 py-0.5">
+              <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{id}</code>
+              <button className="btn py-0.5 text-xs" onClick={() => confirmRemove(id, null)}>
+                <UserMinus size={13} /> {t("Remove")}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+  const card = (f: PublicProfile) => (
+    <FriendCard
+      key={f.uid}
+      f={f}
+      now={now}
+      onCopy={() => navigator.clipboard?.writeText(f.uid)}
+      onRemove={() => confirmRemove(f.uid, f.name)}
+    />
+  );
+  const shown = friends.find((f) => f.uid === openFriend);
+
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="mb-6 flex items-center gap-2">
-        <h1 className="page-title text-3xl font-bold">{t("Friends")}</h1>
-        <div className="flex-1" />
-        <Popover
-          width={360}
-          align="right"
-          trigger={({ toggle, open }) => (
-            <button className={`btn btn-primary text-sm ${open ? "brightness-110" : ""}`} onClick={toggle}>
-              <UserPlus size={14} /> {t("Add friend")} <ChevronDown size={13} />
-            </button>
-          )}
-        >
-          {() => (
-            <div className="flex flex-col gap-3 p-3 text-sm">
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4"
-                  checked={sharing}
-                  onChange={(e) => setProfile({ share_profile: e.target.checked })}
-                />
-                <span className="font-medium">{t("Share my progress with friends")}</span>
-                <Help more={t("Turn it off any time and it disappears.")}>
-                  {t(
-                    "Friends who have your code can see your name, whether you're studying right now, your study time and streak, and how far you are with the chapters and lessons of each course, and your upcoming exams (you can turn those off under Share on the Exams page). Never your tasks or notes.",
-                  )}
-                </Help>
-              </label>
-              {user && (
-                <div>
-                  <div className="mb-1 text-xs text-muted">{t("Your friend code")}</div>
-                  <div className="flex items-center gap-2 rounded-lg bg-hover px-2.5 py-1.5">
-                    <code className="min-w-0 flex-1 truncate font-mono text-xs select-all">{user.uid}</code>
-                    <button
-                      className="btn py-0.5 text-xs"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(user.uid);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1500);
-                      }}
-                    >
-                      {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? t("Copied") : t("Copy")}
-                    </button>
-                  </div>
-                  {!sharing && (
-                    <p className="mt-1 text-xs text-muted">
-                      {t("Turn on sharing above so friends who add you can see you.")}
-                    </p>
-                  )}
-                </div>
-              )}
-              <div>
-                <div className="mb-1 text-xs text-muted">{t("Add a friend")}</div>
-                <div className="flex gap-2">
-                  <input
-                    className="input py-1"
-                    placeholder={t("Paste their friend code")}
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && add()}
-                  />
-                  <button className="btn btn-primary py-1" onClick={add} disabled={!code.trim()}>
-                    {t("Add")}
-                  </button>
-                </div>
-                {msg ? (
-                  <p className="mt-1.5 text-xs text-muted">{msg}</p>
-                ) : (
-                  <p className="mt-1.5 text-xs text-muted">
-                    {t("One code is enough: they get you back automatically.")}
-                  </p>
-                )}
-              </div>
-              {hidden.length > 0 && (
-                <div>
-                  <div className="mb-1 text-xs text-muted">{t("Not sharing right now")}</div>
-                  {hidden.map((id) => (
-                    <div key={id} className="flex items-center gap-2 py-0.5">
-                      <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted">{id}</code>
-                      <button className="btn py-0.5 text-xs" onClick={() => confirmRemove(id, null)}>
-                        <UserMinus size={13} /> {t("Remove")}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </Popover>
-        <button className="btn text-sm" onClick={refresh} title={t("Refresh")}>
-          <RefreshCw size={14} /> {t("Refresh")}
-        </button>
-      </div>
+      {isPhone ? (
+        <AppHeader title={t("Friends")}>
+          <Popover
+            trigger={({ toggle }) => (
+              <HeaderButton label={t("Add friend")} onClick={toggle}>
+                <UserPlus size={17} />
+              </HeaderButton>
+            )}
+          >
+            {() => addPanel}
+          </Popover>
+        </AppHeader>
+      ) : (
+        <div className="mb-6 flex items-center gap-2">
+          <h1 className="page-title text-3xl font-bold">{t("Friends")}</h1>
+          <div className="flex-1" />
+          <Popover
+            width={360}
+            align="right"
+            trigger={({ toggle, open }) => (
+              <button className={`btn btn-primary text-sm ${open ? "brightness-110" : ""}`} onClick={toggle}>
+                <UserPlus size={14} /> {t("Add friend")} <ChevronDown size={13} />
+              </button>
+            )}
+          >
+            {() => addPanel}
+          </Popover>
+          <button className="btn text-sm" onClick={refresh} title={t("Refresh")}>
+            <RefreshCw size={14} /> {t("Refresh")}
+          </button>
+        </div>
+      )}
 
       <StudyRoomCard friends={friends} sharing={sharing} />
 
       {/* Studying now: grouped by study room (and one group for own timers), one tidy row per person. */}
       {studyingNow.length > 0 && (
-        <section className="card mb-6 p-5">
+        <section className="card mb-6 p-5 max-md:p-4">
           <h2 className="mb-3 font-semibold">{t("Studying right now")}</h2>
           <div className="flex flex-col gap-4">
             {studyGroups(studyingNow, now).map((g) => (
@@ -294,47 +321,93 @@ export default function FriendsPage() {
         </section>
       )}
 
-      {/* Leaderboard */}
-      <section className="card mb-6 p-5">
-        <h2 className="mb-3 flex items-center gap-2 font-semibold">
-          <Trophy size={16} color="var(--st-mastered)" /> {t("This week")}
-        </h2>
-        {board.map((p, i) => (
-          <div key={p.uid} className="flex items-center gap-2 border-b border-line py-2 last:border-0 sm:gap-3">
-            <span className="w-6 text-center text-sm font-semibold tabular-nums text-muted">{i + 1}</span>
-            <Avatar p={p} size={30} />
-            <span className="min-w-0 flex-1">
-              <span className={`block truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
-              <span className="block text-xs text-muted sm:hidden">
-                {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
-              </span>
-            </span>
-            <span className="flex items-center gap-1 text-xs text-muted" title={t("Streak")}>
-              <Flame size={13} color="var(--st-mastered)" /> {p.streak}
-            </span>
-            <span className="hidden w-20 text-right text-xs text-muted sm:inline">
-              {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
-            </span>
-            <span className="w-16 text-right font-semibold tabular-nums sm:w-20">{formatMinutes(p.weekMinutes)}</span>
-          </div>
-        ))}
-        {friends.length === 0 && (
-          <p className="mt-2 text-sm text-muted">{t("Add a friend with their code to compare study time.")}</p>
-        )}
-      </section>
+      {isPhone ? (
+        <>
+          <h2 className="app-title mb-2 px-1 text-lg font-semibold">{t("This week")}</h2>
+          <RowCard>
+            {board.map((p, i) => {
+              const f = friends.find((x) => x.uid === p.uid);
+              const doing = f && activity(f, now);
+              return (
+                <button
+                  key={p.uid}
+                  className={`flex w-full items-center gap-3 px-3.5 py-3 text-left ${f ? "active:bg-hover" : ""}`}
+                  onClick={() => f && setOpenFriend(f.uid)}
+                  disabled={!f}
+                >
+                  <span
+                    className={`app-title w-5 shrink-0 text-center font-bold tabular-nums ${i ? "text-muted" : "text-[var(--st-mastered-fg)]"}`}
+                  >
+                    {i + 1}
+                  </span>
+                  {f && doing ? <StudyFace p={f} resting={doing.resting} size={38} /> : <Avatar p={p} size={38} />}
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate ${f ? "font-medium" : "font-bold"}`}>{p.name}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-muted">
+                      <span className="truncate">
+                        {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
+                      </span>
+                      {p.streak > 0 && (
+                        <span className="flex shrink-0 items-center gap-0.5" title={t("Streak")}>
+                          <Flame size={12} color="var(--st-mastered)" /> {p.streak}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="app-title shrink-0 font-semibold tabular-nums">{formatMinutes(p.weekMinutes)}</span>
+                  {f && <ChevronRight size={16} className="-ml-1 shrink-0 text-muted opacity-60" />}
+                </button>
+              );
+            })}
+          </RowCard>
+          <p className="mt-2 px-1 text-xs text-muted">
+            {friends.length === 0
+              ? t("Add a friend with their code to compare study time.")
+              : t("Tap a friend to see their courses and exams.")}
+          </p>
+          {shown && (
+            <Modal title={shown.name} onClose={() => setOpenFriend(null)}>
+              <div className="-mx-4 [&>.card]:rounded-none [&>.card]:shadow-none">{card(shown)}</div>
+            </Modal>
+          )}
+        </>
+      ) : (
+        <>
+          {/* Leaderboard */}
+          <section className="card mb-6 p-5">
+            <h2 className="mb-3 flex items-center gap-2 font-semibold">
+              <Trophy size={16} color="var(--st-mastered)" /> {t("This week")}
+            </h2>
+            {board.map((p, i) => (
+              <div key={p.uid} className="flex items-center gap-2 border-b border-line py-2 last:border-0 sm:gap-3">
+                <span className="w-6 text-center text-sm font-semibold tabular-nums text-muted">{i + 1}</span>
+                <Avatar p={p} size={30} />
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate ${p.name === "You" ? "font-semibold" : ""}`}>{p.name}</span>
+                  <span className="block text-xs text-muted sm:hidden">
+                    {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
+                  </span>
+                </span>
+                <span className="flex items-center gap-1 text-xs text-muted" title={t("Streak")}>
+                  <Flame size={13} color="var(--st-mastered)" /> {p.streak}
+                </span>
+                <span className="hidden w-20 text-right text-xs text-muted sm:inline">
+                  {t("today {formatMinutes}", { formatMinutes: formatMinutes(p.todayMinutes) })}
+                </span>
+                <span className="w-16 text-right font-semibold tabular-nums sm:w-20">
+                  {formatMinutes(p.weekMinutes)}
+                </span>
+              </div>
+            ))}
+            {friends.length === 0 && (
+              <p className="mt-2 text-sm text-muted">{t("Add a friend with their code to compare study time.")}</p>
+            )}
+          </section>
 
-      {/* Friends' progress */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
-        {friends.map((f) => (
-          <FriendCard
-            key={f.uid}
-            f={f}
-            now={now}
-            onCopy={() => navigator.clipboard?.writeText(f.uid)}
-            onRemove={() => confirmRemove(f.uid, f.name)}
-          />
-        ))}
-      </div>
+          {/* Friends' progress */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">{friends.map(card)}</div>
+        </>
+      )}
     </div>
   );
 }

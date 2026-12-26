@@ -704,8 +704,8 @@ type Corner = "bl" | "br" | "tl" | "tr";
 const CORNER_KEY = "sd-player-corner";
 const CORNERS: Record<Corner, string> = {
   // On phones the bottom corners sit above the tab bar.
-  bl: "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-3 items-start md:bottom-4 md:left-4",
-  br: "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 items-end md:bottom-4 md:right-4",
+  bl: "bottom-[calc(5rem+var(--nowbar,0px)+env(safe-area-inset-bottom))] left-3 items-start md:bottom-4 md:left-4",
+  br: "bottom-[calc(5rem+var(--nowbar,0px)+env(safe-area-inset-bottom))] right-3 items-end md:bottom-4 md:right-4",
   tl: "top-16 left-3 items-start md:left-4",
   tr: "top-16 right-3 items-end md:right-4",
 };

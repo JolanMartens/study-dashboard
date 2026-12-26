@@ -518,18 +518,6 @@ html[data-density="compact"] .card.p-4 {
   -webkit-touch-callout: none;
 }
 
-@media (max-width: 639px) {
-  /* Bottom sheets sit above the iPhone home indicator */
-  .modal-panel {
-    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
-  }
-  /* Page titles a little smaller so the buttons next to them fit */
-  .page-title {
-    font-size: 1.75rem;
-    line-height: 2.1rem;
-  }
-}
-
 /* ---------- Christmas themes: festive extras ---------- */
 
 /* The page you're on gets a candy-cane box in the top bar (and a soft glow) */
@@ -986,5 +974,209 @@ html[data-density="compact"] .card.p-4 {
     transition: opacity 0.2s;
     transform: none;
     filter: none;
+  }
+}
+
+/* ---------- The app design (phones, narrower than 768px) ----------
+   Soft cards without lines on a tinted canvas, round titles like the wordmark, and sheets that slide up from the
+   bottom. The pages are in components/mobile. Everything uses the theme's own colors, so every theme works. */
+
+/* Outfit (public/fonts), the rounded letters of the wordmark. Only downloaded where it's used: on phones. */
+@font-face {
+  font-family: "Outfit";
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("/fonts/outfit.woff2") format("woff2");
+}
+.app-title {
+  font-family: Outfit, var(--app-font);
+  letter-spacing: -0.015em;
+}
+[data-font="serif"] .app-title,
+[data-font="mono"] .app-title {
+  font-family: var(--app-font);
+}
+
+@media screen and (max-width: 767px) {
+  html {
+    --canvas: color-mix(in srgb, var(--text) 5%, var(--bg));
+    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+    font-size: 15px;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html[data-mode="dark"] {
+    --canvas: color-mix(in srgb, black 30%, var(--bg));
+    --card-shadow: none;
+  }
+  html[data-density="compact"] {
+    font-size: 14px;
+  }
+  body {
+    background: var(--canvas);
+    overscroll-behavior-y: none;
+  }
+  /* The page behind a sheet or a pushed screen stays where it is. */
+  html:has([data-modal-open], .sheet-backdrop, [data-app-screen]) {
+    overflow: hidden;
+  }
+
+  .card {
+    border-color: transparent;
+    border-radius: 20px;
+    box-shadow: var(--card-shadow);
+  }
+  .card h2:first-child,
+  .card h2.font-semibold {
+    font-family: Outfit, var(--app-font);
+  }
+  .btn {
+    border-radius: 12px;
+  }
+  .input {
+    border-radius: 12px;
+    padding-block: 9px;
+  }
+  .icon-btn {
+    border-radius: 10px;
+  }
+
+  /* Sheets */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: var(--kb, 0px);
+    background: rgb(0 0 0 / 0.38);
+    animation: sheet-fade 0.18s ease-out;
+  }
+  .sheet {
+    width: 100%;
+    max-width: 640px;
+    max-height: 88dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 26px 26px 0 0;
+    background: var(--surface);
+    color: var(--text);
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+    animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .sheet-menu {
+    padding-inline: 10px;
+  }
+  .sheet-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 16px 10px;
+    background: var(--surface);
+  }
+  .sheet-grip {
+    position: relative;
+    display: block;
+    height: 24px;
+  }
+  .sheet-head .sheet-grip {
+    position: absolute;
+    inset: 0 0 auto;
+  }
+  .sheet-grip::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    left: calc(50% - 19px);
+    width: 38px;
+    height: 5px;
+    border-radius: 9px;
+    background: color-mix(in srgb, var(--text) 18%, transparent);
+  }
+  .sheet-close {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 99px;
+    background: var(--hover);
+    color: var(--muted);
+  }
+  .sheet .menu-item {
+    min-height: 46px;
+    gap: 12px;
+    border-radius: 12px;
+    padding-inline: 12px;
+    font-size: 16px;
+  }
+
+  /* A screen that slides in over the page (a course, setting up your years). The tab bar stays. */
+  .app-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 35;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--canvas);
+    padding: 0 16px calc(6.5rem + var(--nowbar, 0px) + env(safe-area-inset-bottom));
+    animation: screen-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  .app-header {
+    background: color-mix(in srgb, var(--canvas) 93%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+  .app-tabbar {
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent);
+  }
+  /* Things you tap give a little. */
+  .press {
+    transition: transform 0.12s ease-out;
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  .seg-on {
+    background: var(--surface);
+  }
+  html[data-mode="dark"] .seg-on {
+    background: color-mix(in srgb, var(--text) 16%, var(--surface));
+  }
+  .no-bar {
+    scrollbar-width: none;
+  }
+  .no-bar::-webkit-scrollbar {
+    display: none;
+  }
+}
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(60%);
+  }
+}
+@keyframes screen-in {
+  from {
+    transform: translateX(28%);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-backdrop,
+  .app-screen {
+    animation: none !important;
   }
 }

@@ -6,11 +6,46 @@ import { CircleHelp, Plus, X } from "lucide-react";
 import { TAG_COLORS, isCustomColor, tagStyle, tagBg, tagFg } from "@/lib/constants";
 import type { TagColor } from "@/lib/types";
 import { t } from "@/lib/i18n";
+import { useIsPhone } from "@/lib/useIsPhone";
+
+/**
+ * Lets you pull a bottom sheet down to close it. Spread the result on the sheet's grip or header; `sheet` is the
+ * element that moves along.
+ */
+export function useSheetDrag(sheet: React.RefObject<HTMLElement | null>, onClose: () => void) {
+  const start = useRef<{ y: number; at: number } | null>(null);
+  const move = (y: number, animate: boolean) => {
+    const el = sheet.current;
+    if (!el) return;
+    el.style.setProperty("transition", animate ? "transform 0.2s ease-out" : "none");
+    el.style.setProperty("transform", y ? `translateY(${y}px)` : "none");
+  };
+  const end = (e: React.PointerEvent, cancelled: boolean) => {
+    const s = start.current;
+    start.current = null;
+    if (!s) return;
+    const dy = e.clientY - s.y;
+    // Far enough, or a quick flick down.
+    if (!cancelled && (dy > 110 || (dy > 30 && dy / (e.timeStamp - s.at) > 0.5))) onClose();
+    else move(0, true);
+  };
+  return {
+    onPointerDown: (e: React.PointerEvent) => {
+      if ((e.target as Element).closest("button, input, textarea, a")) return;
+      start.current = { y: e.clientY, at: e.timeStamp };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent) => start.current && move(Math.max(0, e.clientY - start.current.y), false),
+    onPointerUp: (e: React.PointerEvent) => end(e, false),
+    onPointerCancel: (e: React.PointerEvent) => end(e, true),
+    style: { touchAction: "none" } as React.CSSProperties,
+  };
+}
 
 /**
  * A small floating panel that closes when you click outside it or press Escape.
  * It is drawn on top of everything (so modals and cards can't cut it off) and
- * opens upward when there isn't room below.
+ * opens upward when there isn't room below. On phones it's a sheet at the bottom of the screen.
  */
 export function Popover({
   trigger,
@@ -34,6 +69,8 @@ export function Popover({
   } | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhone();
+  const drag = useSheetDrag(panel, () => setOpen(false));
 
   const place = () => {
     const r = ref.current?.getBoundingClientRect();
@@ -55,6 +92,8 @@ export function Popover({
       const t = e.target as Node;
       // A help bubble opened from inside this panel lives elsewhere in the page; clicking it keeps us open.
       if ((t as Element).closest?.("[data-keep-popover]")) return;
+      // On phones a window opened from here is drawn on top of the page, outside this panel.
+      if (isPhone && (t as Element).closest?.("[data-modal-open]")) return;
       if (!ref.current?.contains(t) && !panel.current?.contains(t)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -88,6 +127,27 @@ export function Popover({
       {/* eslint-disable-next-line react-hooks/refs */}
       {trigger({ open, toggle })}
       {open &&
+        isPhone &&
+        createPortal(
+          <div
+            className="sheet-backdrop z-[62]"
+            // The menu can sit in something you can tap or drag; what happens in here stays in here.
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (e.target === e.currentTarget) setOpen(false);
+            }}
+          >
+            <div ref={panel} data-popover-panel className="sheet sheet-menu">
+              <div className="sheet-grip" {...drag} />
+              {children(() => setOpen(false))}
+            </div>
+          </div>,
+          document.body,
+        )}
+      {open &&
+        !isPhone &&
         pos &&
         createPortal(
           <div
@@ -125,7 +185,7 @@ export function MenuItem({
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover ${
+      className={`menu-item flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-hover ${
         active ? "bg-hover" : ""
       } ${danger ? "text-danger" : ""}`}
     >
@@ -140,16 +200,22 @@ export function MenuLabel({ children }: { children: React.ReactNode }) {
 
 export function Modal({
   title,
+  label,
   onClose,
   children,
   width = 480,
 }: {
-  title: string;
+  title: React.ReactNode;
+  /** Names the window when its title isn't plain text. */
+  label?: string;
   onClose: () => void;
   children: React.ReactNode;
   width?: number;
 }) {
   const self = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const isPhone = useIsPhone();
+  const drag = useSheetDrag(panel, onClose);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
@@ -162,6 +228,38 @@ export function Modal({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  // On phones it slides up from the bottom as a sheet you can pull down; from md up it's a centered dialog.
+  if (isPhone)
+    return createPortal(
+      <div
+        ref={self}
+        data-modal-open
+        className="sheet-backdrop z-[62] text-base font-normal tracking-normal normal-case text-text"
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+      >
+        <div
+          ref={panel}
+          className="sheet modal-panel"
+          role="dialog"
+          aria-label={label ?? (typeof title === "string" ? title : undefined)}
+        >
+          <div className="sheet-head" {...drag}>
+            <span className="sheet-grip" />
+            <h2
+              className={`app-title min-w-0 flex-1 text-xl font-semibold ${typeof title === "string" ? "truncate" : ""}`}
+            >
+              {title}
+            </h2>
+            <button className="sheet-close" onClick={onClose} aria-label={t("Close")}>
+              <X size={17} />
+            </button>
+          </div>
+          <div className="px-4 pt-1">{children}</div>
+        </div>
+      </div>,
+      document.body,
+    );
+
   return (
     <div
       ref={self}
@@ -169,7 +267,6 @@ export function Modal({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 text-base font-normal tracking-normal normal-case text-text sm:items-start sm:p-4 sm:pt-[10vh]"
       onMouseDown={onClose}
     >
-      {/* On phones it slides up from the bottom as a sheet; from sm up it's a centered dialog */}
       <div
         className="modal-panel max-h-[90dvh] w-full overflow-y-auto rounded-t-2xl border border-line bg-surface p-5 shadow-xl sm:max-h-[80vh] sm:rounded-xl"
         style={{ maxWidth: width }}

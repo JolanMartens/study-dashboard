@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { getBackend, type TableName } from "@/lib/backend";
 import { usageDay, type UsageCounts, type UsageDay } from "@/lib/usage";
+import { AppHeader, closeScreen } from "@/components/mobile/kit";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { dateLocale, t } from "@/lib/i18n";
 
 /* Which features read and write the most, for everyone together (see lib/usage.ts). Only reachable by its address. */
@@ -71,7 +73,10 @@ function Sources({ title, rows }: { title: string; rows: [string, number][] }) {
                 {nr(n)} · {Math.round((n / total) * 100)}%
               </span>
             </div>
-            <div className="h-2 rounded-full" style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)" }}>
+            <div
+              className="h-2 rounded-full"
+              style={{ background: "color-mix(in srgb, var(--accent) 14%, transparent)" }}
+            >
               <div
                 className="h-2 rounded-full"
                 style={{ width: `${(n / rows[0][1]) * 100}%`, minWidth: 4, background: "var(--accent)" }}
@@ -85,6 +90,7 @@ function Sources({ title, rows }: { title: string; rows: [string, number][] }) {
 }
 
 export default function UsagePage() {
+  const isPhone = useIsPhone();
   const [days, setDays] = useState<UsageDay[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [range, setRange] = useState<(typeof RANGES)[number]>(RANGES[0]);
@@ -106,8 +112,9 @@ export default function UsagePage() {
   const shown = days?.slice(range.from, range.to) ?? [];
   return (
     <div className="mx-auto max-w-5xl">
+      {isPhone && <AppHeader title={t("Reads and writes")} back={closeScreen} />}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="page-title text-3xl font-bold">{t("Reads and writes")}</h1>
+        {!isPhone && <h1 className="page-title text-3xl font-bold">{t("Reads and writes")}</h1>}
         <div className="flex gap-1">
           {RANGES.map((r) => (
             <button

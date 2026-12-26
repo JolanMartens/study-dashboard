@@ -28,6 +28,8 @@ import { isSharing, isSharingExams, type Exam, type TagColor } from "@/lib/types
 import { ColorPicker, Field, Help, Modal, Popover, SettingTitle } from "@/components/ui";
 import { SlotEditor } from "@/components/planner/SlotEditor";
 import { Icon } from "@/components/Icon";
+import { MobileExams } from "@/components/mobile/Exams";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { CalDensitySwitch, CalendarGrid, DayModal, isWeekBlock, useCalDensity } from "@/components/planner/PlanGrid";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -97,6 +99,7 @@ const longDate = (iso: string) =>
   new Date(iso + "T12:00").toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 
 export default function ExamsPage() {
+  const isPhone = useIsPhone();
   const { exams, blocks: allBlocks, chapters, lessons, courses, profile, insert, update, remove } = useData();
   const [density] = useCalDensity("exam");
   const blocks = allBlocks.filter((b) => !isWeekBlock(b));
@@ -152,6 +155,44 @@ export default function ExamsPage() {
   const upcoming = exams.filter((e) => e.date >= todayISO());
   const past = exams.filter((e) => e.date < todayISO());
 
+  const clearPlan = async () => {
+    const old = blocks.filter((b) => b.date < from);
+    if (old.length) {
+      if (
+        await askConfirm(
+          t("Remove {length} blocks from before {longDate}?", {
+            length: old.length,
+            longDate: longDate(from),
+          }),
+          { ok: t("Remove") },
+        )
+      )
+        old.forEach((b) => remove("blocks", b.id));
+    } else if (
+      await askConfirm(t("Clear the whole study plan?"), {
+        body: t("Your exams stay."),
+        ok: t("Clear plan"),
+        danger: true,
+      })
+    )
+      blocks.forEach((b) => remove("blocks", b.id));
+  };
+
+  if (isPhone)
+    return (
+      <>
+        <MobileExams
+          onEdit={setEditing}
+          onAutoFill={runAutoFill}
+          onClear={clearPlan}
+          settings={<PlanSettings />}
+          share={<ShareExams />}
+          msg={msg}
+          onDismiss={() => setMsg(null)}
+        />
+        {editing && <ExamModal exam={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      </>
+    );
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6 flex flex-wrap items-center gap-2 print:hidden">
@@ -241,31 +282,7 @@ export default function ExamsPage() {
           </span>
           <CalDensitySwitch kind="exam" className="ml-auto" />
           {blocks.length > 0 && (
-            <button
-              className="whitespace-nowrap text-sm text-muted hover:text-text print:hidden"
-              onClick={async () => {
-                const old = blocks.filter((b) => b.date < from);
-                if (old.length) {
-                  if (
-                    await askConfirm(
-                      t("Remove {length} blocks from before {longDate}?", {
-                        length: old.length,
-                        longDate: longDate(from),
-                      }),
-                      { ok: t("Remove") },
-                    )
-                  )
-                    old.forEach((b) => remove("blocks", b.id));
-                } else if (
-                  await askConfirm(t("Clear the whole study plan?"), {
-                    body: t("Your exams stay."),
-                    ok: t("Clear plan"),
-                    danger: true,
-                  })
-                )
-                  blocks.forEach((b) => remove("blocks", b.id));
-              }}
-            >
+            <button className="whitespace-nowrap text-sm text-muted hover:text-text print:hidden" onClick={clearPlan}>
               {blocks.some((b) => b.date < from) ? t("Remove old blocks") : t("Clear plan")}
             </button>
           )}
@@ -490,7 +507,7 @@ function PlanSettings() {
       align="right"
       trigger={({ toggle }) => (
         <button className="btn" onClick={toggle} data-hash-open="plan-settings" title={t("Plan settings")}>
-          <Settings2 size={14} /> <span className="hidden sm:inline">{t("Plan settings")}</span>
+          <Settings2 size={14} /> {t("Plan settings")}
         </button>
       )}
     >
@@ -674,7 +691,7 @@ function ShareExams() {
       align="right"
       trigger={({ toggle }) => (
         <button className="btn" onClick={toggle} title={t("Share your exams")}>
-          <Share2 size={14} /> <span className="hidden sm:inline">{t("Share")}</span>
+          <Share2 size={14} /> {t("Share")}
         </button>
       )}
     >

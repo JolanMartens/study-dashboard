@@ -8,6 +8,7 @@ import { START_TOUR_EVENT, TEMPLATES, type Template } from "@/lib/templates";
 import { isFocusZone, type Widget } from "@/lib/types";
 import { StackedLogo } from "./Logo";
 import { t } from "@/lib/i18n";
+import { useIsPhone } from "@/lib/useIsPhone";
 
 /** Replaces the dashboard widgets and layout with a starter template. */
 export function useApplyTemplate() {
@@ -183,6 +184,58 @@ const STEPS: Step[] = [
   },
 ];
 
+/** The tour on phones, where the app looks different (see components/mobile). */
+const PHONE_STEPS: Step[] = [
+  {
+    target: "nav-/",
+    path: "/",
+    title: t("Home"),
+    text: t(
+      "Start focusing, see what is coming up and tick off today. Swipe the small cards for your next classes and exams.",
+    ),
+  },
+  {
+    target: "quick-add",
+    title: t("Add anything"),
+    text: t("Tap + on any page for a task, a block in your planner or study time."),
+  },
+  {
+    target: "day-tabs",
+    path: "/day",
+    title: t("Plan"),
+    text: t("Your planner, classes and exams together. Pick a day and swipe for another week."),
+  },
+  {
+    target: "nav-/courses",
+    path: "/courses",
+    title: t("Courses"),
+    text: t("Tap a course for its chapters. Tap the status on the right to move a chapter forward."),
+  },
+  {
+    target: "add-course",
+    path: "/courses",
+    title: t("Add a course"),
+    text: t("Add your courses here. The button next to it has your semesters, and imports courses a friend shared."),
+  },
+  {
+    title: t("Lessons too?"),
+    text: t(
+      "Chapters are what you plan for exams. Lessons are for keeping up during the year: tick each one off after class. You can change this any time in Settings, or for one course when you edit it.",
+    ),
+    extra: "lessons",
+  },
+  {
+    target: "nav-/friends",
+    title: t("Friends"),
+    text: t("Add friends, compare study time, or open a study room and focus together."),
+  },
+  {
+    target: "nav-more",
+    title: t("You"),
+    text: t("Your stats, settings, themes and search are behind your picture. You can restart this tour in Settings."),
+  },
+];
+
 /** "Track lessons in all my courses", the same switch as in Settings. */
 function LessonsChoice() {
   const { profile, setProfile, courses, update } = useData();
@@ -220,9 +273,10 @@ function LessonsChoice() {
 function Tour({ onDone }: { onDone: () => void }) {
   const router = useRouter();
   const path = usePathname();
+  const steps = useIsPhone() ? PHONE_STEPS : STEPS;
   const [i, setI] = useState(0);
   const [found, setFound] = useState<{ step: number; rect: DOMRect | null } | null>(null);
-  const step = STEPS[i];
+  const step = steps[i];
   const rect = found?.step === i ? found.rect : null;
 
   // Open the step's page first.
@@ -276,7 +330,7 @@ function Tour({ onDone }: { onDone: () => void }) {
     };
   }, [i, step.target, path]);
 
-  const next = useCallback(() => (i + 1 < STEPS.length ? setI(i + 1) : onDone()), [i, onDone]);
+  const next = useCallback(() => (i + 1 < steps.length ? setI(i + 1) : onDone()), [i, onDone, steps.length]);
   const back = useCallback(() => setI(Math.max(0, i - 1)), [i]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -326,7 +380,7 @@ function Tour({ onDone }: { onDone: () => void }) {
       >
         <div className="mb-1 flex items-center gap-2">
           <span className="text-xs text-muted tabular-nums">
-            {i + 1} / {STEPS.length}
+            {i + 1} / {steps.length}
           </span>
           <button className="icon-btn ml-auto h-6 w-6" onClick={onDone} aria-label={t("End the tour")}>
             <X size={14} />
@@ -346,7 +400,7 @@ function Tour({ onDone }: { onDone: () => void }) {
             </button>
           )}
           <button className="btn btn-primary py-1 text-sm" onClick={next}>
-            {i + 1 < STEPS.length ? (
+            {i + 1 < steps.length ? (
               <>
                 {t("Next")} <ArrowRight size={13} />
               </>

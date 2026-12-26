@@ -16,19 +16,21 @@ import { FocusLayer } from "./focus/FocusMode";
 import { Logo, Wordmark } from "./Logo";
 import { Shortcuts } from "./Shortcuts";
 import { ChristmasCountdown, FestiveLights, Snow } from "./festive/Festive";
-import { MobileNav } from "./MobileNav";
+import { MobileShell } from "./mobile/MobileShell";
 import { Onboarding } from "./Onboarding";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
 import { getLang, setLanguage, t } from "@/lib/i18n";
 import { useT } from "@/lib/useT";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { localTimeZone } from "@/lib/push";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { loading, authReady, user, signOut, error, clearError, profile, setProfile } = useData();
   const path = usePathname();
   const router = useRouter();
+  const isPhone = useIsPhone();
   const tl = useT(); // the loading screen is rendered on the server too
 
   useEffect(() => {
@@ -73,7 +75,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <LessonSync />
           <div className="min-h-screen">
             <PageBehindFocus>
-              <header className="sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
+              {/* Phones have a header per page and a tab bar instead (components/mobile). */}
+              <header className="max-md:hidden sticky top-0 z-30 print:hidden border-b border-line bg-bg/90 backdrop-blur">
                 <FestiveLights />
                 <div className="mx-auto flex h-12 max-w-[1600px] items-center gap-1 px-4 sm:px-6">
                   <Link href="/" className="mr-2 flex shrink-0 items-center gap-2 font-semibold xl:mr-4">
@@ -172,7 +175,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               </header>
               {profile && !profile.privacy_accepted_at && (
-                <div className="mx-auto mt-3 flex max-w-[1600px] flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
+                <div className="mx-auto mt-3 flex max-w-[1600px] max-md:mx-3 max-md:rounded-2xl flex-wrap items-center gap-3 rounded-md border border-line bg-surface px-4 py-2 text-sm print:hidden">
                   <ShieldCheck size={16} className="text-accent" />
                   <span className="flex-1">
                     {t("studydough now has a")}{" "}
@@ -190,18 +193,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
               {error && (
-                <div className="mx-auto mt-3 flex max-w-[1600px] items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
+                <div className="mx-auto mt-3 flex max-w-[1600px] max-md:mx-3 max-md:rounded-2xl items-center justify-between rounded-md bg-[var(--st-todo-bg)] px-4 py-2 text-sm text-[var(--st-todo-fg)]">
                   <span>{error}</span>
                   <button className="underline" onClick={clearError}>
                     {t("Dismiss")}
                   </button>
                 </div>
               )}
-              <main className="mx-auto max-w-[1600px] px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-6">
+              <main className="mx-auto max-w-[1600px] px-4 pb-[calc(6.5rem+var(--nowbar,0px)+env(safe-area-inset-bottom))] md:px-6 md:pt-6 md:pb-6">
                 {children}
               </main>
             </PageBehindFocus>
-            <MobileNav items={showStats ? [...nav, STATS, SETTINGS] : [...nav, SETTINGS]} />
+            {isPhone && <MobileShell />}
             <Snow />
             <Shortcuts />
             <CommandPalette />

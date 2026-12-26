@@ -11,9 +11,15 @@ import { CourseCard } from "@/components/courses/CourseCard";
 import { SortableList } from "@/components/Sortable";
 import { TermSelector } from "@/components/TermSelector";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
+import { MobileHome } from "@/components/mobile/Home";
+import { useIsPhone } from "@/lib/useIsPhone";
 import { t } from "@/lib/i18n";
 
 export default function DashboardPage() {
+  return useIsPhone() ? <MobileHome /> : <Dashboard />;
+}
+
+function Dashboard() {
   const { activeTerm, coursesForTerm, profile, setProfile, update, reorder } = useData();
   const courses = coursesForTerm(activeTerm);
   const layout = courseLayoutOf(profile);

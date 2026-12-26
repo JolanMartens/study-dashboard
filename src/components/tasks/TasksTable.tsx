@@ -196,7 +196,7 @@ export function DueSoon() {
   );
 }
 
-const REPEATS: { id: Repeat; label: string }[] = [
+export const REPEATS: { id: Repeat; label: string }[] = [
   { id: "none", label: t("Doesn't repeat") },
   { id: "daily", label: t("Every day") },
   { id: "weekdays", label: t("Every weekday (Mon–Fri)") },
