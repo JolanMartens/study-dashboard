@@ -152,6 +152,8 @@ export interface Profile {
   share_exams?: boolean;
   /** When this account accepted the privacy policy (GDPR record of consent). */
   privacy_accepted_at?: string;
+  /** Id of your private widget link (Settings > Phone widget); empty while the link is off. */
+  widget_link?: string | null;
   /** Codes of courses you shared, so deleting your account can remove them too. */
   shared_codes?: string[];
   /** Timetable: classes you typed in, calendar links you subscribed to, and display options. */

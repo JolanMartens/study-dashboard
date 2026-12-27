@@ -686,6 +686,8 @@ export function createDemoBackend(): Backend {
       const all = readJSON<Record<string, SharedCourse>>(SHARED_KEY, {});
       return all[code.trim().toUpperCase()] ?? null;
     },
+    // Demo data lives in this browser only, so there is nothing a phone could read.
+    async saveWidgetFeed() {},
     async savePublicProfile(uid: string, profile: PublicProfile | null) {
       const all = readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {});
       if (profile) all[uid] = profile;

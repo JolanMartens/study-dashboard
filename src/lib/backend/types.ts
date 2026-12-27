@@ -1,6 +1,7 @@
 import type { Profile } from "../types";
 import type { RoomMe } from "../roomMe";
 import type { UsageDay } from "../usage";
+import type { WidgetFeed } from "../widgetFeed";
 
 export type TableName =
   | "contexts"
@@ -189,6 +190,8 @@ export interface Backend {
 
   shareCourse(course: SharedCourse): Promise<string>;
   getSharedCourse(code: string): Promise<SharedCourse | null>;
+  /** Saves what your private widget link shows; null turns the link off. */
+  saveWidgetFeed(uid: string, id: string, feed: WidgetFeed | null): Promise<void>;
   /** null removes your public profile (stops sharing). */
   savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;

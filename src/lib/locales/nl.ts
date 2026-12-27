@@ -2206,4 +2206,16 @@ export const NL: Record<string, string> = {
   "Your stats, settings, themes and search are behind your picture. You can restart this tour in Settings.":
     "Je statistieken, instellingen, thema's en zoeken zitten achter je foto. Je kan deze rondleiding opnieuw starten in Instellingen.",
   "Add anything": "Voeg alles toe",
+  "Phone widget": "Telefoonwidget",
+  "Widget link": "Widgetlink",
+  "home screen android study time private link": "startscherm android studietijd privélink",
+  "A private link that lets a widget on your phone show your study time.":
+    "Een privélink waarmee een widget op je telefoon je studietijd kan tonen.",
+  "Anyone with the link can see your study minutes of the last two weeks, your course names and your streak, nothing else. Turn it off to make the link stop working.":
+    "Iedereen met de link kan je studieminuten van de laatste twee weken, de namen van je vakken en je reeks zien, verder niets. Zet hem uit om de link te laten stoppen.",
+  "Copy widget link": "Widgetlink kopiëren",
+  "Make a widget link": "Widgetlink maken",
+  "Couldn't change the widget link. Try again.": "De widgetlink kon niet worden aangepast. Probeer opnieuw.",
+  "Couldn't copy the link.": "De link kon niet worden gekopieerd.",
+  "Turn off": "Uitzetten",
 };

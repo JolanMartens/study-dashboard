@@ -93,6 +93,11 @@ export default function PrivacyPolicyPage() {
             database, added up per day for everyone together. Only totals are stored, nothing about who they came from.
           </li>
           <li>
+            <strong>Phone widget (only if you make a widget link):</strong> your study minutes per day and per course
+            for the last two weeks, those course names and your streak, readable by anyone who has your private link.
+            Turning the link off in Settings › Phone widget deletes this copy.
+          </li>
+          <li>
             <strong>Technical data:</strong> our hosting and sign-in providers process your IP address and basic request
             details to deliver the site and keep it secure.
           </li>
@@ -111,8 +116,8 @@ export default function PrivacyPolicyPage() {
             progress with friends&quot;); it disappears straight away.
           </li>
           <li>
-            Study rooms and sharing courses or exam dates, which only happen when you choose to (article 6(1)(a),
-            consent). You can withdraw this at any time.
+            Study rooms, a phone widget link and sharing courses or exam dates, which only happen when you choose to
+            (article 6(1)(a), consent). You can withdraw this at any time.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
         </ul>

@@ -14,6 +14,7 @@ import {
 
 import { splitMinutes, type DayTime } from "./dayTime";
 import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
+import { buildWidgetFeed, newWidgetId } from "./widgetFeed";
 import { NEXT_CHAPTER_STATUS } from "./constants";
 import { suggestCourseLook } from "./courseIcon";
 import { recolorIcon } from "./icons";
@@ -176,6 +177,8 @@ interface DataApi extends State {
   shareExams: () => Promise<string>;
   /** Adds exams from a code; returns how many were added. */
   importSharedExams: (code: string) => Promise<number>;
+  /** Makes a new private widget link, or turns it off. Any earlier link stops working. */
+  setWidgetLink: (on: boolean) => Promise<void>;
   deleteAccount: (password?: string) => Promise<void>;
 }
 
@@ -933,6 +936,28 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [commit],
   );
 
+  // Keep what your widget link shows up to date (a few seconds after changes), while the link is on.
+  const widgetLink = profile?.widget_link ?? null;
+  const lastFeed = useRef("");
+  /** A link that is being turned off, so a waiting save doesn't bring it back. */
+  const closingLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (!user || !widgetLink || loading) return;
+    const tk = setTimeout(() => {
+      if (closingLink.current === widgetLink) return;
+      const feed = buildWidgetFeed(stateRef.current);
+      const key = widgetLink + JSON.stringify(feed);
+      if (key === lastFeed.current) return;
+      lastFeed.current = key;
+      getBackend()
+        .saveWidgetFeed(user.uid, widgetLink, feed)
+        .catch(() => {
+          lastFeed.current = "";
+        });
+    }, 3000);
+    return () => clearTimeout(tk);
+  }, [user, widgetLink, loading, today, state.sessions, state.courses, state.tasks, state.contexts, state.blocks]);
+
   // ---------- Profile ----------
   const setProfile = useCallback(
     (patch: Partial<Profile>) => {
@@ -948,6 +973,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (user) queueProfile(patch);
     },
     [user, queueProfile],
+  );
+
+  const setWidgetLink = useCallback(
+    async (on: boolean) => {
+      if (!user) return;
+      const old = profileRef.current?.widget_link;
+      const id = on ? newWidgetId() : null;
+      // Save first: if that fails (no connection, or the database rules aren't published), nothing changes.
+      if (id) await getBackend().saveWidgetFeed(user.uid, id, buildWidgetFeed(stateRef.current));
+      if (old) {
+        closingLink.current = old;
+        try {
+          await getBackend().saveWidgetFeed(user.uid, old, null);
+        } catch (e) {
+          closingLink.current = null;
+          throw e;
+        }
+      }
+      setProfile({ widget_link: id });
+    },
+    [user, setProfile],
   );
 
   const setActiveTerm = useCallback((id: string) => setProfile({ active_term_id: id }), [setProfile]);
@@ -1210,6 +1256,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         await b.setRoomMember(room, user.uid, null).catch(() => {});
         await b.deleteRoom(room).catch(() => {}); // only works if you are the owner
       }
+      const link = profileRef.current?.widget_link;
+      closingLink.current = link ?? null;
+      if (link)
+        await getBackend()
+          .saveWidgetFeed(user.uid, link, null)
+          .catch(() => {});
       await getBackend().deleteAccount(user.uid, {
         password,
         sharedCodes: profileRef.current?.shared_codes ?? [],
@@ -1605,6 +1657,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     toggleBlockDone,
     shareExams,
     importSharedExams,
+    setWidgetLink,
     deleteAccount,
     addFriend,
     removeFriend,

@@ -38,6 +38,19 @@ service cloud.firestore {
       allow write: if isOwner(uid);
     }
 
+    // Your private widget link (Settings > Phone widget): study minutes for a widget on your phone's Home screen.
+    // The widget isn't signed in, so whoever has the long random id can read it; nobody can list the ids.
+    match /widget_feeds/{id} {
+      allow get: if true;
+      allow create, update: if signedIn()
+        && id.size() == 32
+        && request.resource.data.keys().hasOnly(['owner', 'json'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.json is string && request.resource.data.json.size() <= 20000
+        && (resource == null || resource.data.owner == request.auth.uid);
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+
     // "I added you as a friend": a small note so the other person gets you back automatically.
     // Its id is <to>_<from>. Only the sender can write it, only the receiver can read it (with a query on
     // "to"), and either of them can delete it. Nobody else can see who added whom.

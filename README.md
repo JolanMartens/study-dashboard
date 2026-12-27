@@ -177,6 +177,7 @@ Open `/usage` on your site (for example `https://studydough.vercel.app/usage`; t
 - Anyone with the link can create an account, but a new account starts empty and can only see itself.
 - **Sharing a course** stores only its name, icon, color and chapter titles under a random code. People need the code to open it, and nobody can list all codes.
 - **Calendar links** are saved in your account. The server route `/api/ics` fetches them for your browser (calendar sites block direct requests); it stores and logs nothing, only allows public http(s) addresses and caps files at 3 MB.
+- **The phone widget link** (Settings > Phone widget) is off until you make one. Whoever has that long random link can read your study minutes of the last two weeks, your course names and your streak. Turning it off deletes that copy. It needs the current `firestore.rules`.
 - **Study rooms** are readable by anyone signed in who has the room code: the room name, the timer and the name, photo and last-seen time of the people in it. You can only add or remove yourself, and the room is deleted when its creator leaves last.
 - **The Social tab** is off until you turn it on. Then a small summary (name, study time, streak, chapter counts per course, and whether your focus timer is running) is readable by people who have your friend code. Turning it off deletes that summary.
 - Want to see who signed up, or remove someone? Use **Authentication → Users** in the Firebase console.

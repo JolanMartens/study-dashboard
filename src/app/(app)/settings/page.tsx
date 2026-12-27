@@ -22,6 +22,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Smartphone,
   Sun,
   X,
   Timer,
@@ -306,6 +307,7 @@ export default function SettingsPage() {
             </Group>
 
             <NotificationsSection />
+            <WidgetSection />
 
             <TimerSection />
             <PlanSection />
@@ -419,6 +421,7 @@ const GROUPS = [
   ["dashboard", t("Layout"), LayoutDashboard],
   ["courses", t("Courses & tasks"), BookOpen],
   ["notifications", t("Notifications"), Bell],
+  ["phone-widget", t("Phone widget"), Smartphone],
   ["timer", t("Timer"), Timer],
   ["plan", t("Plan settings"), CalendarClock],
   ["elsewhere", t("On other pages"), ExternalLink],
@@ -973,6 +976,64 @@ function NotificationsSection() {
 }
 
 /** Advanced timer settings: the window that pops up when a focus block or the stopwatch ends. */
+function WidgetSection() {
+  const { profile, setWidgetLink } = useData();
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const id = profile?.widget_link;
+  const change = async (on: boolean) => {
+    setBusy(true);
+    setErr(null);
+    setCopied(false);
+    try {
+      await setWidgetLink(on);
+    } catch {
+      setErr(t("Couldn't change the widget link. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/api/widget/${id}`);
+      setCopied(true);
+    } catch {
+      setErr(t("Couldn't copy the link."));
+    }
+  };
+  return (
+    <Group id="phone-widget" title={t("Phone widget")}>
+      <Row
+        title={t("Widget link")}
+        keywords={t("home screen android study time private link")}
+        help={t("A private link that lets a widget on your phone show your study time.")}
+        more={t(
+          "Anyone with the link can see your study minutes of the last two weeks, your course names and your streak, nothing else. Turn it off to make the link stop working.",
+        )}
+      >
+        <div className="flex flex-wrap gap-2">
+          {id ? (
+            <>
+              <button className="btn" onClick={copy}>
+                {copied ? t("Copied") : t("Copy widget link")}
+              </button>
+              <button className="btn text-danger" disabled={busy} onClick={() => change(false)}>
+                {t("Turn off")}
+              </button>
+            </>
+          ) : (
+            <button className="btn" disabled={busy} onClick={() => change(true)}>
+              {t("Make a widget link")}
+            </button>
+          )}
+        </div>
+        {err && <p className="mt-2 text-sm text-danger">{err}</p>}
+      </Row>
+    </Group>
+  );
+}
+
 function TimerSection() {
   const { profile, setProfile } = useData();
   const review = profile?.session_review !== false;

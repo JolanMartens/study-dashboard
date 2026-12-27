@@ -453,6 +453,11 @@ export function createFirebaseBackend(): Backend {
       const snap = await getDoc(doc(db, "shared", code.trim().toUpperCase()));
       return snap.exists() ? (snap.data() as SharedCourse) : null;
     },
+    async saveWidgetFeed(uid, id, feed) {
+      const ref = doc(db, "widget_feeds", id);
+      if (feed) await setDoc(ref, { owner: uid, json: JSON.stringify(feed) });
+      else await deleteDoc(ref);
+    },
     async savePublicProfile(uid: string, profile: PublicProfile | null) {
       const ref = doc(db, "public_profiles", uid);
       if (profile) countWrites("friends");
