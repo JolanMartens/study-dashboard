@@ -61,7 +61,7 @@ export function AddTimeDialog({ date, onClose }: { date: string; onClose: () => 
     });
     const time = formatEst(minutes);
     showToast(target ? t("{time} added to {label}", { time, label: target.label }) : t("{time} added", { time }), {
-      action: { label: t("Undo"), run: () => remove("sessions", row.id) },
+      action: { label: t("Undo"), run: () => remove("sessions", row.id, { silent: true }) },
     });
     onClose();
   };
@@ -100,7 +100,7 @@ export function AddTimeDialog({ date, onClose }: { date: string; onClose: () => 
 }
 
 /** Everything time can go to: that day's plan, a course, a chapter, a lesson or a task. Finished ones too. */
-function TargetPicker({
+export function TargetPicker({
   day,
   value,
   onChange,

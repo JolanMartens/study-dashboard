@@ -180,6 +180,8 @@ export interface Profile {
   room_look?: RoomLook;
   /** Pressed "Got it" on the note about the new study room design. */
   room_look_seen?: boolean;
+  /** Saw the popup about the study history in My Day (or opened it already). New accounts start with it on. */
+  history_seen?: boolean;
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */

@@ -210,6 +210,7 @@ const REMOVED_LABEL: Partial<Record<TableName, [string, string]>> = {
   courses: [t("Course deleted"), t("courses deleted")],
   years: [t("Year deleted"), t("years deleted")],
   terms: [t("Period deleted"), t("periods deleted")],
+  sessions: [t("Study time removed"), t("study times removed")],
 };
 
 const DataContext = createContext<DataApi | null>(null);
@@ -307,6 +308,8 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     // New accounts agreed to the privacy policy when signing up.
     privacy_accepted_at: new Date().toISOString(),
     onboarding_pending: true,
+    // Everything is new to them: no popup about one new button.
+    history_seen: true,
     active_term_id: month >= 1 && month <= 6 ? s2 : s1,
   };
   return { profile, ops };

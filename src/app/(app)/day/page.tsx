@@ -62,6 +62,7 @@ import { useRollover } from "@/components/day/useRollover";
 import { MobilePlanner } from "@/components/mobile/Planner";
 import { useIsPhone } from "@/lib/useIsPhone";
 import { AddTimeButton } from "@/components/day/AddTime";
+import { HistoryButton } from "@/components/day/StudyHistory";
 import { WidgetBoard, WidgetZone } from "@/components/widgets/Sidebar";
 import { dateLocale, t } from "@/lib/i18n";
 
@@ -76,7 +77,17 @@ export default function MyDayPage() {
   /** The day Today shows. Kept here so "Add time" starts on the day you're looking at. */
   const [date, setDate] = useState(todayISO);
 
-  if (useIsPhone()) return <MobilePlanner actions={<DaySettings />} />;
+  if (useIsPhone())
+    return (
+      <MobilePlanner
+        actions={
+          <>
+            <HistoryButton />
+            <DaySettings />
+          </>
+        }
+      />
+    );
   return (
     <WidgetBoard>
       <div className="flex flex-col gap-8 xl:flex-row">
@@ -115,6 +126,7 @@ export default function MyDayPage() {
             </div>
             <div className="ml-auto flex items-center gap-2">
               <AddTimeButton date={tab === "day" ? date : todayISO()} />
+              <HistoryButton />
               <DaySettings />
             </div>
           </div>
