@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flame, Maximize2, Pencil } from "lucide-react";
 import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer, useTimerSettings } from "../focus/TimerProvider";
 import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
+import { RoomTaskPicker } from "../social/RoomTask";
 import { useData } from "@/lib/data";
 import { parseISO, todayISO } from "@/lib/dates";
 import { tagFg } from "@/lib/constants";
@@ -87,13 +88,19 @@ export function PomodoroWidget() {
       <div className="flex items-center gap-4">
         {mode === "stopwatch" ? <StopwatchRing /> : <TimerRing />}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <TimerCourse courses={courses} />
+          {!room && <TimerCourse courses={courses} />}
           <TimerButtons />
           <button className="btn justify-center py-1 text-xs" onClick={() => setFocusMode(true)}>
             <Maximize2 size={13} /> {t("Focus mode")}
           </button>
         </div>
       </div>
+      {/* Only yours: switching or completing never touches the room's timer. */}
+      {room && (
+        <div className="mt-3">
+          <RoomTaskPicker plain showDone={false} />
+        </div>
+      )}
       {todayMin > 0 && (
         <div className="mt-2 text-center text-xs text-muted" title={t("Saved focus and stopwatch time today")}>
           {t("{formatMinutes} studied today", { formatMinutes: formatMinutes(todayMin) })}

@@ -16,6 +16,8 @@ type Request =
       body?: string;
       ok: string;
       danger: boolean;
+      /** One big button, for things that touch other people too. */
+      big: boolean;
       resolve: (v: boolean) => void;
     }
   | {
@@ -55,10 +57,18 @@ function finish(value: boolean | string | null) {
 
 export function askConfirm(
   title: string,
-  opts: { body?: string; ok?: string; danger?: boolean } = {},
+  opts: { body?: string; ok?: string; danger?: boolean; big?: boolean } = {},
 ): Promise<boolean> {
   return new Promise((resolve) =>
-    open({ kind: "confirm", title, body: opts.body, ok: opts.ok ?? "OK", danger: !!opts.danger, resolve }),
+    open({
+      kind: "confirm",
+      title,
+      body: opts.body,
+      ok: opts.ok ?? "OK",
+      danger: !!opts.danger,
+      big: !!opts.big,
+      resolve,
+    }),
   );
 }
 
@@ -116,11 +126,14 @@ export function DialogHost() {
 function DialogView({ req }: { req: Request }) {
   const [text, setText] = useState(req.kind === "text" ? req.initial : "");
   const okRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const big = req.kind === "confirm" && req.big;
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (req.kind === "text") inputRef.current?.select();
-    else okRef.current?.focus();
-  }, [req.kind]);
+    // With the big button, a stray Enter or Space cancels.
+    else (big ? cancelRef : okRef).current?.focus();
+  }, [req.kind, big]);
 
   const expect = req.kind === "text" ? req.expect : undefined;
   const blocked = expect !== undefined && text !== expect;
@@ -149,13 +162,15 @@ function DialogView({ req }: { req: Request }) {
           })}
         />
       )}
-      <div className="flex justify-end gap-2">
-        <button className="btn" onClick={() => finish(null)}>
+      <div className={big ? "flex flex-col-reverse gap-2" : "flex justify-end gap-2"}>
+        <button ref={cancelRef} className={`btn ${big ? "justify-center py-2" : ""}`} onClick={() => finish(null)}>
           {t("Cancel")}
         </button>
         <button
           ref={okRef}
-          className={`btn ${danger ? "border-danger bg-danger text-white" : "btn-primary"}`}
+          className={`btn ${danger ? "border-danger bg-danger text-white" : "btn-primary"} ${
+            big ? "justify-center py-3 text-base font-semibold" : ""
+          }`}
           onClick={submit}
           disabled={blocked}
         >

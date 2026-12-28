@@ -206,9 +206,12 @@ function PipTimer() {
               {running ? <Pause size={16} /> : <Play size={16} />}
               {running ? t("Pause") : t("Start")}
             </button>
-            <button className="btn px-2.5" title={t("Skip")} onClick={skip}>
-              <SkipForward size={15} />
-            </button>
+            {/* Skipping a room's focus block asks first, and this window can't show that question. */}
+            {!(room && state.phase === "focus") && (
+              <button className="btn px-2.5" title={t("Skip")} onClick={skip}>
+                <SkipForward size={15} />
+              </button>
+            )}
           </>
         )}
       </div>

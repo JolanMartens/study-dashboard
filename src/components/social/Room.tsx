@@ -6,6 +6,7 @@ import { LIVE_MAX_MS, ONLINE_MS, ROOM_STAY_MS } from "@/lib/presence";
 import { useData } from "@/lib/data";
 import { keepBeating } from "@/lib/beat";
 import { getBackend, isPublicRoom, type StudyRoom } from "@/lib/backend";
+import { askConfirm } from "@/components/Dialogs";
 import { useSaveSession } from "@/components/focus/SessionReview";
 import { GAP_MS, countUpTo, sameRun } from "@/lib/roomTime";
 import * as me from "@/lib/roomMe";
@@ -67,9 +68,10 @@ interface RoomApi extends TaskFlow {
   leave: () => Promise<void>;
   start: () => void;
   pause: () => void;
+  /** To the next phase, for everyone. Asks first when that ends the others' focus block. */
   skip: () => void;
   setLengths: (focus: number, brk: number) => void;
-  /** Free timer: everyone's time is saved and the timer goes back to 0:00. */
+  /** Free timer: asks first, then everyone's time is saved and the timer goes back to 0:00. */
   stop: () => void;
 }
 
@@ -315,6 +317,18 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         .catch((e) => setError(e.message));
   };
 
+  /**
+   * Asks before ending what everyone is doing: they all get their time saved and the "How long did you study?" window.
+   * Here and not at the buttons, so no button can forget it. False too if it ended by itself while the question was open.
+   */
+  const askForAll = async (title: string, body: string, ok: string) => {
+    const asked = roomRef.current;
+    const yes = await askConfirm(title, { body, ok, danger: true, big: true });
+    const r = roomRef.current;
+    return yes && !!r && !!asked && r.phase === asked.phase && r.round === asked.round;
+  };
+  const others = here.filter((m) => m.uid !== user?.uid).length;
+
   const api: RoomApi = {
     code,
     room,
@@ -411,12 +425,37 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         return update({ ends_at: null, remaining: Math.max(0, Math.floor((Date.now() - room.ends_at) / 1000)) });
       update({ ends_at: null, remaining: Math.max(1, Math.round((room.ends_at - Date.now()) / 1000)) });
     },
-    stop() {
+    async stop() {
       if (!room || room.phase !== "free") return;
-      update({ ends_at: null, remaining: 0, round: room.round + 1 });
+      const sure = await askForAll(
+        t("End the session for everyone?"),
+        others
+          ? t(
+              "This stops the timer for all {n} people in the room, not just for you, and ends everyone's session. Only want to stop yourself? Press Cancel, then Save & leave in the room on the Friends page.",
+              { n: others + 1 },
+            )
+          : t(
+              "This stops the room's timer and saves your time. Want to keep the room open? Press Save & leave instead.",
+            ),
+        others ? t("End it for everyone ({n} people)", { n: others + 1 }) : t("End for everyone"),
+      );
+      if (sure) update({ ends_at: null, remaining: 0, round: room.round + 1 });
     },
-    skip() {
+    async skip() {
       if (!room || room.phase === "free") return;
+      if (
+        room.phase === "focus" &&
+        others &&
+        !(await askForAll(
+          t("End the focus block for everyone?"),
+          t(
+            "This ends the focus block for all {n} people in the room, not just for you, and starts everyone's break. Only want a break yourself? Press Cancel, then My break in the room.",
+            { n: others + 1 },
+          ),
+          t("Start the break for everyone ({n} people)", { n: others + 1 }),
+        ))
+      )
+        return;
       if (room.phase === "focus")
         update({
           phase: "break",
@@ -539,8 +578,11 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
       r.setTask({ ...l, kind: tasks.some((t) => t.id === l.itemId) ? "task" : "block" });
       if (!r.running) r.start();
     },
-    // Stop on something you're working on: its time so far is saved, the room's timer keeps going.
-    stop: () => (r.task ? r.setTask(null) : free ? r.stop() : r.pause()),
+    // Only what you're working on: its time so far is saved, the room's timer keeps going. Never the room itself, or a
+    // second tap would end everyone's session.
+    stop: () => {
+      if (r.task) r.setTask(null);
+    },
     room: { name: room.name },
     flow: r,
     stopAll: () => {},

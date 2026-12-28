@@ -27,7 +27,6 @@ import { Timeline } from "../focus/Timeline";
 import { Face } from "./StudyRoomCard";
 import { useRoomLook } from "./RoomLook";
 import { Popover } from "../ui";
-import { askConfirm } from "../Dialogs";
 import { useData } from "@/lib/data";
 import { isSharing } from "@/lib/types";
 import type { PublicProfile } from "@/lib/backend";
@@ -369,31 +368,10 @@ function SaveAndLeave() {
 
 /* ---------------------------------------------------------------- poster */
 
-/** Ends the free timer for everyone, after asking. */
-export function useStopForAll() {
-  const r = useRoom();
-  const { user } = useData();
-  return async () => {
-    const others = r.here.filter((m) => m.uid !== user?.uid).length;
-    const ok = await askConfirm(t("End the session for everyone?"), {
-      body: others
-        ? t(
-            "This stops the room's timer for all {n} people and saves everyone's time. Only want to stop for yourself? Press Save & leave instead: your time is saved and the timer keeps going for the others.",
-            { n: others + 1 },
-          )
-        : t("This stops the room's timer and saves your time. Want to keep the room open? Press Save & leave instead."),
-      ok: t("End for everyone"),
-      danger: true,
-    });
-    if (ok) r.stop();
-  };
-}
-
 /** The room's controls: they work for everyone in it (except your own break). */
 export function RoomButtons({ onBig }: { onBig?: () => void }) {
   const r = useRoom();
   const free = r.mode === "free";
-  const stopAll = useStopForAll();
   const [look] = useRoomLook();
   const block = !!onBig && look.block;
   return (
@@ -424,7 +402,7 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
         <Tip label={t("End for everyone")} caption={t("Stop")}>
           <button
             className={POSTER_BTN}
-            onClick={stopAll}
+            onClick={r.stop}
             disabled={!r.elapsed}
             aria-label={t("End the session for everyone")}
           >

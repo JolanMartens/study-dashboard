@@ -8,7 +8,7 @@ import { useState } from "react";
 import { Check, Coffee, Copy, DoorOpen, EyeOff, Maximize2, Pause, Play, Send, SkipForward, Square } from "lucide-react";
 import { useRoom } from "./Room";
 import { RoomTaskPicker } from "./RoomTask";
-import { PersonRow, useStopForAll } from "./RoomPoster";
+import { PersonRow } from "./RoomPoster";
 import { Face } from "./StudyRoomCard";
 import { Popover } from "../ui";
 import { clock } from "../focus/clock";
@@ -184,7 +184,6 @@ function RoomStatus() {
 /** Start or pause, skip (Pomodoro) or stop for everyone (free timer), your own break, and focus mode. */
 function Controls({ onBig }: { onBig: () => void }) {
   const r = useRoom();
-  const stopForAll = useStopForAll();
   return (
     <div className="mb-4 flex flex-wrap gap-2">
       {r.running ? (
@@ -197,7 +196,7 @@ function Controls({ onBig }: { onBig: () => void }) {
         </button>
       )}
       {r.mode === "free" ? (
-        <button className="btn" onClick={stopForAll} disabled={!r.elapsed} title={t("End the session for everyone")}>
+        <button className="btn" onClick={r.stop} disabled={!r.elapsed} title={t("End the session for everyone")}>
           <Square size={13} /> {t("End for everyone")}
         </button>
       ) : (

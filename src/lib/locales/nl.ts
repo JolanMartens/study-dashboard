@@ -1225,7 +1225,6 @@ export const NL: Record<string, string> = {
   "Stop and save the time": "Stop en sla de tijd op",
   "Stop and save the time so far": "Stop en sla de tijd tot nu toe op",
   "Stop and save {formatHM} as study time": "Stop en sla {formatHM} op als studietijd",
-  "Stop the room's free timer and save everyone's time": "Stop de vrije timer van de ruimte en sla ieders tijd op",
   "Stop working on this (time so far is saved)": "Stop met hieraan te werken (de tijd tot nu wordt opgeslagen)",
   Streak: "Reeks",
   "Streaming live": "Live aan het streamen",
@@ -1249,7 +1248,6 @@ export const NL: Record<string, string> = {
   "Study room · ": "Studieruimte · ",
   "Study room · {name} · {v}": "Studieruimte · {name} · {v}",
   "Study room · {v}{v2}": "Studieruimte · {v}{v2}",
-  "Study room: pick a task…": "Studieruimte: kies een taak…",
   "Study room: {name}": "Studieruimte: {name}",
   "Study streak": "Studiereeks",
   "Study time": "Studietijd",
@@ -1520,7 +1518,6 @@ export const NL: Record<string, string> = {
   "What will you do? e.g. 5 km easy pace, legs day, 30 min stretching":
     "Wat ga je doen? bv. 5 km rustig tempo, beendag, 30 min stretchen",
   "What you drag into your study plan.": "Wat je naar je studieplan sleept.",
-  "What you work on in the study room": "Waar je aan werkt in de studieruimte",
   When: "Wanneer",
   "When a session ends": "Wanneer een sessie eindigt",
   "When a task with a due date shows up on Today.": "Wanneer een taak met een deadline op Vandaag verschijnt.",
@@ -1572,7 +1569,6 @@ export const NL: Record<string, string> = {
   "You study most between {bestHour}:00 and {v}:00.": "Je studeert het meest tussen {bestHour}:00 en {v}:00.",
   "You'll stop seeing their progress and they won't be told. You can add them again later with their friend code.":
     "Je ziet hun voortgang niet meer en ze krijgen geen melding. Je kunt ze later opnieuw toevoegen met hun vriendcode.",
-  "You're in a study room: pick what you work on there": "Je zit in een studieruimte: kies waar je daar aan werkt",
   "You're most efficient around {label} ({v}%) and least around {label2} ({v2}%).":
     "Je bent het meest efficiënt rond {label} ({v}%) en het minst rond {label2} ({v2}%).",
   "You're up to date with your lessons.": "Je bent bij met je lessen.",
@@ -1963,6 +1959,14 @@ export const NL: Record<string, string> = {
   "End for everyone": "Stop voor iedereen",
   "End the session for everyone": "De sessie voor iedereen stoppen",
   "End the session for everyone?": "De sessie voor iedereen stoppen?",
+  "End it for everyone ({n} people)": "Stop voor iedereen ({n} mensen)",
+  "End the focus block for everyone?": "Het focusblok voor iedereen stoppen?",
+  "Start the break for everyone": "De pauze voor iedereen starten",
+  "Start the break for everyone ({n} people)": "Start de pauze voor iedereen ({n} mensen)",
+  "This ends the focus block for all {n} people in the room, not just for you, and starts everyone's break. Only want a break yourself? Press Cancel, then My break in the room.":
+    "Dit stopt het focusblok voor alle {n} mensen in de kamer, niet alleen voor jou, en start ieders pauze. Wil je alleen zelf pauze? Druk op Annuleren en dan op Mijn pauze in de kamer.",
+  "This stops the timer for all {n} people in the room, not just for you, and ends everyone's session. Only want to stop yourself? Press Cancel, then Save & leave in the room on the Friends page.":
+    "Dit stopt de timer voor alle {n} mensen in de kamer, niet alleen voor jou, en beëindigt ieders sessie. Wil je alleen zelf stoppen? Druk op Annuleren en dan op Opslaan & verlaten in de kamer op de Vrienden-pagina.",
   Focus: "Focus",
   "Focus (min)": "Focus (min)",
   Invited: "Uitgenodigd",
@@ -1975,8 +1979,6 @@ export const NL: Record<string, string> = {
   "This session": "Deze sessie",
   "This stops the room's timer and saves your time. Want to keep the room open? Press Save & leave instead.":
     "Dit stopt de timer van de kamer en slaat je tijd op. Wil je de kamer open houden? Druk dan op Opslaan & verlaten.",
-  "This stops the room's timer for all {n} people and saves everyone's time. Only want to stop for yourself? Press Save & leave instead: your time is saved and the timer keeps going for the others.":
-    "Dit stopt de timer van de kamer voor alle {n} mensen en slaat ieders tijd op. Wil je alleen zelf stoppen? Druk dan op Opslaan & verlaten: jouw tijd wordt opgeslagen en de timer loopt door voor de anderen.",
   "What you complete here lines up below.": "Wat je hier afwerkt, komt hieronder te staan.",
   studying: "aan het studeren",
   you: "jij",

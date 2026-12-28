@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { askConfirm } from "../Dialogs";
 import { Check, Link2, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import type { Course } from "@/lib/types";
@@ -45,7 +44,11 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
   );
 }
 
-/** Start/pause plus skip and reset (Pomodoro) or save and discard (Stopwatch). */
+/**
+ * Start/pause plus skip and reset (Pomodoro) or save and discard (Stopwatch). In a study room these work for everyone, so
+ * skipping and ending ask first. What you work on yourself is in the picker (RoomTask.tsx), never here. The floating
+ * window (`compact`) can't show that question, so there it's only start and pause.
+ */
 export function TimerButtons({ big = false, compact = false }: { big?: boolean; compact?: boolean }) {
   const { mode, running, toggle, skip, reset, stop, stopwatch, state, room } = useTimer();
   const icon = big ? 18 : 14;
@@ -57,7 +60,29 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
         {isRunning ? <Pause size={icon} /> : <Play size={icon} />}
         {isRunning ? t("Pause") : startLabel}
       </button>
-      {mode === "pomodoro" ? (
+      {room ? (
+        !compact &&
+        (mode === "pomodoro" ? (
+          <button
+            className={`btn ${big ? "px-3" : "px-2"}`}
+            title={state.phase === "focus" ? t("Start the break for everyone") : t("Back to focus")}
+            aria-label={state.phase === "focus" ? t("Start the break for everyone") : t("Back to focus")}
+            onClick={skip}
+          >
+            <SkipForward size={icon} />
+          </button>
+        ) : (
+          <button
+            className={`btn text-danger ${big ? "px-3" : "px-2"}`}
+            title={t("End the session for everyone")}
+            aria-label={t("End the session for everyone")}
+            disabled={stopwatch.elapsed === 0}
+            onClick={stopwatch.finish}
+          >
+            <Square size={icon} />
+          </button>
+        ))
+      ) : mode === "pomodoro" ? (
         <>
           <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Skip to next phase")} onClick={skip}>
             <SkipForward size={icon} />
@@ -72,8 +97,7 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
               {big && t(" Stop")}
             </button>
           ) : (
-            !compact &&
-            !room && (
+            !compact && (
               <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Reset")} onClick={reset}>
                 <RotateCcw size={icon} />
               </button>
@@ -85,11 +109,9 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
           <button
             className={`btn ${big ? "px-3" : "px-2"}`}
             title={
-              room
-                ? t("Stop the room's free timer and save everyone's time")
-                : stopwatch.elapsed >= 60
-                  ? t("Stop and save {formatHM} as study time", { formatHM: formatHM(stopwatch.elapsed) })
-                  : t("Stop (less than a minute isn't saved)")
+              stopwatch.elapsed >= 60
+                ? t("Stop and save {formatHM} as study time", { formatHM: formatHM(stopwatch.elapsed) })
+                : t("Stop (less than a minute isn't saved)")
             }
             disabled={stopwatch.elapsed === 0}
             onClick={stopwatch.finish}
@@ -97,8 +119,7 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
             <Check size={icon} />
             {big && t(" Save")}
           </button>
-          {/* In a study room the time is everyone's: it can only be saved, not thrown away. */}
-          {!compact && !room && (
+          {!compact && (
             <button
               className={`btn ${big ? "px-3" : "px-2"}`}
               title={t("Throw this time away")}
@@ -126,29 +147,15 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
 
 /**
  * Which course the timer counts for. Started from the plan (play button in My Day), it shows
- * the chapter or lesson instead, locked until you stop.
+ * the chapter or lesson instead, locked until you stop. In a study room RoomTaskPicker takes its place.
  */
 export function TimerCourse({ courses, className = "" }: { courses: Course[]; className?: string }) {
-  const { state, setCourse, room } = useTimer();
-  if (room && !state.link)
-    return (
-      <Link
-        href="/friends"
-        className={`flex min-w-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-sm text-muted hover:bg-hover ${className}`}
-        title={t("You're in a study room: pick what you work on there")}
-      >
-        <span className="min-w-0 truncate">{t("Study room: pick a task…")}</span>
-      </Link>
-    );
+  const { state, setCourse } = useTimer();
   if (state.link)
     return (
       <div
         className={`flex min-w-0 items-center gap-1.5 rounded-md border border-accent bg-hover px-2 py-1 text-sm ${className}`}
-        title={
-          room
-            ? t("What you work on in the study room")
-            : t("Started from your plan. Stop the timer to pick something else.")
-        }
+        title={t("Started from your plan. Stop the timer to pick something else.")}
       >
         <Link2 size={13} className="shrink-0 text-accent" />
         <span className="min-w-0 truncate">{state.link.label}</span>
