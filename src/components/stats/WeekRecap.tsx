@@ -4,12 +4,14 @@ import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, Share2 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { todayISO } from "@/lib/dates";
+import { dayRecap } from "@/lib/dayRecap";
 import { formatMinutes, studyTasks, weekStart } from "@/lib/stats";
 import type { Course } from "@/lib/types";
 import { Icon } from "../Icon";
 import { dateLocale, t } from "@/lib/i18n";
 
 const DAY = 86400000;
+const WD_LONG = [t("Monday"), t("Tuesday"), t("Wednesday"), t("Thursday"), t("Friday"), t("Saturday"), t("Sunday")];
 const WD = [t("Mon"), t("Tue"), t("Wed"), t("Thu"), t("Fri"), t("Sat"), t("Sun")];
 
 interface Recap {
@@ -18,6 +20,8 @@ interface Recap {
   minutes: number;
   prevMinutes: number;
   perDay: number[];
+  /** Minutes on a break per day. */
+  breaks: number[];
   studyDays: number;
   sessions: number;
   chapters: number;
@@ -25,7 +29,6 @@ interface Recap {
   lessons: number;
   tasks: number;
   top: { course: Course | null; minutes: number }[];
-  bestDay: number;
 }
 
 function useRecap(from: Date): Recap {
@@ -60,6 +63,7 @@ function useRecap(from: Date): Recap {
       minutes,
       prevMinutes,
       perDay,
+      breaks: days.map((d) => dayRecap(sessions, d).onBreak),
       studyDays: perDay.filter((m) => m > 0).length,
       sessions: inWeek.length,
       chapters: done.length,
@@ -67,7 +71,6 @@ function useRecap(from: Date): Recap {
       lessons: lessons.filter((l) => (l.status === "done" || l.status === "reviewed") && inRange(l.status_at)).length,
       tasks: tasks.filter((t) => inRange(t.completed_at)).length,
       top,
-      bestDay: minutes ? perDay.indexOf(Math.max(...perDay)) : -1,
     };
   }, [from, sessions, chapters, lessons, allTasks, courses, contexts]);
 }
@@ -226,6 +229,7 @@ export function WeekRecap() {
   const r = useRecap(from);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
   const isThisWeek = from.getTime() === weekStart().getTime();
   const max = Math.max(...r.perDay, 1);
   const diff = r.prevMinutes ? Math.round(((r.minutes - r.prevMinutes) / r.prevMinutes) * 100) : null;
@@ -341,28 +345,56 @@ export function WeekRecap() {
           )}
         </div>
         <div>
-          <div className="flex h-36 items-end gap-2" role="img" aria-label={t("Study time per day")}>
+          <div
+            className="flex h-44 items-end gap-1 md:gap-2"
+            role="group"
+            aria-label={t("Study time per day")}
+            onPointerLeave={() => setHover(null)}
+          >
             {r.perDay.map((m, i) => (
-              <div
+              <button
                 key={i}
-                className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                title={`${WD[i]}: ${formatMinutes(m)}`}
+                type="button"
+                className="relative flex h-full min-w-0 flex-1 cursor-default flex-col items-center justify-end gap-1"
+                aria-label={`${WD_LONG[i]}: ${formatMinutes(m)}${r.breaks[i] ? `, ${t("Breaks")} ${formatMinutes(r.breaks[i])}` : ""}`}
+                onPointerEnter={() => setHover(i)}
+                onClick={() => setHover(i)}
+                onFocus={() => setHover(i)}
+                onBlur={() => setHover(null)}
               >
-                {/* Same height on every day, so the label on the best day doesn't shrink its bar */}
-                <span className="h-4 shrink-0 text-[10px] leading-4 text-muted tabular-nums">
-                  {i === r.bestDay && formatMinutes(m)}
-                </span>
-                <div className="flex min-h-0 w-full flex-1 items-end justify-center">
+                <div
+                  className="flex min-h-0 w-full flex-1 flex-col items-center justify-end transition-opacity"
+                  style={{ opacity: hover === null || hover === i ? 1 : 0.45 }}
+                >
+                  <span className="shrink-0 text-[11px] leading-5 font-bold whitespace-nowrap tabular-nums md:text-sm md:leading-6">
+                    {m > 0 && formatMinutes(m)}
+                  </span>
+                  {/* The bars share what's left under the times, so their heights stay comparable */}
                   <div
                     className="w-full max-w-10 rounded-t-[4px]"
                     style={{
-                      height: `${Math.max(m ? 4 : 2, (m / max) * 100)}%`,
+                      height: `calc((100% - 24px) * ${Math.max(m ? 0.03 : 0.015, m / max)})`,
                       background: m ? "var(--accent)" : "var(--line)",
                     }}
                   />
                 </div>
-                <span className="text-[11px] text-muted">{WD[i]}</span>
-              </div>
+                <span className={`text-xs ${hover === i ? "text-text" : "text-muted"}`}>{WD[i]}</span>
+                {hover === i && (
+                  <span
+                    className={`pointer-events-none absolute bottom-full z-10 mb-1 rounded-md border border-line bg-surface px-2.5 py-1.5 text-left text-xs whitespace-nowrap shadow-md ${i === 0 ? "left-0" : i === 6 ? "right-0" : "left-1/2 -translate-x-1/2"}`}
+                  >
+                    <span className="block font-medium">{WD_LONG[i]}</span>
+                    <span className="block text-muted tabular-nums">
+                      {t("Studied")} {formatMinutes(m)}
+                    </span>
+                    {r.breaks[i] > 0 && (
+                      <span className="block text-muted tabular-nums">
+                        {t("Breaks")} {formatMinutes(r.breaks[i])}
+                      </span>
+                    )}
+                  </span>
+                )}
+              </button>
             ))}
           </div>
           {r.top.length > 0 && (

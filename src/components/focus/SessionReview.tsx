@@ -65,6 +65,17 @@ const endOf = (days?: DayTime[]) => days?.at(-1)?.end ?? Date.now();
 const partsOf = (p: Pending, minutes: number) => splitMinutes(minutes, p.days, new Date(p.endedAt).getTime());
 const Ctx = createContext<SaveFn | null>(null);
 
+/** Remembers a break for the recaps. Every window sees the same break end; it's saved once. */
+export function useSaveBreak() {
+  const { addBreak } = useData();
+  return useCallback(
+    (from: number, to: number) => {
+      if (to > from && !seenBefore(`break:${Math.round(from / 1000)}`)) addBreak(from, to);
+    },
+    [addBreak],
+  );
+}
+
 /** Saves study time from a timer: through the review window when it's on, straight away otherwise. */
 export function useSaveSession() {
   const v = useContext(Ctx);

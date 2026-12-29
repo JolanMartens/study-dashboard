@@ -19,6 +19,7 @@ import { ChristmasCountdown, FestiveLights, Snow } from "./festive/Festive";
 import { MobileShell } from "./mobile/MobileShell";
 import { Onboarding } from "./Onboarding";
 import { HistoryNews } from "./day/StudyHistory";
+import { RecapNews } from "./stats/DayRecap";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
 import { ToastHost } from "./Toast";
@@ -215,6 +216,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <FocusLayer />
             <Onboarding />
             <HistoryNews />
+            <RecapNews />
           </div>
         </RoomProvider>
       </TimerProvider>

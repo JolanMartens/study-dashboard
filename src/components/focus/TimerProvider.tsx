@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useData } from "@/lib/data";
 import type { SessionLink, WidgetConfigs } from "@/lib/types";
-import { useSaveSession } from "./SessionReview";
+import { useSaveBreak, useSaveSession } from "./SessionReview";
 import { todayISO } from "@/lib/dates";
 import { addStretch, type DayTime } from "@/lib/dayTime";
 import { LIVE_MAX_MS } from "@/lib/presence";
@@ -39,6 +39,8 @@ export interface TimerState {
   linkMs?: number;
   /** On your own break since (ms): the block is paused and a break clock runs. */
   awayAt?: number | null;
+  /** When the break you're on (phase short or long) was started (ms). */
+  breakAt?: number | null;
 }
 export const PHASE_LABEL: Record<Phase, string> = {
   focus: t("Focus"),
@@ -183,6 +185,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const { setStudying, setLive, tasks, chapters, lessons } = useData();
   const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
+  const saveBreak = useSaveBreak();
   const [cfg] = useTimerSettings();
   const settings = useMemo(
     () => ({
@@ -297,6 +300,19 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const running = state.endsAt !== null;
   const left = running ? Math.max(0, Math.round((state.endsAt! - now) / 1000)) : state.remaining;
 
+  /** Whatever break you're on in this state ends now: keep it for the recaps. */
+  const endBreaks = useCallback(
+    (s: TimerState) => {
+      const now = Date.now();
+      if (s.awayAt) saveBreak(s.awayAt, now);
+      if (s.phase === "focus") return;
+      // A break that was already running before breaks were remembered: from what was left when it started.
+      const from = s.breakAt ?? (s.endsAt && s.endsAt - s.remaining * 1000);
+      if (from) saveBreak(from, s.endsAt ? Math.min(now, s.endsAt) : now);
+    },
+    [saveBreak],
+  );
+
   const finishPhase = useCallback(
     (s: TimerState, completed: boolean): TimerState => {
       if (s.phase === "focus") {
@@ -310,6 +326,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
             blockDays(s),
             `focus:${s.startedAt}:${s.saved ?? 0}`,
           );
+        if (s.awayAt) saveBreak(s.awayAt, Date.now());
         setStudying(null);
         const round = completed ? s.round + 1 : s.round;
         const next: Phase = completed ? (round % settings.rounds === 0 ? "long" : "short") : "focus";
@@ -327,8 +344,10 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           awayAt: null,
         };
       }
+      endBreaks(s);
       return {
         ...s,
+        breakAt: null,
         phase: "focus",
         endsAt: null,
         remaining: minutesFor("focus") * 60,
@@ -338,7 +357,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         cutAt: undefined,
       };
     },
-    [saveSession, setStudying, minutesFor, settings.rounds],
+    [saveSession, saveBreak, endBreaks, setStudying, minutesFor, settings.rounds],
   );
 
   // Tick, and finish the phase when time is up.
@@ -377,6 +396,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const start = useCallback(() => {
     if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+    if (!stateRef.current.endsAt && stateRef.current.awayAt) saveBreak(stateRef.current.awayAt, Date.now());
     setState((s) => {
       if (s.endsAt) return s;
       const endsAt = Date.now() + s.remaining * 1000;
@@ -391,13 +411,14 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         ...s,
         endsAt,
         startedAt: s.phase === "focus" ? (s.startedAt ?? Date.now()) : null,
+        breakAt: s.phase === "focus" ? null : (s.breakAt ?? Date.now()),
         // A fresh block starts at its full length.
         ...(s.startedAt ? {} : { len: s.remaining, saved: 0, days: undefined, cutAt: undefined }),
         awayAt: null,
       };
     });
     setNow(Date.now());
-  }, [setStudying, minutesFor]);
+  }, [setStudying, minutesFor, saveBreak]);
 
   const pause = useCallback(() => {
     setStudying(null);
@@ -426,6 +447,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   const swStart = useCallback(() => {
     if (swRef.current.startedAt) return;
     const t = Date.now();
+    if (swRef.current.awayAt) saveBreak(swRef.current.awayAt, t);
     setSw((s) => ({ ...s, startedAt: t, awayAt: null }));
     setNow(t);
     // Friends see you studying; refreshed when you pause or stop.
@@ -434,7 +456,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       until: new Date(t + 4 * 3600000),
       since: new Date(t - swRef.current.acc),
     });
-  }, [setStudying]);
+  }, [setStudying, saveBreak]);
   const swPause = useCallback(() => {
     const s = swRef.current;
     if (!s.startedAt) return;
@@ -453,10 +475,11 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
         swDays(s),
         `stopwatch:${s.startedAt}:${s.acc}:${s.saved ?? 0}`,
       );
+    if (s.awayAt) saveBreak(s.awayAt, Date.now());
     setSw({ startedAt: null, acc: 0 });
     setState((st) => (st.link ? { ...st, link: null, linkMs: 0 } : st));
     setStudying(null);
-  }, [saveSession, setStudying]);
+  }, [saveSession, saveBreak, setStudying]);
   const swDiscard = useCallback(() => {
     setSw({ startedAt: null, acc: 0 });
     setState((st) => (st.link ? { ...st, link: null, linkMs: 0 } : st));
@@ -470,6 +493,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const reset = useCallback(() => {
     setStudying(null);
+    endBreaks(stateRef.current);
     setState((s) => ({
       ...s,
       phase: "focus",
@@ -482,8 +506,9 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       cutAt: undefined,
       linkMs: 0,
       awayAt: null,
+      breakAt: null,
     }));
-  }, [setStudying, minutesFor]);
+  }, [setStudying, minutesFor, endBreaks]);
 
   const skip = useCallback(() => setState(finishPhase(stateRef.current, false)), [finishPhase]);
   // A timer started from the plan keeps its course until you stop it.
@@ -524,6 +549,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       } else {
         const s = stateRef.current;
         if (s.phase === "focus" && s.startedAt) finishPhase(s, false);
+        endBreaks(s);
       }
       // Started as the other kind of timer (the play button asks): switch, with the old one stopped.
       const m = as ?? mode;
@@ -557,6 +583,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
           cutAt: undefined,
           linkMs: 0,
           awayAt: null,
+          breakAt: null,
           courseId: link.courseId,
           link,
         }));
@@ -564,7 +591,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
       }
       setNow(t);
     },
-    [mode, setMode, swFinish, finishPhase, minutesFor, setStudying],
+    [mode, setMode, swFinish, finishPhase, endBreaks, minutesFor, setStudying],
   );
 
   // Keyboard shortcuts and the command palette send these events.

@@ -4,7 +4,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import type { RoomDone, RoomTask } from "@/components/focus/taskFlow";
 import { getBackend } from "./backend";
 import { LIVE_MAX_MS } from "./presence";
-import { freshRoomMe, leave, type RoomChange, type RoomMe, type Saving } from "./roomMe";
+import { freshRoomMe, leave, type RoomBreak, type RoomChange, type RoomMe, type Saving } from "./roomMe";
 import type { RoomTime } from "./roomTime";
 import { readRaw, readShared, writeRaw, writeShared } from "./tabStore";
 
@@ -21,6 +21,11 @@ interface View {
   ready: boolean;
   /** The room you left on another device: this one's profile still says you're in it. */
   leftCode: string | null;
+}
+/** What a change leaves for this device to save. */
+export interface RoomResult {
+  save?: Saving;
+  rest?: RoomBreak;
 }
 const NOTHING: View = { me: null, ready: false, leftCode: null };
 
@@ -116,7 +121,9 @@ export class RoomSession {
   }
 
   /** Runs `make` on what the database has, one after the other. Without a connection: on this browser's copy. */
-  private send(make: (remote: RoomMe | null) => { me: RoomMe; save?: Saving } | null): Promise<Saving | undefined> {
+  private send(
+    make: (remote: RoomMe | null) => { me: RoomMe; save?: Saving; rest?: RoomBreak } | null,
+  ): Promise<RoomResult> {
     const stamped = (remote: RoomMe | null) => {
       const out = make(remote);
       const rev = Math.max(Date.now(), (remote?.rev ?? 0) + 1, (this.known?.rev ?? 0) + 1);
@@ -139,12 +146,12 @@ export class RoomSession {
     this.queue = job.catch(() => {});
     return job.then((out) => {
       if (out && out.me.rev > (this.known?.rev ?? 0)) this.keep(out.me);
-      return out?.save;
+      return { save: out?.save, rest: out?.rest };
     });
   }
 
-  /** Does something in the room you're in. Gives back the study time this device has to save, if any. */
-  async change(code: string, change: RoomChange): Promise<Saving | undefined> {
+  /** Does something in the room you're in. Gives back the study time and break this device has to save, if any. */
+  async change(code: string, change: RoomChange): Promise<RoomResult> {
     const w = { code, change };
     if (this.known?.code !== code) this.known = freshRoomMe(code);
     this.waiting.push(w);
@@ -161,7 +168,7 @@ export class RoomSession {
   }
 
   /** Into a room. Already in it on another device: then you go on with what you were doing there. */
-  async enter(code: string): Promise<Saving | undefined> {
+  async enter(code: string): Promise<RoomResult> {
     const now = Date.now();
     const save = await this.send((remote) => {
       const last = remote ?? this.known;

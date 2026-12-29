@@ -2221,4 +2221,28 @@ export const NL: Record<string, string> = {
   "Couldn't change the widget link. Try again.": "De widgetlink kon niet worden aangepast. Probeer opnieuw.",
   "Couldn't copy the link.": "De link kon niet worden gekopieerd.",
   "Turn off": "Uitzetten",
+  "Day recap": "Dagoverzicht",
+  "Your day": "Je dag",
+  "Per hour": "Per uur",
+  Replay: "Opnieuw",
+  Nothing: "Niets",
+  Breaks: "Pauzes",
+  studied: "gestudeerd",
+  "nothing in between": "niets ertussen",
+  nothing: "niets",
+  "Your day on a 24-hour ring: {studied} studied, {breaks} on a break, {nothing} nothing in between.":
+    "Je dag op een ring van 24 uur: {studied} gestudeerd, {breaks} pauze, {nothing} niets ertussen.",
+  "Nothing between {from} and {to}: {time}.": "Niets tussen {from} en {to}: {time}.",
+  "A good spot to use today.": "Een goed moment om vandaag te gebruiken.",
+  "{time} of this was added by hand, so it has no time of day.":
+    "{time} hiervan is zelf toegevoegd, dus zonder tijdstip.",
+  "You added {time} by hand, so there's no time of day to show.":
+    "Je voegde {time} zelf toe, dus er is geen tijdstip om te tonen.",
+  "No study time on this day.": "Geen studietijd op deze dag.",
+  "Show {day}": "Toon {day}",
+  "New: your day recap": "Nieuw: je dagoverzicht",
+  "Stats now starts with the day before: when you studied, when you took a break and when you did nothing. Per hour shows the same day as a bar chart.":
+    "Stats begint nu met de dag ervoor: wanneer je studeerde, wanneer je pauze nam en wanneer je niets deed. Per uur toont dezelfde dag als staafgrafiek.",
+  "Breaks are remembered since 30 December, so earlier days can miss some.":
+    "Pauzes worden bijgehouden sinds 30 december, dus op eerdere dagen kunnen er ontbreken.",
 };

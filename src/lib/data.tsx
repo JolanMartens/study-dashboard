@@ -13,6 +13,7 @@ import {
 } from "./backend";
 
 import { splitMinutes, type DayTime } from "./dayTime";
+import { MAX_BREAK_MS, MIN_BREAK_MS } from "./dayRecap";
 import { minutesOn, streak, studyTasks, weekMinutes } from "./stats";
 import { buildWidgetFeed, newWidgetId } from "./widgetFeed";
 import { NEXT_CHAPTER_STATUS } from "./constants";
@@ -148,6 +149,8 @@ interface DataApi extends State {
     link?: SessionLink | null,
     when?: { days?: DayTime[]; endedAt: number },
   ) => void;
+  /** Remembers a break you took, for the recaps. It's kept with your latest session. */
+  addBreak: (from: number, to: number) => void;
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   /** since: when you started (counting earlier stretches of a paused timer); default now. */
   setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
@@ -231,8 +234,7 @@ function applyOps(s: State, ops: WriteOp[]): State {
     const rows = next[op.table];
     if (op.kind === "delete") next[op.table] = rows.filter((r) => r.id !== op.id);
     else if (op.kind === "update") next[op.table] = rows.map((r) => (r.id === op.id ? { ...r, ...op.patch } : r));
-    else if (rows.some((r) => r.id === op.row.id))
-      next[op.table] = rows.map((r) => (r.id === op.row.id ? op.row : r));
+    else if (rows.some((r) => r.id === op.row.id)) next[op.table] = rows.map((r) => (r.id === op.row.id ? op.row : r));
     else next[op.table] = [...rows, op.row];
   }
   return next as unknown as State;
@@ -313,6 +315,7 @@ function starterData(): { profile: Profile; ops: WriteOp[] } {
     onboarding_pending: true,
     // Everything is new to them: no popup about one new button.
     history_seen: true,
+    recap_seen: true,
     active_term_id: month >= 1 && month <= 6 ? s2 : s1,
   };
   return { profile, ops };
@@ -619,9 +622,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             tellWindows({
               uid: u.uid,
               ops: failed.map(({ op, orig }) =>
-                orig
-                  ? { kind: "set", table: op.table, row: orig }
-                  : { kind: "delete", table: op.table, id: opId(op) },
+                orig ? { kind: "set", table: op.table, row: orig } : { kind: "delete", table: op.table, id: opId(op) },
               ),
             });
           })
@@ -1084,11 +1085,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           date: part.date,
           ended_at: new Date(part.end).toISOString(),
           ...(i > 0 && { continued: true }),
+          ...(part.runs && { runs: part.runs }),
           ...(efficiency != null && { efficiency: Math.round(Math.max(0, Math.min(100, efficiency))) }),
         }),
       );
     },
     [insert],
+  );
+
+  const addBreak = useCallback(
+    (from: number, to: number) => {
+      if (to - from < MIN_BREAK_MS || to - from > MAX_BREAK_MS) return;
+      let last: Session | undefined;
+      for (const s of stateRef.current.sessions) if (!s.added && (!last || s.ended_at > last.ended_at)) last = s;
+      if (last) update("sessions", last.id, { breaks: [...(last.breaks ?? []), Math.round(from), Math.round(to)] });
+    },
+    [update],
   );
 
   // ---------- Sharing courses ----------
@@ -1394,10 +1406,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     setLiveBy((prev) => (JSON.stringify(prev[from]) === JSON.stringify(next) ? prev : { ...prev, [from]: next }));
   }, []);
   // Always in the same order, so every window tells friends exactly the same.
-  const live = useMemo(
-    () => LIVE_SOURCES.map((from) => liveBy[from]).filter((x): x is LiveTime => !!x),
-    [liveBy],
-  );
+  const live = useMemo(() => LIVE_SOURCES.map((from) => liveBy[from]).filter((x): x is LiveTime => !!x), [liveBy]);
 
   // "Online": while the app is open, refresh `seen` on your public profile now and then.
   const pingUid = user && isSharing(profile) ? user.uid : null;
@@ -1646,6 +1655,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     signOut,
     setTaskStatus,
     addSession,
+    addBreak,
     setStudying,
     setRoomStatus,
     live,

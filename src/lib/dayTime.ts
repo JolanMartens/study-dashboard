@@ -9,12 +9,22 @@ export interface DayTime {
   ms: number;
   /** When you last studied that day (ms). */
   end: number;
+  /** When you were studying, for the day recap: start, end, start, end, … (ms). Missing from older versions of the app. */
+  runs?: number[];
 }
 /** One day's share of a session. */
 export interface DayPart {
   date: string;
   minutes: number;
   end: number;
+  runs?: number[];
+}
+
+/** Stretches closer together than this are kept as one. */
+const JOIN_MS = 60000;
+function addRun(runs: number[], from: number, to: number) {
+  const last = runs.length - 1;
+  return last > 0 && from - runs[last] < JOIN_MS ? [...runs.slice(0, last), to] : [...runs, from, to];
 }
 
 /** Adds the time from `from` to `to`, cut at every midnight in between. */
@@ -29,8 +39,15 @@ export function addStretch(days: DayTime[] | undefined, from: number, to: number
     const last = out[out.length - 1];
     // Just before midnight, so the end is still on the day itself.
     const end = Math.min(stop, midnight - 1);
-    if (last?.date === date) out[out.length - 1] = { date, ms: last.ms + stop - from, end };
-    else out.push({ date, ms: stop - from, end });
+    if (last?.date === date)
+      out[out.length - 1] = {
+        date,
+        ms: last.ms + stop - from,
+        end,
+        // Time from an older version of the app without them: then the whole piece has none.
+        ...(last.runs && { runs: addRun(last.runs, from, end) }),
+      };
+    else out.push({ date, ms: stop - from, end, runs: [from, end] });
     from = stop;
   }
   return out;
@@ -51,7 +68,7 @@ export function splitMinutes(minutes: number, days: DayTime[] | undefined, ended
     ms += d.ms;
     const m = Math.round(ms / 60000) - given;
     given += m;
-    return { date: d.date, minutes: m, end: d.end };
+    return { date: d.date, minutes: m, end: d.end, ...(d.runs && { runs: d.runs }) };
   });
   if (minutes > given) parts[0].minutes += minutes - given;
   for (let i = parts.length - 1, over = given - minutes; over > 0; i--) {

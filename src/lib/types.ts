@@ -184,6 +184,8 @@ export interface Profile {
   room_look_seen?: boolean;
   /** Saw the popup about the study history in My Day (or opened it already). New accounts start with it on. */
   history_seen?: boolean;
+  /** Saw the popup about the day recap on the Stats page. New accounts start with it on. */
+  recap_seen?: boolean;
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */
@@ -392,6 +394,10 @@ export interface Session {
   added?: boolean;
   /** The rest of a session that ran past midnight: its first part is on an earlier day. */
   continued?: boolean;
+  /** When you were studying, without the pauses: start, end, start, end, … (ms). Older sessions don't have it. */
+  runs?: number[];
+  /** Breaks you took after this session: start, end, … (ms). Only for the recaps, they never count as study time. */
+  breaks?: number[];
   sort: number;
 }
 

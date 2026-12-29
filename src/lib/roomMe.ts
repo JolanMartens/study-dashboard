@@ -29,8 +29,13 @@ export interface Saving {
   days?: DayTime[];
   task: RoomTask | null;
 }
+/** A break that just ended (ms), for the day recap. */
+export interface RoomBreak {
+  from: number;
+  to: number;
+}
 /** What an action does to it. Null: nothing to do (anymore). It can run more than once, so it must not do anything else. */
-export type RoomChange = (me: RoomMe) => { me: RoomMe; save?: Saving } | null;
+export type RoomChange = (me: RoomMe) => { me: RoomMe; save?: Saving; rest?: RoomBreak } | null;
 
 const KEEP_DONE = 100;
 const MINUTE = 60000;
@@ -61,7 +66,12 @@ export const follow =
     const v = { ...me.time, at: Math.max(me.time.at, awake) };
     const { next, save } = followRoom(v, r, me.away !== null, now);
     if (next === v) return null;
-    if (!save) return { me: { ...me, time: next } };
+    // The room's break ended (or was paused): it began one break length before it would end.
+    const rest =
+      v.phase === "break" && v.ends_at !== null
+        ? { from: v.ends_at - r.brk * MINUTE, to: Math.min(now, v.ends_at) }
+        : undefined;
+    if (!save) return { me: { ...me, time: next }, rest };
     const taken = takeTime(me, next);
     return { me: { ...me, time: taken.time }, save: taken.save };
   };
@@ -91,7 +101,10 @@ export const setAway =
   (me) => {
     if (on === (me.away !== null)) return null;
     const v = me.time && countUpTo(me.time, now);
-    return { me: { ...me, away: on ? now : null, time: v && { ...v, since: !on && isCounting(v) ? now : null } } };
+    return {
+      me: { ...me, away: on ? now : null, time: v && { ...v, since: !on && isCounting(v) ? now : null } },
+      rest: me.away !== null ? { from: me.away, to: now } : undefined,
+    };
   };
 
 /** Something else from now on, which already took `taskMs`. Less than a minute carries over to it. */

@@ -1,5 +1,6 @@
 "use client";
 
+import { DayRecap } from "@/components/stats/DayRecap";
 import { WeekRecap } from "@/components/stats/WeekRecap";
 import { EfficiencyCard } from "@/components/stats/Efficiency";
 import { ChapterTime } from "@/components/stats/ChapterTime";
@@ -144,6 +145,7 @@ export default function StatsPage() {
         </div>
       ) : (
         <>
+          <DayRecap />
           <WeekRecap />
           <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatTile label={t("Study time")} value={formatMinutes(total)} />

@@ -7,10 +7,10 @@ import { useData } from "@/lib/data";
 import { keepBeating } from "@/lib/beat";
 import { getBackend, isPublicRoom, type StudyRoom } from "@/lib/backend";
 import { askConfirm } from "@/components/Dialogs";
-import { useSaveSession } from "@/components/focus/SessionReview";
+import { useSaveBreak, useSaveSession } from "@/components/focus/SessionReview";
 import { GAP_MS, countUpTo, sameRun } from "@/lib/roomTime";
 import * as me from "@/lib/roomMe";
-import { markAwake, readAwake, useRoomSession } from "@/lib/roomSession";
+import { markAwake, readAwake, useRoomSession, type RoomResult } from "@/lib/roomSession";
 import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
 import { t } from "@/lib/i18n";
 
@@ -89,6 +89,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   const { user, profile, setProfile, courses, setRoomStatus, setLive } = useData();
   const { tickOff, restore } = useItemStatus();
   const saveSession = useSaveSession();
+  const saveBreak = useSaveBreak();
   const profileCode = profile?.room_code ?? null;
   const [session, view] = useRoomSession(user?.uid);
   // Left on another device: this one's profile doesn't know yet, but you aren't in the room anymore.
@@ -119,10 +120,12 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   }, [checked]);
 
   const saveTime = useCallback(
-    (s: me.Saving | undefined) => {
+    (r: RoomResult | undefined) => {
+      const s = r?.save;
+      if (r?.rest) saveBreak(r.rest.from, r.rest.to);
       if (s) saveSession(Math.round(s.ms / 60000), s.task?.courseId ?? null, "room", s.task, s.days);
     },
-    [saveSession],
+    [saveSession, saveBreak],
   );
   /** Changes your side of the room, on all your devices. The one that gets it done saves the time. */
   const change = useCallback(
