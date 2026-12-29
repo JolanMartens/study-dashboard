@@ -50,7 +50,7 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
  * window (`compact`) can't show that question, so there it's only start and pause.
  */
 export function TimerButtons({ big = false, compact = false }: { big?: boolean; compact?: boolean }) {
-  const { mode, running, toggle, skip, reset, stop, stopwatch, state, room } = useTimer();
+  const { mode, running, toggle, skip, restart, canRestart, stop, stopwatch, state, room } = useTimer();
   const icon = big ? 18 : 14;
   const isRunning = mode === "stopwatch" ? stopwatch.running : running;
   const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? t("Resume") : t("Start");
@@ -87,7 +87,7 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
           <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Skip to next phase")} onClick={skip}>
             <SkipForward size={icon} />
           </button>
-          {state.link ? (
+          {state.link && (
             <button
               className={`btn ${big ? "px-3" : "px-2"}`}
               title={t("Stop and save the time so far")}
@@ -96,12 +96,17 @@ export function TimerButtons({ big = false, compact = false }: { big?: boolean; 
               <Square size={icon} />
               {big && t(" Stop")}
             </button>
-          ) : (
-            !compact && (
-              <button className={`btn ${big ? "px-3" : "px-2"}`} title={t("Reset")} onClick={reset}>
-                <RotateCcw size={icon} />
-              </button>
-            )
+          )}
+          {!compact && (
+            <button
+              className={`btn ${big ? "px-3" : "px-2"}`}
+              title={t("Back to round 1 (your time so far is saved)")}
+              aria-label={t("Back to round 1 (your time so far is saved)")}
+              disabled={!canRestart}
+              onClick={restart}
+            >
+              <RotateCcw size={icon} />
+            </button>
           )}
         </>
       ) : (

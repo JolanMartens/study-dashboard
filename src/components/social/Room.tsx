@@ -571,6 +571,8 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
     pause: r.pause,
     toggle,
     reset: r.pause,
+    restart: r.pause,
+    canRestart: false,
     skip: r.skip,
     setCourse: () => {},
     startLinked: (l) => {

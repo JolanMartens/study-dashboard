@@ -125,6 +125,10 @@ export interface TimerApi {
   pause: () => void;
   toggle: () => void;
   reset: () => void;
+  /** Pomodoro from the top: saves the focus time so far and goes back to round 1. */
+  restart: () => void;
+  /** False when Pomodoro already sits untouched at round 1. */
+  canRestart: boolean;
   skip: () => void;
   setCourse: (id: string | null) => void;
   /** Starts the timer (in the current mode) for a planned chapter, lesson or task. */
@@ -495,6 +499,13 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     reset();
   }, [mode, swFinish, finishPhase, reset]);
 
+  const restart = useCallback(() => {
+    const s = stateRef.current;
+    if (s.phase === "focus" && s.startedAt) finishPhase(s, false);
+    reset();
+    setState((x) => ({ ...x, round: 0 }));
+  }, [finishPhase, reset]);
+
   const stopAll = useCallback(() => {
     const s = swRef.current;
     if (s.startedAt || s.acc) swFinish();
@@ -715,6 +726,8 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
     pause,
     toggle,
     reset,
+    restart,
+    canRestart: state.round > 0 || state.phase !== "focus" || !!state.startedAt,
     skip,
     setCourse,
     startLinked,

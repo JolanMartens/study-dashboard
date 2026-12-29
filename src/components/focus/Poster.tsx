@@ -6,7 +6,7 @@
  * and buttons are colored, or with `block` they're white on a colored block (the --poster-* colors in globals.css).
  * `big` is focus mode, otherwise it's the study room card.
  */
-import { Coffee, Pause, Play, SkipForward, Square, Trash2 } from "lucide-react";
+import { Coffee, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
 import { PHASE_LABEL, formatHM, useTimer } from "./TimerProvider";
 import { clock } from "./clock";
@@ -94,7 +94,7 @@ export function Poster({
 
 /** The controls for your own timer. */
 export function SoloButtons() {
-  const { mode, stopwatch, state, running, toggle, skip, stop, reset, flow } = useTimer();
+  const { mode, stopwatch, state, running, toggle, skip, stop, reset, restart, canRestart, flow } = useTimer();
   const free = mode === "stopwatch";
   const on = free ? stopwatch.running : running;
   const started = free ? stopwatch.elapsed > 0 : !!state.startedAt;
@@ -161,6 +161,18 @@ export function SoloButtons() {
             </button>
           </Tip>
         </>
+      )}
+      {!free && (
+        <Tip label={t("Back to round 1 (your time so far is saved)")} caption={t("Round 1")}>
+          <button
+            className={POSTER_BTN}
+            onClick={restart}
+            disabled={!canRestart}
+            aria-label={t("Back to round 1 (your time so far is saved)")}
+          >
+            <RotateCcw size={17} />
+          </button>
+        </Tip>
       )}
     </div>
   );
