@@ -475,11 +475,19 @@ export function createFirebaseBackend(): Backend {
       if (feed) await setDoc(ref, { owner: uid, json: JSON.stringify(feed) });
       else await deleteDoc(ref);
     },
-    async savePublicProfile(uid: string, profile: PublicProfile | null) {
+    async savePublicProfile(uid, profile, keep = []) {
       const ref = doc(db, "public_profiles", uid);
-      if (profile) countWrites("friends");
-      if (profile) await setDoc(ref, profile);
-      else await deleteDoc(ref);
+      if (!profile) return deleteDoc(ref);
+      countWrites("friends");
+      if (!keep.length) return setDoc(ref, profile);
+      const patch: Partial<PublicProfile> = { ...profile };
+      for (const k of keep) delete patch[k];
+      try {
+        await updateDoc(ref, patch);
+      } catch (e) {
+        if ((e as { code?: string }).code !== "not-found") throw e;
+        await setDoc(ref, profile);
+      }
     },
     async touchPublicProfile(uid: string, seen: number) {
       // updateDoc fails when there is no profile, so this never brings back a profile you stopped sharing.
@@ -558,12 +566,20 @@ export function createFirebaseBackend(): Backend {
       await updateDoc(doc(db, "rooms", code), { [`members.${uid}`]: member ?? deleteField() });
     },
     async patchRoomMember(code, uid, patch) {
-      countWrites("room-here");
+      // The transaction would keep trying for a while first.
+      if (typeof navigator !== "undefined" && navigator.onLine === false) throw new Error("Offline");
+      const ref = doc(db, "rooms", code);
       const fields = Object.entries(patch).map(([k, v]) => [
         `members.${uid}.${k}`,
         v === undefined ? deleteField() : v,
       ]);
-      await updateDoc(doc(db, "rooms", code), Object.fromEntries(fields));
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        countReads("room");
+        if (!(snap.data() as StudyRoom | undefined)?.members[uid]) return;
+        countWrites("room-here");
+        tx.update(ref, Object.fromEntries(fields));
+      });
     },
     async advanceRoom(code, expectedEndsAt, patch) {
       const ref = doc(db, "rooms", code);

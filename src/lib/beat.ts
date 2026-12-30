@@ -28,8 +28,12 @@ function claimBeat(key: string, mine: string, checkSig: boolean): boolean {
   return true;
 }
 
-/** Sends a sign of life now if it's time (or if `sig`, what it says, is new) and keeps doing so. Returns how to stop. */
-export function keepBeating(key: string, sig: string, send: () => void): () => void {
+/**
+ * Sends a sign of life now if it's time (or if `sig`, what it says, is new) and keeps doing so. One that fails is sent
+ * again at the next look. Returns how to stop.
+ */
+export function keepBeating(key: string, sig: string, trySend: () => Promise<unknown>): () => void {
+  const send = () => void trySend().catch(() => writeShared(key, null));
   if (claimBeat(key, sig, true)) send();
   // Later only the time counts: two windows that disagree must not keep correcting each other.
   const check = () => claimBeat(key, sig, false) && send();

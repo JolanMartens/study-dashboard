@@ -193,8 +193,15 @@ export interface Backend {
   getSharedCourse(code: string): Promise<SharedCourse | null>;
   /** Saves what your private widget link shows; null turns the link off. */
   saveWidgetFeed(uid: string, id: string, feed: WidgetFeed | null): Promise<void>;
-  /** null removes your public profile (stops sharing). */
-  savePublicProfile(uid: string, profile: PublicProfile | null): Promise<void>;
+  /**
+   * null removes your public profile (stops sharing). `keep`: fields that stay as they are in the database, because
+   * another device knows better (they're only filled in when there's no profile yet).
+   */
+  savePublicProfile(
+    uid: string,
+    profile: PublicProfile | null,
+    keep?: readonly (keyof PublicProfile)[],
+  ): Promise<void>;
   getPublicProfiles(uids: string[]): Promise<PublicProfile[]>;
   /** Updates only `seen` on your public profile (does nothing if it doesn't exist, e.g. sharing is off). */
   touchPublicProfile(uid: string, seen: number): Promise<void>;
@@ -214,7 +221,10 @@ export interface Backend {
   updateRoom(code: string, patch: Partial<Omit<StudyRoom, "members" | "owner" | "created_at">>): Promise<void>;
   /** Adds, refreshes or (with null) removes one member. */
   setRoomMember(code: string, uid: string, member: RoomMember | null): Promise<void>;
-  /** Changes only these fields of someone in the room; undefined removes a field. */
+  /**
+   * Changes only these fields of someone in the room; undefined removes a field. Does nothing for someone who left, and
+   * fails without a connection: a device that wakes up later must not put you back in the room.
+   */
   patchRoomMember(code: string, uid: string, patch: Partial<RoomMember>): Promise<void>;
   /** Moves to the next phase, but only if nobody else did already (checks ends_at). */
   advanceRoom(code: string, expectedEndsAt: number, patch: Partial<StudyRoom>): Promise<void>;

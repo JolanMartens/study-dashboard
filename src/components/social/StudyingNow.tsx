@@ -94,7 +94,11 @@ export function studyGroups(list: PublicProfile[], now: number): StudyGroup[] {
   }
   rooms.sort((x, y) => y.people.length - x.people.length);
   const groups = own.people.length ? [...rooms, own] : rooms;
-  for (const g of groups) g.people.sort((x, y) => x.f.name.localeCompare(y.f.name));
+  for (const g of groups) {
+    g.people.sort((x, y) => x.f.name.localeCompare(y.f.name));
+    // Everyone here is on their own break: a running room time above them would look like they're still studying.
+    if (g.room && g.people.every((p) => p.status?.resting)) g.status = null;
+  }
   return groups;
 }
 

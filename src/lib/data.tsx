@@ -154,8 +154,11 @@ interface DataApi extends State {
   /** Tells friends you're studying (focus timer running), or null when you stop. */
   /** since: when you started (counting earlier stretches of a paused timer); default now. */
   setStudying: (info: { courseId: string | null; until: Date; since?: Date } | null) => void;
-  /** Tells friends which study room you're in (and what its timer is doing), or null when you're in none. */
-  setRoomStatus: (status: RoomStatus | null) => void;
+  /**
+   * Tells friends which study room you're in (and what its timer is doing), or null when you're in none. Undefined: not
+   * known (yet).
+   */
+  setRoomStatus: (status: RoomStatus | null | undefined) => void;
   /** Study time that isn't saved yet, per timer: it counts on the leaderboard right away. */
   live: LiveTime[];
   setLive: (from: LiveSource, time: LiveTime | null) => void;
@@ -967,6 +970,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (user) tellWindows({ uid: user.uid, profile: patch });
       if (user && patch.share_profile === false) {
         writeLocal(`pub-profile:${user.uid}`, "");
+        writeLocal(`pub-activity:${user.uid}`, "");
         getBackend()
           .savePublicProfile(user.uid, null)
           .catch(() => {});
@@ -1394,8 +1398,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
-  const [roomStatus, setRoomStatusState] = useState<RoomStatus | null>(null);
-  const setRoomStatus = useCallback((status: RoomStatus | null) => {
+  const [roomStatus, setRoomStatusState] = useState<RoomStatus | null | undefined>(undefined);
+  const setRoomStatus = useCallback((status: RoomStatus | null | undefined) => {
     // Only a real change re-renders (the room ticks every second).
     setRoomStatusState((prev) => (JSON.stringify(prev) === JSON.stringify(status) ? prev : status));
   }, []);
@@ -1412,25 +1416,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const pingUid = user && isSharing(profile) ? user.uid : null;
   useEffect(() => {
     if (!pingUid) return;
-    return keepBeating(ONLINE_BEAT, pingUid, () => {
+    return keepBeating(ONLINE_BEAT, pingUid, () =>
       getBackend()
         .touchPublicProfile(pingUid, Date.now())
-        .catch(() => {});
-    });
+        .catch(() => {}),
+    );
   }, [pingUid]);
 
   // Keep your public profile up to date while sharing is on (a few seconds after changes).
-  const lastInvite = useRef("");
+  const lastUrgent = useRef("");
   useEffect(() => {
     if (!user || !profile) return;
     const backend = getBackend();
     if (!isSharing(profile)) return;
-    // A room invite goes out right away; other changes are bundled for a few seconds.
-    const inviteKey = JSON.stringify(profile.room_invite ?? null) + (profile.room_code ?? "");
-    const urgent = inviteKey !== lastInvite.current;
-    lastInvite.current = inviteKey;
+    // A room invite goes out right away, and so does a break or pause in a room: a phone is often locked right after,
+    // and then friends would see the time go on. Other changes are bundled for a few seconds.
+    const urgentKey = JSON.stringify([
+      profile.room_invite ?? null,
+      profile.room_code ?? "",
+      roomStatus && [roomStatus.phase, roomStatus.running, roomStatus.away],
+    ]);
+    const urgent = urgentKey !== lastUrgent.current;
     const tk = setTimeout(
       () => {
+        lastUrgent.current = urgentKey;
         const s = stateRef.current;
         const today = todayISO();
         // Friends see the courses of the semester you're in now: the one whose dates hold today, else the one
@@ -1496,22 +1505,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 })
             : [],
           room: profile.room_invite && profile.room_invite.code === profile.room_code ? profile.room_invite : null,
-          inRoom: roomStatus,
+          inRoom: roomStatus ?? null,
           seen: Date.now(),
           updated_at: new Date().toISOString(),
         };
         // Only write when something friends can see actually changed (a theme switch changes nothing there).
-        const { updated_at: _skip, seen: _seen, ...visible } = pub;
+        const { updated_at: _skip, seen: _seen, studying: timer, live: time, inRoom, room: invite, ...visible } = pub;
         void _skip;
         void _seen;
         const key = hashText(JSON.stringify(visible));
+        // What you're doing right now is only sent by the device you do it on, when it changes there. Your laptop
+        // doesn't know about the room or timer on your phone, so it must not tell friends that you're doing nothing.
+        const doing = hashText(JSON.stringify([timer, time, inRoom, invite]));
+        const idle = hashText(JSON.stringify([null, [], null, null]));
         // Remembered in this browser: opening the app doesn't write the same profile again, and of several windows
         // only the first one writes.
         const stored = `pub-profile:${user.uid}`;
-        if (key === readLocal(stored)) return;
+        const storedDoing = `pub-activity:${user.uid}`;
+        const lastDoing = readLocal(storedDoing);
+        // In a room that isn't loaded yet, or that you left on another device.
+        const roomUnknown = roomStatus === undefined && !!profile.room_code;
+        const tellDoing = doing !== (lastDoing || idle) && !(roomUnknown && doing === idle);
+        if (key === readLocal(stored) && !tellDoing) return;
         writeLocal(stored, key);
+        if (tellDoing) writeLocal(storedDoing, doing);
         markBeat(ONLINE_BEAT, user.uid);
-        backend.savePublicProfile(user.uid, pub).catch(() => writeLocal(stored, ""));
+        const keep: (keyof PublicProfile)[] = !tellDoing
+          ? ["studying", "live", "inRoom", "room"]
+          : roomUnknown
+            ? ["inRoom"]
+            : [];
+        backend.savePublicProfile(user.uid, pub, keep).catch(() => {
+          writeLocal(stored, "");
+          if (tellDoing) writeLocal(storedDoing, lastDoing ?? "");
+        });
       },
       // A window in the background lets the one you're using go first.
       (urgent ? 150 : 3000) + (document.visibilityState === "hidden" ? 4000 : 0),

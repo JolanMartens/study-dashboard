@@ -234,7 +234,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     // Not before we know whether you're on a break.
     if (!code || !myUid || !ready) return;
     const sig = JSON.stringify([code, myUid, away, myName, myPhoto && myPhoto.length + myPhoto.slice(-40)]);
-    return keepBeating("beat-room", sig, () => {
+    return keepBeating("beat-room", sig, () =>
       getBackend()
         // Only these fields: whether your room is public has to stay as it is.
         .patchRoomMember(code, myUid, {
@@ -242,9 +242,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           photoURL: myPhoto,
           seen: Date.now(),
           away: away || undefined,
-        })
-        .catch(() => {});
-    });
+        }),
+    );
   }, [code, myUid, myName, myPhoto, away, ready]);
 
   // Tick, and move to the next phase when the time is up (only one person's write wins).
@@ -292,6 +291,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Friends see you under "Studying right now" while you're in a room (with its name and what the timer does).
   const statusCourse = courses.find((c) => c.id === task?.courseId)?.name ?? null;
   useEffect(() => {
+    // Still loading, or left on another device: then this one can't say anything about it.
+    if (code ? !room && !error : profileCode) return setRoomStatus(undefined);
     if (!code || !room) return setRoomStatus(null);
     const counting = !!room.ends_at && room.phase !== "break";
     setRoomStatus({
@@ -304,8 +305,8 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
       course: statusCourse,
       ...(isPublicRoom(room) && { code }),
     });
-  }, [code, room, away, statusCourse, setRoomStatus]);
-  useEffect(() => () => setRoomStatus(null), [setRoomStatus]);
+  }, [code, profileCode, room, error, away, statusCourse, setRoomStatus]);
+  useEffect(() => () => setRoomStatus(undefined), [setRoomStatus]);
   const total = room && !free ? (room.phase === "focus" ? room.focus : room.brk) * 60 : 0;
   const left =
     room && !free ? (room.ends_at ? Math.max(0, Math.round((room.ends_at - now) / 1000)) : room.remaining) : 0;

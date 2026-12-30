@@ -690,9 +690,10 @@ export function createDemoBackend(): Backend {
     },
     // Demo data lives in this browser only, so there is nothing a phone could read.
     async saveWidgetFeed() {},
-    async savePublicProfile(uid: string, profile: PublicProfile | null) {
+    async savePublicProfile(uid, profile, keep = []) {
       const all = readJSON<Record<string, PublicProfile>>(FRIENDS_KEY, {});
-      if (profile) all[uid] = profile;
+      const kept = Object.fromEntries(keep.filter((k) => all[uid] && k in all[uid]).map((k) => [k, all[uid][k]]));
+      if (profile) all[uid] = { ...profile, ...kept };
       else delete all[uid];
       localStorage.setItem(FRIENDS_KEY, JSON.stringify(all));
     },
@@ -743,6 +744,7 @@ export function createDemoBackend(): Backend {
       const all = readRooms();
       const r = all[code];
       if (!r) throw new Error("Room not found");
+      if (!r.members[uid]) return;
       all[code] = { ...r, members: { ...r.members, [uid]: { ...r.members[uid], ...patch } } };
       writeRooms(all);
     },
