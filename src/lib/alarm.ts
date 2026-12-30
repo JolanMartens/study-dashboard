@@ -2,7 +2,8 @@
 
 /**
  * What happens when a timer runs out: a loud alarm and a notification from the computer itself, so you also notice it
- * in another app. Used by your own timer (TimerProvider) and by study rooms (Room).
+ * in another app. Used by your own timer (TimerProvider) and by study rooms (Room). The water reminder (WaterWidget)
+ * sends the same kind of notification, with a soft sound.
  */
 
 import { useEffect, useState } from "react";
@@ -65,16 +66,16 @@ export function askNotifications() {
     void Promise.resolve(Notification.requestPermission()).catch(() => {});
 }
 
-let shown: Notification | null = null;
+const shown = new Set<Notification>();
 
 /** The computer's own notification, on top of other apps. It stays until you click it or come back to the app. */
-async function notify(title: string) {
+async function notify(title: string, tag: "timer" | "water") {
   if (!canNotify() || Notification.permission !== "granted") return;
   const options = {
     body: t("Click to open studydough."),
     icon: "/icons/icon-192.png",
     // One at a time, also with the app open in two windows; a new one pops up again.
-    tag: "timer",
+    tag,
     renotify: true,
     requireInteraction: !document.hasFocus(),
   };
@@ -84,7 +85,7 @@ async function notify(title: string) {
       window.focus();
       n.close();
     };
-    shown = n;
+    shown.add(n);
     window.addEventListener("focus", closeAlarm, { once: true });
   } catch {
     // Android only allows them through the service worker (public/sw.js).
@@ -94,8 +95,8 @@ async function notify(title: string) {
 }
 
 function closeAlarm() {
-  shown?.close();
-  shown = null;
+  shown.forEach((n) => n.close());
+  shown.clear();
 }
 
 /** Time's up: `ended` is what just finished, `endedAt` when it did (ms). */
@@ -110,7 +111,41 @@ export function timeUp(ended: "focus" | "break", endedAt: number, sound: boolean
       : xmas
         ? t("Break's over ⛄ Back to it!")
         : t("Break's over. Back to it!"),
+    "timer",
   );
+}
+
+/** Two soft drops, nothing like the timer's alarm: you don't have to stop studying for this one. */
+async function playDrops() {
+  try {
+    const ctx = new AudioContext();
+    const asked = Date.now();
+    await ctx.resume();
+    if (Date.now() - asked > 3000) return void ctx.close();
+    const t0 = ctx.currentTime + 0.05;
+    for (const [at, pitch] of [
+      [0, 520],
+      [0.22, 700],
+    ]) {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.frequency.setValueAtTime(pitch, t0 + at);
+      o.frequency.exponentialRampToValueAtTime(pitch * 2, t0 + at + 0.09);
+      g.gain.setValueAtTime(0.0001, t0 + at);
+      g.gain.exponentialRampToValueAtTime(0.35, t0 + at + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + at + 0.2);
+      o.connect(g).connect(ctx.destination);
+      o.start(t0 + at);
+      o.stop(t0 + at + 0.2);
+    }
+    setTimeout(() => void ctx.close().catch(() => {}), 1000);
+  } catch {}
+}
+
+/** Time to drink something. */
+export function remindWater(text: string, sound: boolean) {
+  if (sound) void playDrops();
+  void notify(text, "water");
 }
 
 /**

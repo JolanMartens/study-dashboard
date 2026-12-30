@@ -1,6 +1,7 @@
 "use client";
 
 import { VideoHost } from "./widgets/VideoHost";
+import { WaterReminder } from "./widgets/WaterWidget";
 import { DialogHost } from "./Dialogs";
 import { LessonSync } from "./courses/LessonSync";
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -214,6 +215,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <CommandPalette />
             <TabTitle />
             <ToastHost />
+            <WaterReminder />
             <VideoHost />
             <FocusLayer />
             <Onboarding />

@@ -56,6 +56,7 @@ import {
   Watch,
   X,
   Gauge,
+  GlassWater,
 } from "lucide-react";
 import { useData } from "@/lib/data";
 import { uid } from "@/lib/dates";
@@ -73,6 +74,7 @@ import {
 } from "@/lib/types";
 import { HabitsEditor, HabitsWidget } from "./HabitWidget";
 import { ReadingEditor, ReadingWidget } from "./LifeWidgets";
+import { WaterEditor, WaterWidget } from "./WaterWidget";
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
 import { StudyingEditor, StudyingWidget } from "../social/StudyingNow";
@@ -241,6 +243,12 @@ const WIDGET_TYPES: {
     label: t("Habit tracker"),
     icon: ListChecks,
     hint: t("Tick off habits and see your stats"),
+  },
+  {
+    type: "water",
+    label: t("Water"),
+    icon: GlassWater,
+    hint: t("Count your glasses, with reminders while you study"),
   },
   {
     type: "reading",
@@ -446,8 +454,9 @@ export function WidgetZone({ zone }: { zone: WidgetZone }) {
                   (preset ??
                     (type === "countdown"
                       ? { useTerm: true }
-                      : // Focus mode starts with the Spotify you already set up elsewhere.
-                        (zone === "focus" && widgets.find((w) => w.type === type && type === "spotify")?.config) ||
+                      : // Focus mode starts with the Spotify you already set up elsewhere, and all water widgets are the same one.
+                        ((type === "water" || (zone === "focus" && type === "spotify")) &&
+                          widgets.find((w) => w.type === type)?.config) ||
                         {})) as never,
                   zone === "right" ? {} : { zone },
                 )
@@ -470,7 +479,7 @@ const WIDGET_GROUPS: { label: string; types: string[] }[] = [
     label: t("Focus & friends"),
     types: ["pomodoro", "goal", "streak", "weekly", "ambient", "lofi", "lofi-video", "spotify", "friends", "studying"],
   },
-  { label: t("Personal"), types: ["checklist", "notes", "habits", "reading", "quote"] },
+  { label: t("Personal"), types: ["checklist", "notes", "habits", "water", "reading", "quote"] },
   { label: t("Pictures & web"), types: ["image", "slideshow", "links", "embed", "weather", "clock"] },
 ];
 
@@ -907,6 +916,8 @@ function WidgetBody({ widget, onEdit, liveH }: { widget: Widget; onEdit: () => v
       return <SpotifyWidget widget={widget} onEdit={onEdit} liveH={liveH} />;
     case "habits":
       return <HabitsWidget widget={widget} onEdit={onEdit} />;
+    case "water":
+      return <WaterWidget />;
     case "reading":
       return <ReadingWidget widget={widget} onEdit={onEdit} />;
     case "ambient":
@@ -1186,6 +1197,8 @@ function WidgetEditor({ widget, onDone }: { widget: Widget; onDone: () => void }
       return <SpotifyEditor widget={widget} />;
     case "habits":
       return <HabitsEditor widget={widget} />;
+    case "water":
+      return <WaterEditor />;
     case "reading":
       return <ReadingEditor widget={widget} />;
     case "ambient":

@@ -33,6 +33,7 @@ export type WidgetType =
   | "studying"
   | "classes"
   | "panic"
+  | "water"
   | "courses";
 
 /** Where a widget sits: on the dashboard, in My Day's own sidebar, or above or under the timeline in focus mode. */
@@ -559,6 +560,24 @@ export interface WidgetConfigs {
   /** Compact: only the pictures of who's studying. */
   studying: { title?: string; compact?: boolean };
   classes: { title?: string; showTomorrow?: boolean };
+  water: {
+    title?: string;
+    /** Glasses per day (default 8). */
+    goal?: number;
+    /** Ml in a glass (default 250). */
+    size?: number;
+    /** Glasses per day, by date. */
+    log?: Record<string, number>;
+    /** Remind you while you study (default on), after this many minutes of studying (default 30). */
+    remind?: boolean;
+    every?: number;
+    /** Your own text for the reminder. */
+    message?: string;
+    /** A soft sound with it (default on). */
+    sound?: boolean;
+    /** No more reminders today once you reach your goal (default on). */
+    stopAtGoal?: boolean;
+  };
 }
 
 export interface Habit {

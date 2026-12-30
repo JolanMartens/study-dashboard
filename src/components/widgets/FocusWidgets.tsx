@@ -140,7 +140,7 @@ export function PomodoroEditor({ compact = false }: { widget?: Widget; compact?:
         <input type="checkbox" checked={cfg.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />
         {t("Play a loud alarm when time is up")}
       </label>
-      <TimeUpNotification sound={cfg.sound !== false} />
+      <NotificationStatus onTry={() => testAlarm(cfg.sound !== false)} />
       {!compact && (
         <p className="mt-3 text-xs text-muted">
           {t(
@@ -153,7 +153,7 @@ export function PomodoroEditor({ compact = false }: { widget?: Widget; compact?:
 }
 
 /** Whether you also get a notification on top of other apps, with a button to turn it on or try it. */
-function TimeUpNotification({ sound }: { sound: boolean }) {
+export function NotificationStatus({ onTry }: { onTry: () => void }) {
   const [state, ask] = useNotifyState();
   return (
     <div className="mt-2 text-sm">
@@ -172,7 +172,7 @@ function TimeUpNotification({ sound }: { sound: boolean }) {
             {t("Turn on")}
           </button>
         )}
-        <button className="btn py-1 text-xs" onClick={() => testAlarm(sound)}>
+        <button className="btn py-1 text-xs" onClick={onTry}>
           {t("Try it")}
         </button>
       </div>
