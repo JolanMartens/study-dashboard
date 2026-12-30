@@ -31,6 +31,7 @@ import type { GoalMetric, Widget, WidgetConfigs } from "@/lib/types";
 import { Icon } from "../Icon";
 import { ColorPicker, Field, Modal } from "../ui";
 import { dateLocale, t } from "@/lib/i18n";
+import { testAlarm, useNotifyState } from "@/lib/alarm";
 
 export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
   const { update } = useData();
@@ -137,12 +138,53 @@ export function PomodoroEditor({ compact = false }: { widget?: Widget; compact?:
       </div>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={cfg.sound !== false} onChange={(e) => set({ sound: e.target.checked })} />
-        {t("Play a sound when time is up")}
+        {t("Play a loud alarm when time is up")}
       </label>
+      <TimeUpNotification sound={cfg.sound !== false} />
       {!compact && (
         <p className="mt-3 text-xs text-muted">
           {t(
             "These are the same as in Settings > Timer, and apply to every focus timer you have. Finished focus blocks are saved per course. They feed the streak, weekly study time and daily goal widgets. Press F anywhere to start or pause. Switch to Stopwatch in the widget to study without a fixed length: it counts hours and minutes and saves the time when you press the check mark.",
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Whether you also get a notification on top of other apps, with a button to turn it on or try it. */
+function TimeUpNotification({ sound }: { sound: boolean }) {
+  const [state, ask] = useNotifyState();
+  return (
+    <div className="mt-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 flex-1">
+          {state === "granted"
+            ? t("You also get a notification on top of your other apps.")
+            : state === "default"
+              ? t("Also get a notification on top of your other apps?")
+              : state === "denied"
+                ? t("Notifications are blocked for this site, so you only see it here.")
+                : t("This browser can't show notifications.")}
+        </span>
+        {state === "default" && (
+          <button className="btn btn-primary py-1 text-xs" onClick={() => void ask()}>
+            {t("Turn on")}
+          </button>
+        )}
+        <button className="btn py-1 text-xs" onClick={() => testAlarm(sound)}>
+          {t("Try it")}
+        </button>
+      </div>
+      {state === "denied" && (
+        <p className="mt-1 text-xs text-muted">
+          {t("Click the icon left of the web address, allow notifications and reload the page.")}
+        </p>
+      )}
+      {state === "granted" && (
+        <p className="mt-1 text-xs text-muted">
+          {t(
+            "Nothing on your screen? Allow notifications for your browser in your computer's settings, and turn off Do not disturb.",
           )}
         </p>
       )}

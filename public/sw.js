@@ -83,6 +83,8 @@ self.addEventListener("notificationclick", (event) => {
       for (const w of wins) {
         if (new URL(w.url).origin === self.location.origin) {
           await w.focus();
+          // The timer's notification: only bring the app forward, a reload would interrupt you
+          if (event.notification.data?.stay) return;
           if ("navigate" in w) await w.navigate(url).catch(() => {});
           return;
         }

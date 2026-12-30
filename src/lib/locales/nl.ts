@@ -995,7 +995,18 @@ export const NL: Record<string, string> = {
   "Planned for {longDay}": "Gepland voor {longDay}",
   "Planned {length} blocks.": "{length} blokken gepland.",
   Play: "Afspelen",
-  "Play a sound when time is up": "Speel een geluid af als de tijd om is",
+  "Play a loud alarm when time is up": "Speel een luid alarm af als de tijd om is",
+  "You also get a notification on top of your other apps.": "Je krijgt ook een melding boven je andere apps.",
+  "Also get a notification on top of your other apps?": "Ook een melding krijgen boven je andere apps?",
+  "Notifications are blocked for this site, so you only see it here.":
+    "Meldingen zijn geblokkeerd voor deze site, dus je ziet het alleen hier.",
+  "Click the icon left of the web address, allow notifications and reload the page.":
+    "Klik op het icoon links van het webadres, sta meldingen toe en herlaad de pagina.",
+  "Nothing on your screen? Allow notifications for your browser in your computer's settings, and turn off Do not disturb.":
+    "Niets op je scherm? Sta meldingen voor je browser toe in de instellingen van je computer en zet Niet storen uit.",
+  "Turn on": "Zet aan",
+  "Try it": "Probeer het",
+  "Click to open studydough.": "Klik om studydough te openen.",
   "Play lofi radio": "Lofi-radio afspelen",
   "Play sounds": "Geluiden afspelen",
   "Please accept the privacy policy to create an account.": "Aanvaard het privacybeleid om een account aan te maken.",

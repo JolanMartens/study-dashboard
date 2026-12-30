@@ -11,8 +11,9 @@ import { useSaveBreak, useSaveSession } from "@/components/focus/SessionReview";
 import { GAP_MS, countUpTo, sameRun } from "@/lib/roomTime";
 import * as me from "@/lib/roomMe";
 import { markAwake, readAwake, useRoomSession, type RoomResult } from "@/lib/roomSession";
-import { TimerContext, timerOverride, useTimer, type TimerApi } from "@/components/focus/TimerProvider";
+import { TimerContext, timerOverride, useTimer, useTimerSettings, type TimerApi } from "@/components/focus/TimerProvider";
 import { t } from "@/lib/i18n";
+import { askNotifications, timeUp, wakeAt } from "@/lib/alarm";
 
 /**
  * Study rooms: friends share one focus timer (Pomodoro) or one free timer that counts up. The room lives in the database
@@ -25,6 +26,7 @@ import { t } from "@/lib/i18n";
 /** No sign of life for this long: their page is closed or asleep (an open one sends one every 10 minutes). */
 const HERE_MS = ONLINE_MS;
 
+/** Someone skipped to the next phase. When the time is up you get the alarm instead (lib/alarm.ts). */
 function chime() {
   try {
     const ctx = new AudioContext();
@@ -108,6 +110,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   // Seconds on what you're working on now: its saved time, plus the room time collected since.
   const taskSeconds = task && time ? Math.floor((time.taskMs + countUpTo(time, now).ms) / 1000) : 0;
   const roomRef = useRef<StudyRoom | null>(null);
+  const [timerCfg] = useTimerSettings();
+  const soundRef = useRef(true);
+  useEffect(() => {
+    soundRef.current = timerCfg.sound !== false;
+  }, [timerCfg.sound]);
   /** The room we know is up to date (see check). */
   const [checked, setChecked] = useState<string | null>(null);
   const timeRef = useRef(time);
@@ -198,7 +205,11 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
         roomRef.current = r;
         if (r) {
           if (!prev) void check(code);
-          if (prev && prev.phase !== r.phase && prev.phase !== "free" && r.phase !== "free") chime();
+          if (prev && prev.phase !== r.phase && prev.phase !== "free" && r.phase !== "free") {
+            // Another computer's clock can be a little ahead of this one.
+            if (prev.ends_at && Date.now() >= prev.ends_at - 2000) timeUp(prev.phase, prev.ends_at, soundRef.current);
+            else chime();
+          }
         } else if (prev) {
           void change(me.close(Date.now(), readAwake(code)));
         }
@@ -237,10 +248,12 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
   }, [code, myUid, myName, myPhoto, away, ready]);
 
   // Tick, and move to the next phase when the time is up (only one person's write wins).
+  const endsAt = room?.ends_at ?? null;
+  const timed = !!room && room.phase !== "free";
   useEffect(() => {
     if (!code) return;
     let asked = Date.now(); // opening it asks too
-    const t = setInterval(() => {
+    const tick = () => {
       const n = Date.now();
       setNow(n);
       const r = roomRef.current;
@@ -264,9 +277,14 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
           )
           .catch(() => {});
       }
-    }, 1000);
-    return () => clearInterval(t);
-  }, [code, check]);
+    };
+    const id = setInterval(tick, 1000);
+    const cancel = timed && endsAt ? wakeAt(endsAt, tick) : undefined;
+    return () => {
+      clearInterval(id);
+      cancel?.();
+    };
+  }, [code, check, timed, endsAt]);
 
   const running = !!room?.ends_at;
   const free = room?.phase === "free";
@@ -352,6 +370,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     async create(name, focus, brk, mode = "pomodoro", isPublic = false) {
       if (!user) return;
+      askNotifications();
       const c = await getBackend().createRoom({
         owner: user.uid,
         name: (name.trim() || t("Study room")).slice(0, 60),
@@ -377,6 +396,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     async join(raw) {
       if (!user || code) return false;
+      askNotifications();
       const c = raw.trim().toUpperCase();
       try {
         await getBackend().setRoomMember(c, user.uid, {
@@ -419,6 +439,7 @@ export function RoomProvider({ children }: { children: React.ReactNode }) {
     },
     start() {
       if (!room || room.ends_at) return;
+      askNotifications();
       if (room.phase === "free") return update({ ends_at: Date.now() - room.remaining * 1000 });
       update({ ends_at: Date.now() + room.remaining * 1000 });
     },

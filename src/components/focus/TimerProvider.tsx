@@ -9,6 +9,7 @@ import { addStretch, type DayTime } from "@/lib/dayTime";
 import { LIVE_MAX_MS } from "@/lib/presence";
 import { onSharedChange, readShared } from "@/lib/tabStore";
 import { t } from "@/lib/i18n";
+import { askNotifications, timeUp, wakeAt } from "@/lib/alarm";
 import { PauseFace, PauseRipple } from "./Paused";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "./taskFlow";
 
@@ -51,22 +52,6 @@ export const PHASE_LABEL: Record<Phase, string> = {
 const STORE = "pomodoro-state";
 export const TOGGLE_TIMER_EVENT = "pomodoro:toggle";
 export const FOCUS_MODE_EVENT = "focus-mode:toggle";
-
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.25, 0.5].forEach((t) => {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.frequency.value = 880;
-      g.gain.setValueAtTime(0.15, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.2);
-      o.connect(g).connect(ctx.destination);
-      o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.2);
-    });
-  } catch {}
-}
 
 export type TimerMode = "pomodoro" | "stopwatch";
 /** Free study: counts up until you stop it. */
@@ -373,28 +358,24 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   // Tick, and finish the phase when time is up.
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(() => {
+    const tick = () => {
       setNow(Date.now());
       const s = stateRef.current;
       if (s.endsAt && Date.now() >= s.endsAt) {
-        if (settings.sound) beep();
-        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-          const xmas = document.documentElement.dataset.theme?.startsWith("christmas");
-          new Notification(
-            s.phase === "focus"
-              ? xmas
-                ? t("Focus done 🎄 Grab a cookie and take a break!")
-                : t("Focus done. Take a break!")
-              : xmas
-                ? t("Break's over ⛄ Back to it!")
-                : t("Break's over. Back to it!"),
-          );
-        }
-        setState(finishPhase(s, true));
+        timeUp(s.phase === "focus" ? "focus" : "break", s.endsAt, settings.sound);
+        const next = finishPhase(s, true);
+        // Right away: the next tick can come before React has drawn this one.
+        stateRef.current = next;
+        setState(next);
       }
-    }, 500);
-    return () => clearInterval(id);
-  }, [running, finishPhase, settings.sound]);
+    };
+    const id = setInterval(tick, 500);
+    const cancel = state.endsAt ? wakeAt(state.endsAt, tick) : undefined;
+    return () => {
+      clearInterval(id);
+      cancel?.();
+    };
+  }, [running, state.endsAt, finishPhase, settings.sound]);
 
   // When the durations change and the timer is sitting untouched at the start of a phase, show the new length.
   const phaseLen = minutesFor(state.phase) * 60;
@@ -405,7 +386,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
   }
 
   const start = useCallback(() => {
-    if (typeof Notification !== "undefined" && Notification.permission === "default") Notification.requestPermission();
+    askNotifications();
     if (!stateRef.current.endsAt && stateRef.current.awayAt) saveBreak(stateRef.current.awayAt, Date.now());
     setState((s) => {
       if (s.endsAt) return s;
@@ -551,8 +532,7 @@ export function TimerProvider({ children }: { children: React.ReactNode }) {
 
   const startLinked = useCallback(
     (link: SessionLink, as?: TimerMode) => {
-      if (typeof Notification !== "undefined" && Notification.permission === "default")
-        Notification.requestPermission();
+      askNotifications();
       // Whatever was running first gets saved for what it was for.
       if (mode === "stopwatch") {
         if (swRef.current.startedAt || swRef.current.acc) swFinish();
