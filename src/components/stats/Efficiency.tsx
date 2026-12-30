@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { avgEfficiency, efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { Session } from "@/lib/types";
 import { t } from "@/lib/i18n";
@@ -62,6 +62,15 @@ const partOfDay = (h: number) =>
  */
 export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; allMinutes: number[] }) {
   const [mode, setMode] = useState<"hour" | "day">("hour");
+  // Kept in state instead of a CSS hover, which does nothing on touch screens. A mouse shows a bar's info while
+  // it's over the bar; a tap shows it until you tap somewhere else.
+  const [hover, setHover] = useState<number | null>(null);
+  useEffect(() => {
+    if (hover === null) return;
+    const close = (e: PointerEvent) => e.pointerType === "touch" && setHover(null);
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [hover]);
   const rated = sessions.filter((s) => s.efficiency != null);
   if (!rated.length)
     return (
@@ -119,7 +128,10 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
           {(["hour", "day"] as const).map((m) => (
             <button
               key={m}
-              onClick={() => setMode(m)}
+              onClick={() => {
+                setMode(m);
+                setHover(null);
+              }}
               className={`rounded px-2.5 py-1 text-sm ${mode === m ? "bg-hover font-medium" : "text-muted"}`}
             >
               {m === "hour" ? t("By hour") : t("By weekday")}
@@ -153,8 +165,14 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
       </div>
 
       <div className="flex h-32 items-end gap-[3px]" role="img" aria-label={t("Average efficiency per period")}>
-        {shown.map((b) => (
-          <div key={b.i} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end">
+        {shown.map((b, pos) => (
+          <div
+            key={b.i}
+            className="relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+            onPointerEnter={(e) => e.pointerType !== "touch" && setHover(b.i)}
+            onPointerLeave={(e) => e.pointerType !== "touch" && setHover(null)}
+            onClick={() => setHover(b.i)}
+          >
             {b.eff != null ? (
               <div
                 className="w-full max-w-9 rounded-t"
@@ -167,17 +185,21 @@ export function EfficiencyCard({ sessions, allMinutes }: { sessions: Session[]; 
             ) : (
               <div className="h-[3px] w-full max-w-9 rounded bg-hover" />
             )}
-            <div className="pointer-events-none absolute bottom-full z-10 mb-1 hidden whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs shadow-md group-hover:block">
-              <div className="font-medium">{mode === "hour" ? `${b.i}:00 – ${b.i + 1}:00` : WEEKDAYS_LONG[b.i]}</div>
-              <div className="text-muted">
-                {b.eff != null
-                  ? t("{round}% over {formatMinutes}", {
-                      round: Math.round(b.eff),
-                      formatMinutes: formatMinutes(b.minutes),
-                    })
-                  : t("Nothing rated")}
+            {hover === b.i && (
+              <div
+                className={`pointer-events-none absolute bottom-full z-10 mb-1 whitespace-nowrap rounded-md border border-line bg-surface px-2 py-1 text-xs shadow-md ${pos < shown.length / 4 ? "max-md:left-0" : pos >= (shown.length * 3) / 4 ? "max-md:right-0" : ""}`}
+              >
+                <div className="font-medium">{mode === "hour" ? `${b.i}:00 – ${b.i + 1}:00` : WEEKDAYS_LONG[b.i]}</div>
+                <div className="text-muted">
+                  {b.eff != null
+                    ? t("{round}% over {formatMinutes}", {
+                        round: Math.round(b.eff),
+                        formatMinutes: formatMinutes(b.minutes),
+                      })
+                    : t("Nothing rated")}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         ))}
       </div>
