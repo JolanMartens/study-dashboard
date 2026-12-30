@@ -71,7 +71,8 @@ import {
   type WidgetType,
   type WidgetZone,
 } from "@/lib/types";
-import { HabitsEditor, HabitsWidget, ReadingEditor, ReadingWidget } from "./LifeWidgets";
+import { HabitsEditor, HabitsWidget } from "./HabitWidget";
+import { ReadingEditor, ReadingWidget } from "./LifeWidgets";
 import { AmbientWidget } from "../focus/Ambient";
 import { LofiWidget } from "../focus/Lofi";
 import { StudyingEditor, StudyingWidget } from "../social/StudyingNow";
@@ -239,7 +240,7 @@ const WIDGET_TYPES: {
     type: "habits",
     label: t("Habit tracker"),
     icon: ListChecks,
-    hint: t("Tick off daily habits"),
+    hint: t("Tick off habits and see your stats"),
   },
   {
     type: "reading",

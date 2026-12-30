@@ -566,6 +566,10 @@ export interface Habit {
   name: string;
   icon: string;
   color: TagColor;
+  /** Times a week you want to do it. Missing or 7: every day. */
+  goal?: number;
+  /** The day it was added (YYYY-MM-DD); stats count from here. Missing on older habits: their first tick. */
+  created?: string;
 }
 
 export interface Book {
