@@ -3,7 +3,6 @@ export const APP_BLOCKERS: { name: string; platform: "iPhone" | "Android"; url: 
   { name: "Foqos", platform: "iPhone", url: "https://apps.apple.com/app/foqos/id6736793117" },
   // In closed testing on Google Play. Without a url it shows "In closed testing"; fill in the link when there is one.
   { name: "Kairos", platform: "Android", url: null },
-  { name: "Switchly", platform: "Android", url: "https://play.google.com/store/apps/details?id=at.saltyy.switchly" },
 ];
 
 /**
