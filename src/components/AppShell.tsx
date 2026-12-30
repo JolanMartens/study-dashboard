@@ -21,6 +21,7 @@ import { ChristmasCountdown, FestiveLights, Snow } from "./festive/Festive";
 import { MobileShell } from "./mobile/MobileShell";
 import { Onboarding } from "./Onboarding";
 import { HistoryNews } from "./day/StudyHistory";
+import { AutoBreakQr } from "./focus/BreakQr";
 import { KairosReady } from "./focus/KairosTest";
 import { RecapNews } from "./stats/DayRecap";
 import { useData } from "@/lib/data";
@@ -222,6 +223,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <HistoryNews />
             <RecapNews />
             <KairosReady />
+            <AutoBreakQr />
           </div>
         </RoomProvider>
       </TimerProvider>

@@ -173,6 +173,11 @@ export interface Profile {
   session_review?: boolean;
   /** In that window, also rate how well you studied (0-100%). Default on. */
   session_efficiency?: boolean;
+  /**
+   * The QR code for app blockers opens by itself on a break and when you stop (AutoBreakQr). Missing: never asked,
+   * so the popup asks the next time you open it.
+   */
+  break_qr_auto?: boolean;
   /** Focus mode got its first widget (the sounds), so it isn't added again once you remove it. */
   focus_widgets?: boolean;
   /** Same for the "Studying now" widget above the timeline. */

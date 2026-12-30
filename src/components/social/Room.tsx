@@ -11,7 +11,13 @@ import { useSaveBreak, useSaveSession } from "@/components/focus/SessionReview";
 import { GAP_MS, countUpTo, sameRun } from "@/lib/roomTime";
 import * as me from "@/lib/roomMe";
 import { markAwake, readAwake, useRoomSession, type RoomResult } from "@/lib/roomSession";
-import { TimerContext, timerOverride, useTimer, useTimerSettings, type TimerApi } from "@/components/focus/TimerProvider";
+import {
+  TimerContext,
+  timerOverride,
+  useTimer,
+  useTimerSettings,
+  type TimerApi,
+} from "@/components/focus/TimerProvider";
 import { t } from "@/lib/i18n";
 import { askNotifications, timeUp, wakeAt } from "@/lib/alarm";
 
@@ -554,7 +560,8 @@ function RoomTimerBridge({ children }: { children: React.ReactNode }) {
     };
   }, [inRoom, toggle]);
 
-  if (!inRoom) return <>{children}</>;
+  // The same wrapper as in a room: another one would make the whole app start over when you join or leave.
+  if (!inRoom) return <TimerContext.Provider value={own}>{children}</TimerContext.Provider>;
   const room = r.room!;
   const free = r.mode === "free";
   const link = r.task

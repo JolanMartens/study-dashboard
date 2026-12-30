@@ -198,12 +198,19 @@ export function MenuLabel({ children }: { children: React.ReactNode }) {
   return <div className="px-2 pb-1 pt-2 text-xs font-medium text-muted">{children}</div>;
 }
 
+/** The window in front of all others. Not always the last one on the page: one with `top` goes over the rest. */
+export function frontWindow() {
+  const open = document.querySelectorAll("[data-modal-open]");
+  return document.querySelector('[data-modal-open="top"]') ?? open[open.length - 1];
+}
+
 export function Modal({
   title,
   label,
   onClose,
   children,
   width = 480,
+  top = false,
 }: {
   title: React.ReactNode;
   /** Names the window when its title isn't plain text. */
@@ -211,6 +218,8 @@ export function Modal({
   onClose: () => void;
   children: React.ReactNode;
   width?: number;
+  /** Goes over every other window, also the one that asks how long you studied. */
+  top?: boolean;
 }) {
   const self = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -220,8 +229,7 @@ export function Modal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // With a window opened over another one, Escape closes only the top one.
-      const open = document.querySelectorAll("[data-modal-open]");
-      if (self.current && open.length && open[open.length - 1] !== self.current) return;
+      if (self.current && frontWindow() !== self.current) return;
       onClose();
     };
     document.addEventListener("keydown", onKey);
@@ -233,8 +241,8 @@ export function Modal({
     return createPortal(
       <div
         ref={self}
-        data-modal-open
-        className="sheet-backdrop z-[62] text-base font-normal tracking-normal normal-case text-text"
+        data-modal-open={top ? "top" : ""}
+        className={`sheet-backdrop ${top ? "z-[85]" : "z-[62]"} text-base font-normal tracking-normal normal-case text-text`}
         onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       >
         <div
@@ -263,8 +271,8 @@ export function Modal({
   return (
     <div
       ref={self}
-      data-modal-open
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 text-base font-normal tracking-normal normal-case text-text sm:items-start sm:p-4 sm:pt-[10vh]"
+      data-modal-open={top ? "top" : ""}
+      className={`fixed inset-0 ${top ? "z-[85]" : "z-50"} flex items-end justify-center bg-black/30 text-base font-normal tracking-normal normal-case text-text sm:items-start sm:p-4 sm:pt-[10vh]`}
       onMouseDown={onClose}
     >
       <div

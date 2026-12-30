@@ -1074,6 +1074,20 @@ function TimerSection() {
           />
         </div>
       </Row>
+      <Row
+        title={t("QR code for your app blocker")}
+        keywords={t("foqos kairos unlock apps scan break popup")}
+        help={t("Scan it to use your blocked apps again. The QR button next to the timer on a break always shows it.")}
+      >
+        <Toggle
+          on={!!profile?.break_qr_auto}
+          onChange={(v) => setProfile({ break_qr_auto: v })}
+          label={t("Show it automatically")}
+          hint={t(
+            "On every break, when you stop studying and when you leave a study room. On a computer or tablet, not on your phone.",
+          )}
+        />
+      </Row>
     </Group>
   );
 }

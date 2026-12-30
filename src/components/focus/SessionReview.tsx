@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Check, RotateCcw, Trash2, X } from "lucide-react";
 import { useData } from "@/lib/data";
+import { frontWindow } from "../ui";
 import { efficiencyColor, formatMinutes } from "@/lib/stats";
 import type { SessionLink } from "@/lib/types";
 import { splitMinutes, type DayTime } from "@/lib/dayTime";
@@ -179,6 +180,7 @@ function ReviewDialog({
   const [courseId, setCourseId] = useState(pending.courseId);
   const [eff, setEff] = useState<number | null>(null);
   const max = Math.max(pending.minutes, minutes, 1);
+  const self = useRef<HTMLDivElement>(null);
   const saveRef = useRef(() => onSave(minutes, courseId, eff));
   useEffect(() => {
     saveRef.current = () => onSave(minutes, courseId, eff);
@@ -186,9 +188,13 @@ function ReviewDialog({
 
   // Escape keeps the session as it is now, so nothing gets lost by accident.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && saveRef.current();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    const onKey = (e: KeyboardEvent) => {
+      // The QR code can be open over this one: then Escape is for that.
+      if (e.key === "Escape" && frontWindow() === self.current) saveRef.current();
+    };
+    // Before the QR code handles it (capture), or that would be gone already when we look for it.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
   const what =
@@ -201,6 +207,7 @@ function ReviewDialog({
 
   return (
     <div
+      ref={self}
       data-modal-open
       className="fixed inset-0 z-[80] flex items-end justify-center bg-black/30 sm:items-start sm:p-4 sm:pt-[12vh]"
     >

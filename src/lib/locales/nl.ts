@@ -2375,4 +2375,18 @@ export const NL: Record<string, string> = {
   "Send the link ({n})": "Verstuur de link ({n})",
   "It has to start with https://play.google.com/": "Hij moet beginnen met https://play.google.com/",
   "Nobody signed up yet.": "Nog niemand ingeschreven.",
+  "Done studying? Scan this with your app blocker to use your apps again.":
+    "Klaar met studeren? Scan dit met je app-blocker om je apps weer te gebruiken.",
+  "Opens by itself on a break and when you stop.": "Opent vanzelf bij een pauze en als je stopt.",
+  "Show this automatically?": "Dit automatisch tonen?",
+  "It then opens on every break, when you stop studying and when you leave a study room. On a computer or tablet, not on your phone. Change it in Settings › Timer.":
+    "Het opent dan bij elke pauze, als je stopt met studeren en als je een studieruimte verlaat. Op een computer of tablet, niet op je telefoon. Aanpassen kan in Instellingen › Timer.",
+  "Yes, show it": "Ja, toon het",
+  "No thanks": "Nee, bedankt",
+  "foqos kairos unlock apps scan break popup": "foqos kairos apps ontgrendelen scannen pauze pop-up",
+  "Scan it to use your blocked apps again. The QR button next to the timer on a break always shows it.":
+    "Scan hem om je geblokkeerde apps weer te gebruiken. De QR-knop naast de timer toont hem altijd tijdens een pauze.",
+  "Show it automatically": "Automatisch tonen",
+  "On every break, when you stop studying and when you leave a study room. On a computer or tablet, not on your phone.":
+    "Bij elke pauze, als je stopt met studeren en als je een studieruimte verlaat. Op een computer of tablet, niet op je telefoon.",
 };
