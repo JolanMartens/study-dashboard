@@ -4,6 +4,7 @@ import { WidgetTitle } from "./WidgetTitle";
 import { useCallback, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flame, Maximize2, Pencil } from "lucide-react";
 import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer, useTimerSettings } from "../focus/TimerProvider";
+import { BreakQrButton } from "../focus/BreakQr";
 import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
 import { RoomTaskPicker } from "../social/RoomTask";
 import { useData } from "@/lib/data";
@@ -58,8 +59,9 @@ export function PomodoroWidget() {
       )}
       <div className="mb-2 flex items-center justify-between gap-2">
         <ModeSwitch />
+        <BreakQrButton className="icon-btn ml-auto h-6 w-6 shrink-0" />
         <button
-          className="icon-btn ml-auto h-6 w-6 shrink-0"
+          className="icon-btn ml-auto h-6 w-6 shrink-0 [button+&]:ml-0"
           onClick={() => setEditing(true)}
           title={t("Change the focus and break lengths")}
           aria-label={t("Change the focus and break lengths")}

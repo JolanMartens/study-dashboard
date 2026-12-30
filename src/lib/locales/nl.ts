@@ -2245,4 +2245,13 @@ export const NL: Record<string, string> = {
     "Stats begint nu met de dag ervoor: wanneer je studeerde, wanneer je pauze nam en wanneer je niets deed. Per uur toont dezelfde dag als staafgrafiek.",
   "Breaks are remembered since 30 December, so earlier days can miss some.":
     "Pauzes worden bijgehouden sinds 30 december, dus op eerdere dagen kunnen er ontbreken.",
+  "QR code for your app blocker": "QR-code voor je app-blocker",
+  "Unlock your apps": "Ontgrendel je apps",
+  "QR code to {url}": "QR-code naar {url}",
+  "Scan this with your app blocker to use your apps during your break.":
+    "Scan dit met je app-blocker om je apps te gebruiken tijdens je pauze.",
+  "The code never changes, so you only have to add it to your app blocker once.":
+    "De code verandert nooit, dus je moet hem maar één keer toevoegen aan je app-blocker.",
+  "Works with": "Werkt met",
+  "In closed testing": "In gesloten test",
 };

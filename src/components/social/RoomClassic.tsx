@@ -11,6 +11,7 @@ import { RoomTaskPicker } from "./RoomTask";
 import { PersonRow } from "./RoomPoster";
 import { Face } from "./StudyRoomCard";
 import { Popover } from "../ui";
+import { BreakQrButton } from "../focus/BreakQr";
 import { clock } from "../focus/clock";
 import { useData } from "@/lib/data";
 import type { PublicProfile } from "@/lib/backend";
@@ -161,6 +162,7 @@ function RoomStatus() {
             <Coffee size={13} className="shrink-0" /> {t("You're on a break")}
           </span>
         )}
+        <BreakQrButton className="icon-btn -my-1 ml-1 inline-flex h-7 w-7 align-top" />
       </div>
       {free && r.running ? (
         <div className="mb-3" />

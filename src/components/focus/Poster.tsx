@@ -9,6 +9,7 @@
 import { Coffee, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
 import { PHASE_LABEL, formatHM, useTimer } from "./TimerProvider";
+import { BreakQrButton } from "./BreakQr";
 import { clock } from "./clock";
 import { t } from "@/lib/i18n";
 
@@ -52,7 +53,7 @@ export function Poster({
           <div className="absolute -bottom-20 -left-10 -z-10 h-56 w-56 rounded-full bg-black/10" />
         </>
       )}
-      <div className="text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700">
+      <div className="flex items-center gap-2 text-sm font-semibold tracking-[0.2em] text-(--poster-ink) uppercase transition-colors duration-700">
         <span className="opacity-85">
           {flow.away
             ? t("Break")
@@ -67,6 +68,8 @@ export function Poster({
                   : PHASE_LABEL[state.phase]}
           {paused && t(" · paused")}
         </span>
+        {/* Taller than the line, but it takes no extra room, so nothing moves when your break starts. */}
+        <BreakQrButton className="-my-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--poster-btn) transition hover:bg-(--poster-btn-hover)" />
       </div>
       {/* The ring and the break clock sit on top of each other and hand over with a slide and fade. */}
       <div className="relative grid w-full place-items-center">
