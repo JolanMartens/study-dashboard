@@ -6,6 +6,7 @@ import { ExternalLink, QrCode } from "lucide-react";
 import { APP_BLOCKERS, BREAK_QR_DOTS, BREAK_QR_SIZE, BREAK_QR_URL } from "@/lib/appBlockers";
 import { t } from "@/lib/i18n";
 import { Modal } from "../ui";
+import { KairosRow } from "./KairosTest";
 import { useTimer } from "./TimerProvider";
 
 /**
@@ -69,35 +70,23 @@ function BreakQrModal({ onClose }: { onClose: () => void }) {
       </p>
       <div className="mt-4 mb-1 text-xs font-medium text-muted">{t("Works with")}</div>
       <ul className="divide-y divide-line rounded-lg border border-line text-sm">
-        {APP_BLOCKERS.map((a) => {
-          const row = (
-            <>
+        {APP_BLOCKERS.map((a) => (
+          <li key={a.name}>
+            <a
+              href={a.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 px-3 py-2.5 hover:bg-hover"
+            >
               <span className="font-medium">{a.name}</span>
               <span className="text-xs text-muted">{a.platform}</span>
-              {a.url ? (
-                <ExternalLink size={14} className="ml-auto shrink-0 text-muted" />
-              ) : (
-                <span className="ml-auto text-xs text-muted">{t("In closed testing")}</span>
-              )}
-            </>
-          );
-          return (
-            <li key={a.name}>
-              {a.url ? (
-                <a
-                  href={a.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-3 py-2.5 hover:bg-hover"
-                >
-                  {row}
-                </a>
-              ) : (
-                <div className="flex items-center gap-2 px-3 py-2.5">{row}</div>
-              )}
-            </li>
-          );
-        })}
+              <ExternalLink size={14} className="ml-auto shrink-0 text-muted" />
+            </a>
+          </li>
+        ))}
+        <li>
+          <KairosRow />
+        </li>
       </ul>
     </Modal>
   );

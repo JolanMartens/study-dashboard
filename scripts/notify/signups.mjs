@@ -1,8 +1,8 @@
 /**
- * Posts a message in a private Discord channel when someone new joins. The Notifications Action
+ * Posts a message in a private Discord channel when someone new joins, or signs up for the Kairos test. The Notifications Action
  * (.github/workflows/notifications.yml) runs this every 5 minutes. No new users: it sends nothing.
  *
- * The newest account it told you about is kept in push_state/_signups (the app can't read or write that), so
+ * The newest account and sign-up it told you about are kept in push_state/_signups (the app can't read or write that), so
  * every new user is reported once, also when a run is late or Discord was down.
  *
  * Only numbers go to Discord, never names or email addresses. This repository is public and so are its
@@ -15,7 +15,7 @@
  */
 import { initializeApp, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { getFirestore, Timestamp } from "firebase-admin/firestore";
 
 const WEBHOOK = process.env.DISCORD_WEBHOOK_URL;
 const TEST = process.env.TEST === "1";
@@ -53,6 +53,18 @@ async function post(content) {
   console.log("Sent.");
 }
 
+/** New sign-ups for the Kairos test (see /kairos on the site). */
+async function kairos(stateRef, last) {
+  const snap = await getFirestore().collection("kairos_testers").where("at", ">", Timestamp.fromMillis(last)).get();
+  if (snap.empty) return;
+  const n = snap.size;
+  await post(
+    `**${n === 1 ? "Someone wants" : `${n} people want`} to test Kairos** 📱\n<https://studydough.vercel.app/kairos>`,
+  );
+  // Rounded up: a stored time is more precise than milliseconds, and would count as new again.
+  await stateRef.set({ kairos: Math.max(...snap.docs.map((d) => d.get("at").toMillis())) + 1 }, { merge: true });
+}
+
 async function run() {
   const times = await signupTimes();
   if (TEST) {
@@ -61,7 +73,9 @@ async function run() {
   }
 
   const stateRef = getFirestore().doc("push_state/_signups");
-  const last = (await stateRef.get()).get("last") ?? Date.now() - FIRST_RUN_MS;
+  const state = await stateRef.get();
+  await kairos(stateRef, state.get("kairos") ?? Date.now() - FIRST_RUN_MS);
+  const last = state.get("last") ?? Date.now() - FIRST_RUN_MS;
   const fresh = times.filter((t) => t > last);
   if (!fresh.length) {
     console.log("Nothing to send.");
@@ -70,7 +84,7 @@ async function run() {
   const title = fresh.length === 1 ? "A new user joined" : `${fresh.length} new users joined`;
   await post(`**${title}** 🎉\n${times.length} in total`);
   // Only after Discord took it: if posting fails, the next run tries again.
-  await stateRef.set({ last: Math.max(...fresh) });
+  await stateRef.set({ last: Math.max(...fresh) }, { merge: true });
 }
 
 await run();

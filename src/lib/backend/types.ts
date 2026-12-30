@@ -1,4 +1,5 @@
 import type { Profile } from "../types";
+import type { KairosTest, KairosTester } from "../kairos";
 import type { RoomMe } from "../roomMe";
 import type { UsageDay } from "../usage";
 import type { WidgetFeed } from "../widgetFeed";
@@ -230,6 +231,15 @@ export interface Backend {
 
   /** Everyone's reads and writes per feature on these days (see lib/usage.ts). */
   getUsage(days: string[]): Promise<UsageDay[]>;
+
+  /** Your sign-up for the Kairos test (see lib/kairos.ts). Fails while the newest database rules aren't published. */
+  getKairosTest(uid: string): Promise<KairosTest | null>;
+  /** Signs up (again) with this address; null takes you off the list. */
+  saveKairosTest(uid: string, email: string | null): Promise<void>;
+  /** Everyone who signed up, first come first. Only works for the site's owner. */
+  listKairosTests(): Promise<KairosTester[]>;
+  /** Gives these people the install link; the notification job sends the push. Only works for the site's owner. */
+  inviteKairos(uids: string[], link: string): Promise<void>;
 
   /** How the signed-in user proves it's them again before deleting the account. */
   reauthKind(): "google" | "password" | "none";

@@ -155,6 +155,16 @@ GitHub's own schedule isn't reliable: it skips most runs of a job that should ru
 
 Only put the token in cron-job.org, never in the code. With it someone could start or stop this repository's Actions, but not change the code or read the secrets.
 
+### 11. Kairos testers (optional)
+
+While the Kairos app is in closed testing, people can sign up for it in the break popup with their Google account's email address. `/kairos` on your site (for example `https://studydough.vercel.app/kairos`; there's no link to it in the app) shows who did, and only you can open it.
+
+1. Publish [`firestore.rules`](firestore.rules). Until then the popup only says "In closed testing".
+2. Open `/kairos`. It shows a path like `admins/abc123`. In the Firebase console, open **Firestore Database › Start collection**, name it `admins`, use the last part of that path as the document ID, and save (no fields needed).
+3. When someone signs up: copy the addresses on `/kairos` into the email list of your closed test in the Play Console, check that the link is your test's join link and click **Send the link**. They see it in the app and, if they have notifications on, get a push within about 5 minutes (`scripts/notify/kairos.mjs`, part of the Notifications Action).
+
+With [Discord](#9-new-users-on-discord-optional) set up you get a message when someone signs up, without their address.
+
 ## Where the reads and writes come from
 
 Open `/usage` on your site (for example `https://studydough.vercel.app/usage`; there's no link to it in the app) to see which features read and write the most, today, yesterday or over 7 days. Google's own Usage Insights page can't show this, because it leaves out the live connection the app uses.

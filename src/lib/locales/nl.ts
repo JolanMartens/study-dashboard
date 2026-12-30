@@ -2254,4 +2254,51 @@ export const NL: Record<string, string> = {
     "De code verandert nooit, dus je moet hem maar één keer toevoegen aan je app-blocker.",
   "Works with": "Werkt met",
   "In closed testing": "In gesloten test",
+  "Install": "Installeren",
+  "You're on the list": "Je staat op de lijst",
+  "Join the test": "Doe mee aan de test",
+  "You signed up with {email}. You'll get the install link here once you're added.":
+    "Je bent ingeschreven met {email}. Je krijgt hier de installatielink zodra je toegevoegd bent.",
+  "Take me off the list": "Haal me van de lijst",
+  "Kairos is made by the maker of studydough and isn't public yet. Leave the email address of the Google account you use in the Play Store. Once you're added as a tester, you get the link to install it.":
+    "Kairos is van de maker van studydough en is nog niet openbaar. Laat het e-mailadres achter van het Google-account dat je in de Play Store gebruikt. Zodra je als tester bent toegevoegd, krijg je de link om hem te installeren.",
+  "Google account email": "E-mail van je Google-account",
+  "Sign up": "Inschrijven",
+  "Only used to add you to the test on Google Play. Take it back here at any time.":
+    "Alleen gebruikt om je toe te voegen aan de test op Google Play. Je kunt het hier altijd weer intrekken.",
+  "You also get a notification, because you have those turned on.":
+    "Je krijgt ook een melding, want die heb je aanstaan.",
+  "Notify me on this device": "Stuur me een melding op dit apparaat",
+  "On your Android phone, open the link with the Google account {email}.":
+    "Open de link op je Android-telefoon met het Google-account {email}.",
+  "Accept to become a tester.": "Aanvaard om tester te worden.",
+  "Then install Kairos from": "Installeer Kairos daarna via",
+  "Open the install link": "Open de installatielink",
+  "You can install Kairos now": "Je kunt Kairos nu installeren",
+  "You also find this in the QR code popup on your break.":
+    "Je vindt dit ook in de QR-code-pop-up tijdens je pauze.",
+  "Kairos test sign-ups": "Inschrijvingen voor de Kairos-test",
+  "Kairos testers": "Kairos-testers",
+  "Waiting": "Wacht",
+  "Link sent, with notification": "Link verstuurd, met melding",
+  "Link is in the app (no notifications)": "Link staat in de app (geen meldingen)",
+  "Link sent, notification on its way": "Link verstuurd, melding onderweg",
+  "Copied. Paste them in the Play Console.": "Gekopieerd. Plak ze in de Play Console.",
+  "Couldn't copy. Select the addresses below instead.": "Kopiëren lukte niet. Selecteer de adressen hieronder.",
+  "Done. The notifications go out within about 5 minutes.":
+    "Klaar. De meldingen vertrekken binnen ongeveer 5 minuten.",
+  "Only the owner of studydough can see this page.": "Alleen de eigenaar van studydough kan deze pagina zien.",
+  "Is that you? Publish the newest security rules in Firebase, then make a document in Firestore with this path (it can stay empty):":
+    "Ben jij dat? Publiceer de nieuwste beveiligingsregels in Firebase en maak dan een document in Firestore met dit pad (het mag leeg blijven):",
+  "1. Add them in the Play Console": "1. Voeg ze toe in de Play Console",
+  "Copy the addresses and paste them into the email list of your closed test, then save.":
+    "Kopieer de adressen, plak ze in de e-maillijst van je gesloten test en sla op.",
+  "Copy email addresses ({n})": "Kopieer e-mailadressen ({n})",
+  "2. Send the install link": "2. Verstuur de installatielink",
+  "Paste the link testers use to join (Play Console › your closed test › Testers › How testers join your test). They get it in the app and as a notification.":
+    "Plak de link waarmee testers meedoen (Play Console › je gesloten test › Testers › Hoe testers deelnemen). Ze krijgen hem in de app en als melding.",
+  "Install link": "Installatielink",
+  "Send the link ({n})": "Verstuur de link ({n})",
+  "It has to start with https://play.google.com/": "Hij moet beginnen met https://play.google.com/",
+  "Nobody signed up yet.": "Nog niemand ingeschreven.",
 };

@@ -23,6 +23,7 @@ export type UsageSource =
   | "room-me"
   | "share"
   | "settings"
+  | "kairos"
   | "usage"
   | `save-${string}`;
 

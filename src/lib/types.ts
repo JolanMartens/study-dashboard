@@ -186,6 +186,12 @@ export interface Profile {
   history_seen?: boolean;
   /** Saw the popup about the day recap on the Stats page. New accounts start with it on. */
   recap_seen?: boolean;
+  /** Signed up for the Kairos test with this address (the sign-up itself is kairos_testers/{uid}, see lib/kairos.ts). */
+  kairos_email?: string | null;
+  /** Saw the popup with the install link. */
+  kairos_seen?: boolean;
+  /** The site's owner only: the install link they sent last on /kairos. */
+  kairos_link?: string;
   /** The study room you are in (Friends tab). */
   room_code?: string | null;
   /** Friends you quick-invited to your current room (shown to them through your public profile). */

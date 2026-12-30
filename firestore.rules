@@ -66,6 +66,27 @@ service cloud.firestore {
         && (resource.data.to == request.auth.uid || resource.data.from == request.auth.uid);
     }
 
+    // The site's owner: whoever has a document admins/{their uid}. Nobody can read or write those from the app, you
+    // make yours by hand in the Firebase console.
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Sign-ups for the Kairos test. You can only see, change and remove your own, and only fill in your email address.
+    // The owner can see them all and add the install link.
+    match /kairos_testers/{uid} {
+      allow get, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['email', 'at'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 200
+        && request.resource.data.email.matches('[^@ ,;]+@[^@ ,;]+')
+        && request.resource.data.at == request.time;
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'link', 'push']);
+    }
+
     // How many reads and writes each feature made per day, for everyone together (the /usage page). Only numbers,
     // no names, so anyone signed in can see them. Every browser adds its own; nobody can list or delete days.
     match /usage/{day} {

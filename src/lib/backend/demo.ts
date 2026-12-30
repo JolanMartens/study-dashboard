@@ -3,6 +3,7 @@
  * without an account. Turn it on with NEXT_PUBLIC_DEMO_MODE=1 in .env.local.
  * Data is kept in localStorage in this browser only. Never used in production.
  */
+import type { KairosTester } from "../kairos";
 import type { Profile } from "../types";
 import type { RoomMe } from "../roomMe";
 import {
@@ -511,6 +512,7 @@ const FRIENDS_KEY = KEY + "-public";
 const SHARED_KEY = KEY + "-shared";
 const ROOMS_KEY = KEY + "-rooms";
 const ROOM_ME_KEY = KEY + "-room-me";
+const KAIROS_KEY = KEY + "-kairos";
 /** Demo rooms live in this browser; other tabs see changes through the storage event. */
 const roomWatchers = new Set<() => void>();
 const roomMeWatchers = new Set<() => void>();
@@ -634,7 +636,7 @@ export function createDemoBackend(): Backend {
     resetPassword: async () => {},
     reauthKind: () => "none" as const,
     async deleteAccount() {
-      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY, ROOMS_KEY, ROOM_ME_KEY]) localStorage.removeItem(k);
+      for (const k of [KEY, FRIENDS_KEY, SHARED_KEY, ROOMS_KEY, ROOM_ME_KEY, KAIROS_KEY]) localStorage.removeItem(k);
       localStorage.setItem(KEY + "-signed-out", "1");
       emit();
     },
@@ -780,6 +782,23 @@ export function createDemoBackend(): Backend {
         r: { "open-changes": 640 - i * 40, friends: 410 + i * 25, room: 180, "open-profile": 46 },
         w: { "save-tasks": 120, "save-chapters": 64 + i * 6, online: 90, "room-here": 38, settings: 12 },
       }));
+    },
+    async getKairosTest(uid) {
+      return readJSON<Record<string, KairosTester>>(KAIROS_KEY, {})[uid] ?? null;
+    },
+    async saveKairosTest(uid, email) {
+      const all = readJSON<Record<string, KairosTester>>(KAIROS_KEY, {});
+      if (email) all[uid] = { uid, email, at: Date.now(), status: "waiting", link: null, push: null };
+      else delete all[uid];
+      localStorage.setItem(KAIROS_KEY, JSON.stringify(all));
+    },
+    async listKairosTests() {
+      return Object.values(readJSON<Record<string, KairosTester>>(KAIROS_KEY, {}));
+    },
+    async inviteKairos(uids, link) {
+      const all = readJSON<Record<string, KairosTester>>(KAIROS_KEY, {});
+      for (const uid of uids) all[uid] = { ...all[uid], status: "invited", link, push: "due" };
+      localStorage.setItem(KAIROS_KEY, JSON.stringify(all));
     },
     async sendFriendRequest() {
       // The demo has no other people to tell.

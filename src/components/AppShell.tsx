@@ -19,6 +19,7 @@ import { ChristmasCountdown, FestiveLights, Snow } from "./festive/Festive";
 import { MobileShell } from "./mobile/MobileShell";
 import { Onboarding } from "./Onboarding";
 import { HistoryNews } from "./day/StudyHistory";
+import { KairosReady } from "./focus/KairosTest";
 import { RecapNews } from "./stats/DayRecap";
 import { useData } from "@/lib/data";
 import { Popover, MenuItem } from "./ui";
@@ -217,6 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Onboarding />
             <HistoryNews />
             <RecapNews />
+            <KairosReady />
           </div>
         </RoomProvider>
       </TimerProvider>

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // Fill these in through environment variables (see .env.example), so nothing personal lives in the code.
 const OWNER = process.env.NEXT_PUBLIC_PRIVACY_OWNER || "the person who runs studydough";
 const CONTACT = process.env.NEXT_PUBLIC_PRIVACY_CONTACT || "";
-const UPDATED = "22 December 2026";
+const UPDATED = "30 December 2026";
 
 function H({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-2 mt-8 text-lg font-semibold">{children}</h2>;
@@ -89,6 +89,12 @@ export default function PrivacyPolicyPage() {
             remembers which reminders it already sent. Turn them off or remove a device in Settings › Notifications.
           </li>
           <li>
+            <strong>Kairos test (only if you sign up for it):</strong> the email address you fill in and when you did.
+            The person who runs studydough adds it to the list of testers on Google Play, so you can install the app,
+            and sends you the link. Take yourself off the list in the same place, or by deleting your account; ask us to
+            remove you from the list on Google Play too.
+          </li>
+          <li>
             <strong>Database usage counts:</strong> how many times each part of the app reads from or writes to the
             database, added up per day for everyone together. Only totals are stored, nothing about who they came from.
           </li>
@@ -116,8 +122,8 @@ export default function PrivacyPolicyPage() {
             progress with friends&quot;); it disappears straight away.
           </li>
           <li>
-            Study rooms, a phone widget link and sharing courses or exam dates, which only happen when you choose to
-            (article 6(1)(a), consent). You can withdraw this at any time.
+            Study rooms, a phone widget link, signing up for the Kairos test and sharing courses or exam dates, which
+            only happen when you choose to (article 6(1)(a), consent). You can withdraw this at any time.
           </li>
           <li>Keeping the service secure and working (article 6(1)(f), legitimate interest).</li>
         </ul>

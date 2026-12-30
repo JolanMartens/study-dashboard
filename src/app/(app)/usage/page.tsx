@@ -44,6 +44,7 @@ const NAMES: Record<string, string> = {
   "room-me": t("Study rooms: your timeline and break"),
   share: t("Shared courses and exams"),
   settings: t("Settings and profile"),
+  kairos: t("Kairos test sign-ups"),
   usage: t("This page and its counts"),
   ...Object.fromEntries(Object.entries(TABLE_NAMES).map(([k, what]) => [`save-${k}`, t("Saving: {what}", { what })])),
 };

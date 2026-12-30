@@ -45,6 +45,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import type { Profile } from "../types";
+import type { KairosTest, KairosTester } from "../kairos";
 import type { RoomMe } from "../roomMe";
 import { firebaseConfig, useEmulator } from "./env";
 import {
@@ -69,6 +70,16 @@ const CHECK_EVERY_MS = 3 * 24 * 3600 * 1000;
 const FULL_LOAD_EVERY_MS = 30 * 24 * 3600 * 1000;
 /** Deleted rows stay behind as tombstones this long, so every device sees the delete. */
 const TOMBSTONE_TTL_MS = 30 * 24 * 3600 * 1000;
+
+const kairosTest = (snap: DocumentSnapshot): KairosTest => {
+  const v = snap.data({ serverTimestamps: "estimate" });
+  return {
+    email: v?.email ?? "",
+    at: v?.at instanceof Timestamp ? v.at.toMillis() : 0,
+    status: v?.status === "invited" ? "invited" : "waiting",
+    link: v?.link ?? null,
+  };
+};
 
 /** What a query costs: a read per row, and one read when it finds nothing. Nothing when this browser answered it. */
 const readsOf = (snap: QuerySnapshot) => (snap.metadata.fromCache ? 0 : Math.max(1, snap.size));
@@ -314,7 +325,10 @@ export function createFirebaseBackend(): Backend {
             );
           }),
         );
-        countReads("open-changes", snaps.reduce((n, s) => n + readsOf(s), 0));
+        countReads(
+          "open-changes",
+          snaps.reduce((n, s) => n + readsOf(s), 0),
+        );
         return { cached, snaps };
       });
       // Handled below; this only keeps an early failure from being reported as unhandled.
@@ -376,7 +390,10 @@ export function createFirebaseBackend(): Backend {
           }),
         ),
       );
-      countReads("open-full", snaps.reduce((n, s) => n + (s ? readsOf(s) : 0), 0));
+      countReads(
+        "open-full",
+        snaps.reduce((n, s) => n + (s ? readsOf(s) : 0), 0),
+      );
       const tables = {} as Record<TableName, Row[]>;
       const marks: SyncSnapshot["marks"] = {};
       const missing: TableName[] = [];
@@ -601,6 +618,34 @@ export function createFirebaseBackend(): Backend {
       });
     },
 
+    async getKairosTest(uid) {
+      countReads("kairos");
+      const snap = await getDocFromServer(doc(db, "kairos_testers", uid));
+      return snap.exists() ? kairosTest(snap) : null;
+    },
+    async saveKairosTest(uid, email) {
+      countWrites("kairos");
+      const ref = doc(db, "kairos_testers", uid);
+      if (email) await setDoc(ref, { email, at: serverTimestamp() });
+      else await deleteDoc(ref);
+    },
+    async listKairosTests() {
+      const snap = await getDocsFromServer(collection(db, "kairos_testers"));
+      countReads("kairos", readsOf(snap));
+      return snap.docs
+        .map((d) => ({ uid: d.id, push: (d.data().push as KairosTester["push"]) ?? null, ...kairosTest(d) }))
+        .sort((a, b) => a.at - b.at);
+    },
+    async inviteKairos(uids, link) {
+      for (let i = 0; i < uids.length; i += 450) {
+        const batch = writeBatch(db);
+        for (const uid of uids.slice(i, i + 450))
+          batch.update(doc(db, "kairos_testers", uid), { status: "invited", link, push: "due" });
+        countWrites("kairos", Math.min(450, uids.length - i));
+        await batch.commit();
+      }
+    },
+
     reauthKind() {
       const u = auth.currentUser;
       if (!u) return "none";
@@ -629,6 +674,7 @@ export function createFirebaseBackend(): Backend {
       }
       await Promise.all(sharedCodes.map((c) => deleteDoc(doc(db, "shared", c)).catch(() => {})));
       await deleteDoc(doc(db, "public_profiles", uid)).catch(() => {});
+      await deleteDoc(doc(db, "kairos_testers", uid)).catch(() => {});
       await deleteDoc(userDoc(uid));
       await clearSnapshot(uid);
       await deleteUser(u);

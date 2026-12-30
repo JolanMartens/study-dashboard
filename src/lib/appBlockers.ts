@@ -1,8 +1,9 @@
-/** App blockers you can unlock by scanning a QR code: the popup on your break links to them (BreakQr.tsx). */
-export const APP_BLOCKERS: { name: string; platform: "iPhone" | "Android"; url: string | null }[] = [
+/**
+ * App blockers you can unlock by scanning a QR code: the popup on your break links to them (BreakQr.tsx). Kairos
+ * has its own row there (KairosTest.tsx) as long as it's in closed testing; once it's public, add its link here.
+ */
+export const APP_BLOCKERS: { name: string; platform: "iPhone" | "Android"; url: string }[] = [
   { name: "Foqos", platform: "iPhone", url: "https://apps.apple.com/app/foqos/id6736793117" },
-  // In closed testing on Google Play. Without a url it shows "In closed testing"; fill in the link when there is one.
-  { name: "Kairos", platform: "Android", url: null },
 ];
 
 /**

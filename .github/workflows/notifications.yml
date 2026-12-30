@@ -49,6 +49,13 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+      # People who can install Kairos now (see README › Kairos testers).
+      - if: ${{ !cancelled() && !inputs.dry_run }}
+        run: node kairos.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
+          VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       # Also when the phone notifications failed: the two have nothing to do with each other.
       - if: ${{ !cancelled() && !inputs.dry_run }}
         run: node signups.mjs
