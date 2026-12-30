@@ -15,7 +15,7 @@ import { DayProgress } from "../day/DayProgress";
 import { useDayProgressItems } from "../day/useDayProgressItems";
 import { isItemDone, useDayItems } from "../day/useDayItems";
 import { useRollover } from "../day/useRollover";
-import { useTimer } from "../focus/TimerProvider";
+import { useTimer, useTimerPaused } from "../focus/TimerProvider";
 import { WEEK } from "../planner/PlanGrid";
 import { WidgetBoard, WidgetZone } from "../widgets/Sidebar";
 import { AppHeader, HeaderButton, QUICK_ADD_EVENT, RowCard, Segments, useNow } from "./kit";
@@ -69,6 +69,7 @@ export function MobileHome() {
 function FocusCard() {
   const { sessions } = useData();
   const { setFocusMode, running, stopwatch, mode } = useTimer();
+  const paused = useTimerPaused();
   const ticking = mode === "stopwatch" ? stopwatch.running : running;
   const monday = weekStart();
   const days = WEEK.map((_, i) => minutesOn(sessions, todayISO(addDaysDate(monday, i))));
@@ -90,7 +91,7 @@ function FocusCard() {
           className="press mt-3 flex items-center gap-2 rounded-full bg-accent-fg px-4 py-2 font-semibold text-accent"
           onClick={() => setFocusMode(true)}
         >
-          <Play size={15} fill="currentColor" /> {ticking ? t("Open timer") : t("Start focus")}
+          <Play size={15} fill="currentColor" /> {ticking || paused ? t("Open timer") : t("Start focus")}
         </button>
       </div>
       <Link

@@ -8,8 +8,9 @@
  */
 import { Coffee, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import { askConfirm } from "../Dialogs";
-import { PHASE_LABEL, formatHM, useTimer } from "./TimerProvider";
+import { PHASE_LABEL, formatHM, useTimer, useTimerPaused } from "./TimerProvider";
 import { BreakQrButton } from "./BreakQr";
+import { PauseFace, PauseRipple } from "./Paused";
 import { clock } from "./clock";
 import { t } from "@/lib/i18n";
 
@@ -21,7 +22,7 @@ export const POSTER_BTN_MAIN =
   "flex h-12 w-12 items-center justify-center rounded-full bg-(--poster-main) text-(--poster-main-ink) shadow transition active:scale-95";
 export const POSTER_BTN_ON = "bg-(--poster-main)! text-(--poster-main-ink)!";
 
-/** Its color follows the state: accent while you study, green on a break. The controls go in as children. */
+/** Its color follows the state: accent while you study, green on a break, amber while paused. The controls go in as children. */
 export function Poster({
   big = false,
   block = false,
@@ -31,16 +32,15 @@ export function Poster({
   block?: boolean;
   children: React.ReactNode;
 }) {
-  const { mode, stopwatch, state, running, rounds, room, flow } = useTimer();
+  const { mode, state, rounds, room, flow } = useTimer();
+  const paused = useTimerPaused();
   const free = mode === "stopwatch";
-  const on = free ? stopwatch.running : running;
   const resting = flow.away || (!free && state.phase !== "focus");
-  // A Pomodoro that hasn't started yet isn't "paused".
-  const paused = !on && !flow.away && (free ? stopwatch.elapsed > 0 : !!room || !!state.startedAt);
   const round = room ? String(state.round + 1) : `${(state.round % rounds) + 1}/${rounds}`;
   return (
     <div
       data-resting={resting || undefined}
+      data-paused={paused || undefined}
       className={`poster flex flex-col justify-center transition-colors duration-700 ${
         block
           ? "poster-block relative isolate gap-3 overflow-hidden rounded-2xl p-5"
@@ -66,7 +66,6 @@ export function Poster({
                 : room
                   ? t("Break")
                   : PHASE_LABEL[state.phase]}
-          {paused && t(" · paused")}
         </span>
         {/* Taller than the line, but it takes no extra room, so nothing moves when your break starts. */}
         <BreakQrButton className="-my-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-(--poster-btn) transition hover:bg-(--poster-btn-hover)" />
@@ -98,6 +97,7 @@ export function Poster({
 /** The controls for your own timer. */
 export function SoloButtons() {
   const { mode, stopwatch, state, running, toggle, skip, stop, reset, restart, canRestart, flow } = useTimer();
+  const paused = useTimerPaused();
   const free = mode === "stopwatch";
   const on = free ? stopwatch.running : running;
   const started = free ? stopwatch.elapsed > 0 : !!state.startedAt;
@@ -121,13 +121,13 @@ export function SoloButtons() {
   return (
     <div className="flex flex-wrap justify-center gap-3 [@media(hover:none)]:gap-1">
       <Tip
-        label={on ? t("Pause") : started ? t("Resume") : t("Start")}
-        caption={on ? t("Pause") : started ? t("Resume") : t("Start")}
+        label={on ? t("Pause") : paused ? t("Resume") : t("Start")}
+        caption={on ? t("Pause") : paused ? t("Resume") : t("Start")}
       >
         <button
-          className={POSTER_BTN_MAIN}
+          className={`${POSTER_BTN_MAIN} ${paused ? "pause-nudge" : ""}`}
           onClick={toggle}
-          aria-label={on ? t("Pause") : started ? t("Resume") : t("Start")}
+          aria-label={on ? t("Pause") : paused ? t("Resume") : t("Start")}
         >
           {on ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" className="ml-0.5" />}
         </button>
@@ -184,6 +184,7 @@ export function SoloButtons() {
 /** The time in a ring: the free timer goes round once an hour; Pomodoro shows the phase. */
 function PosterRing({ big, block }: { big: boolean; block: boolean }) {
   const { mode, stopwatch, left, total } = useTimer();
+  const paused = useTimerPaused();
   const free = mode === "stopwatch";
   const sec = free ? stopwatch.elapsed : left;
   const pct = free ? (sec % 3600) / 3600 : total ? 1 - left / total : 0;
@@ -199,10 +200,14 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
   return (
     <svg
       viewBox={`0 0 ${size} ${size}`}
-      className={`overflow-visible ${block ? "" : "poster-glow"} ${big ? "w-[min(100%,54vh)] max-w-[460px] split:w-[min(100%,54vh,100dvh-19rem)]" : "w-[200px] max-w-full"}`}
+      className={`overflow-visible ${paused ? "timer-paused" : ""} ${block ? "" : "poster-glow"} ${big ? "w-[min(100%,54vh)] max-w-[460px] split:w-[min(100%,54vh,100dvh-19rem)]" : "w-[200px] max-w-full"}`}
       role="img"
-      aria-label={free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })}
+      aria-label={
+        (free ? t("{h} hours {m} minutes", { h, m }) : t("{mm}:{ss} left", { mm: m, ss: s })) +
+        (paused ? t(" · paused") : "")
+      }
     >
+      {paused && <PauseRipple c={c} r={R} stroke={stroke} color="var(--poster-ink)" />}
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--poster-track)" strokeWidth={stroke} />
       <circle
         cx={c}
@@ -210,6 +215,7 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
         r={R}
         fill="none"
         stroke="var(--poster-ink)"
+        className="timer-arc"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
@@ -233,6 +239,7 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
         />
       )}
       <text
+        className="timer-time"
         x={c}
         y={c + (h ? 11.5 : 14.5)}
         textAnchor="middle"
@@ -246,6 +253,7 @@ function PosterRing({ big, block }: { big: boolean; block: boolean }) {
           ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
           : `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`}
       </text>
+      <PauseFace size={size} on={paused} color="var(--poster-ink)" />
     </svg>
   );
 }

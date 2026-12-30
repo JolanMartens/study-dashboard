@@ -9,6 +9,7 @@ import { addStretch, type DayTime } from "@/lib/dayTime";
 import { LIVE_MAX_MS } from "@/lib/presence";
 import { onSharedChange, readShared } from "@/lib/tabStore";
 import { t } from "@/lib/i18n";
+import { PauseFace, PauseRipple } from "./Paused";
 import { readDone, useItemStatus, type RoomDone, type RoomTask, type TaskFlow } from "./taskFlow";
 
 /**
@@ -160,6 +161,15 @@ export function useTimer() {
   const v = useContext(Ctx);
   if (!v) throw new Error("useTimer must be used inside <TimerProvider>");
   return v;
+}
+
+/** Stopped halfway: not one that still has to start, and not your own break (that has its own look). */
+export function useTimerPaused() {
+  const { mode, stopwatch, state, running, left, total, room, flow } = useTimer();
+  if (flow.away) return false;
+  if (mode === "stopwatch") return !stopwatch.running && stopwatch.elapsed > 0;
+  if (running) return false;
+  return room ? left < total : state.phase === "focus" ? !!state.startedAt : !!state.breakAt;
 }
 
 /**
@@ -777,13 +787,25 @@ export function formatClock(seconds: number) {
 /** The round progress ring with the time in the middle. */
 export function TimerRing({ size = 124, stroke = 9 }: { size?: number; stroke?: number }) {
   const { state, left, total } = useTimer();
+  const paused = useTimerPaused();
   const pct = total ? 1 - left / total : 0;
-  const color = state.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)";
+  const color = paused ? "var(--paused)" : state.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)";
   const c = size / 2;
   const R = c - stroke / 2 - 1;
   const C = 2 * Math.PI * R;
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="shrink-0">
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      className={`shrink-0 overflow-visible ${paused ? "timer-paused" : ""}`}
+      role="img"
+      aria-label={
+        t("{mm}:{ss} left", { mm: Math.floor(left / 60), ss: String(left % 60).padStart(2, "0") }) +
+        (paused ? t(" · paused") : "")
+      }
+    >
+      {paused && <PauseRipple c={c} r={R} stroke={stroke} />}
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
         cx={c}
@@ -791,14 +813,16 @@ export function TimerRing({ size = 124, stroke = 9 }: { size?: number; stroke?: 
         r={R}
         fill="none"
         stroke={color}
+        className="timer-arc"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
         strokeDashoffset={C * (1 - pct)}
         transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear" }}
+        style={{ transition: "stroke-dashoffset .5s linear, stroke .5s ease" }}
       />
       <text
+        className="timer-time"
         x={c}
         y={c + size * 0.07}
         textAnchor="middle"
@@ -809,6 +833,7 @@ export function TimerRing({ size = 124, stroke = 9 }: { size?: number; stroke?: 
       >
         {formatClock(left)}
       </text>
+      <PauseFace size={size} on={paused} />
     </svg>
   );
 }
@@ -823,6 +848,7 @@ export function formatHM(seconds: number) {
 /** The stopwatch: hours and minutes big, seconds small; the ring fills once per hour. */
 export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; stroke?: number }) {
   const { stopwatch } = useTimer();
+  const paused = useTimerPaused();
   const e = stopwatch.elapsed;
   const pct = (e % 3600) / 3600;
   const c = size / 2;
@@ -836,25 +862,28 @@ export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; strok
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className="shrink-0"
+      className={`shrink-0 overflow-visible ${paused ? "timer-paused" : ""}`}
       role="img"
-      aria-label={t("{h} hours {m} minutes", { h: h, m: m })}
+      aria-label={t("{h} hours {m} minutes", { h: h, m: m }) + (paused ? t(" · paused") : "")}
     >
+      {paused && <PauseRipple c={c} r={R} stroke={stroke} />}
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
         cx={c}
         cy={c}
         r={R}
         fill="none"
-        stroke="var(--accent)"
+        stroke={paused ? "var(--paused)" : "var(--accent)"}
+        className="timer-arc"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
         strokeDashoffset={C * (1 - pct)}
         transform={`rotate(-90 ${c} ${c})`}
-        style={{ transition: "stroke-dashoffset .5s linear" }}
+        style={{ transition: "stroke-dashoffset .5s linear, stroke .5s ease" }}
       />
       <text
+        className="timer-time"
         x={c}
         y={c + size * 0.06}
         textAnchor="middle"
@@ -865,6 +894,7 @@ export function StopwatchRing({ size = 124, stroke = 9 }: { size?: number; strok
       >
         {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
       </text>
+      <PauseFace size={size} on={paused} />
     </svg>
   );
 }

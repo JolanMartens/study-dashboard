@@ -11,6 +11,8 @@ import { RoomTaskPicker } from "./RoomTask";
 import { PersonRow } from "./RoomPoster";
 import { Face } from "./StudyRoomCard";
 import { Popover } from "../ui";
+import { PauseFace, PauseRipple } from "../focus/Paused";
+import { useTimerPaused } from "../focus/TimerProvider";
 import { BreakQrButton } from "../focus/BreakQr";
 import { clock } from "../focus/clock";
 import { useData } from "@/lib/data";
@@ -142,16 +144,23 @@ function RoomStatus() {
   const r = useRoom();
   const room = r.room!;
   const free = r.mode === "free";
+  const paused = useTimerPaused();
   return (
     <div>
       <div
         className="mb-1 h-5 text-sm leading-5 font-semibold uppercase tracking-wide"
         style={{
-          color: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo-fg)" : "var(--st-ready-fg)",
+          color: paused
+            ? "var(--paused-fg)"
+            : free
+              ? "var(--accent)"
+              : room.phase === "focus"
+                ? "var(--st-todo-fg)"
+                : "var(--st-ready-fg)",
         }}
       >
         {free ? t("Free timer") : room.phase === "focus" ? t("Focus") : t("Break")}
-        {!r.running && (free ? (r.elapsed ? t(" · paused") : "") : t(" · paused"))}
+        {paused && t(" · paused")}
         {/* Your own break, on the same line, so nothing below moves. */}
         {r.away && (
           <span
@@ -186,6 +195,7 @@ function RoomStatus() {
 /** Start or pause, skip (Pomodoro) or stop for everyone (free timer), your own break, and focus mode. */
 function Controls({ onBig }: { onBig: () => void }) {
   const r = useRoom();
+  const paused = useTimerPaused();
   return (
     <div className="mb-4 flex flex-wrap gap-2">
       {r.running ? (
@@ -193,8 +203,8 @@ function Controls({ onBig }: { onBig: () => void }) {
           <Pause size={14} /> {t("Pause")}
         </button>
       ) : (
-        <button className="btn btn-primary" onClick={r.start}>
-          <Play size={14} /> {t("Start")}
+        <button className={`btn btn-primary ${paused ? "pause-nudge" : ""}`} onClick={r.start}>
+          <Play size={14} /> {paused ? t("Resume") : t("Start")}
         </button>
       )}
       {r.mode === "free" ? (
@@ -276,8 +286,15 @@ function HereNow() {
 /** A ring showing how much of the room's phase is done. */
 function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
   const { room, left, total, away, awaySeconds } = useRoom();
+  const paused = useTimerPaused();
   const pct = total ? 1 - left / total : 0;
-  const color = away ? "var(--muted)" : room?.phase === "break" ? "var(--st-ready)" : "var(--st-todo)";
+  const color = away
+    ? "var(--muted)"
+    : paused
+      ? "var(--paused)"
+      : room?.phase === "break"
+        ? "var(--st-ready)"
+        : "var(--st-todo)";
   const c = size / 2;
   const R = c - stroke / 2 - 1;
   const C = 2 * Math.PI * R;
@@ -288,14 +305,15 @@ function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number 
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className={`shrink-0 ${away ? "room-away" : ""}`}
+      className={`shrink-0 overflow-visible ${away ? "room-away" : ""} ${paused ? "timer-paused" : ""}`}
       role="img"
       aria-label={
         away
           ? t("You're on a break") + " · " + t("{mm}:{ss} left", { mm: mm, ss: ss })
-          : t("{mm}:{ss} left", { mm: mm, ss: ss })
+          : t("{mm}:{ss} left", { mm: mm, ss: ss }) + (paused ? t(" · paused") : "")
       }
     >
+      {paused && <PauseRipple c={c} r={R} stroke={stroke} />}
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
         cx={c}
@@ -303,6 +321,7 @@ function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number 
         r={R}
         fill="none"
         stroke={color}
+        className="timer-arc"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
@@ -312,6 +331,7 @@ function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number 
       />
       <g className={`room-face ${away ? "" : "room-face-on"}`}>
         <text
+          className="timer-time"
           x={c}
           y={c + size * 0.07}
           textAnchor="middle"
@@ -323,6 +343,7 @@ function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number 
           {mm}:{ss}
         </text>
       </g>
+      <PauseFace size={size} on={paused} />
       <BreakFace size={size} secs={awaySeconds} on={away} />
     </svg>
   );
@@ -331,6 +352,7 @@ function RoomRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number 
 /** The room's free timer: hours and minutes big, seconds small; the ring fills once per hour. */
 function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?: number }) {
   const { elapsed: e, away, awaySeconds } = useRoom();
+  const paused = useTimerPaused();
   const pct = (e % 3600) / 3600;
   const c = size / 2;
   const R = c - stroke / 2 - 1;
@@ -343,21 +365,23 @@ function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?
       width={size}
       height={size}
       viewBox={`0 0 ${size} ${size}`}
-      className={`shrink-0 ${away ? "room-away" : ""}`}
+      className={`shrink-0 overflow-visible ${away ? "room-away" : ""} ${paused ? "timer-paused" : ""}`}
       role="img"
       aria-label={
         away
           ? t("You're on a break") + " · " + t("{h} hours {m} minutes", { h: h, m: m })
-          : t("{h} hours {m} minutes", { h: h, m: m })
+          : t("{h} hours {m} minutes", { h: h, m: m }) + (paused ? t(" · paused") : "")
       }
     >
+      {paused && <PauseRipple c={c} r={R} stroke={stroke} />}
       <circle cx={c} cy={c} r={R} fill="none" stroke="var(--hover)" strokeWidth={stroke} />
       <circle
         cx={c}
         cy={c}
         r={R}
         fill="none"
-        stroke={away ? "var(--muted)" : "var(--accent)"}
+        stroke={away ? "var(--muted)" : paused ? "var(--paused)" : "var(--accent)"}
+        className="timer-arc"
         strokeWidth={stroke}
         strokeLinecap="round"
         strokeDasharray={C}
@@ -367,6 +391,7 @@ function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?
       />
       <g className={`room-face ${away ? "" : "room-face-on"}`}>
         <text
+          className="timer-time"
           x={c}
           y={c + size * 0.06}
           textAnchor="middle"
@@ -378,6 +403,7 @@ function RoomStopwatchRing({ size = 150, stroke = 10 }: { size?: number; stroke?
           {h}:{String(m).padStart(2, "0")}:{String(sec).padStart(2, "0")}
         </text>
       </g>
+      <PauseFace size={size} on={paused} />
       <BreakFace size={size} secs={awaySeconds} on={away} />
     </svg>
   );

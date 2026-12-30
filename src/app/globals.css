@@ -789,6 +789,144 @@ html[data-density="compact"] .card.p-4 {
   border-radius: 9999px;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--poster-tone) 13%, transparent), transparent 88%);
 }
+/* ---------- A paused timer ----------
+   Amber everywhere (its own color, so it reads the same in every theme): pause bars drop in, the time slowly blinks and
+   the button to go on sends out waves. The pieces are in components/focus/Paused.tsx. */
+:root {
+  --paused: #e08600;
+  --paused-fg: #b85a00;
+  --paused-block: #b45309;
+}
+[data-mode="dark"] {
+  --paused: #fbb040;
+  --paused-fg: #fbb040;
+}
+.poster[data-paused] {
+  --poster-tone: var(--paused);
+  --poster-ink: var(--paused-fg);
+  --poster-main: var(--paused-block);
+  --poster-main-ink: white;
+}
+.poster-block[data-paused] {
+  --poster-tone: var(--paused-block);
+  --poster-ink: white;
+  --poster-main: white;
+  --poster-main-ink: black;
+}
+.pause-pill {
+  border-color: var(--paused);
+  color: var(--paused-fg);
+  background: color-mix(in srgb, var(--paused) 14%, transparent);
+}
+.pause-face {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  transform: translateY(-70%) scale(0.4);
+  transition:
+    opacity 0.25s ease,
+    transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.pause-face-word {
+  transform: translateY(80%) scale(0.7);
+}
+.pause-on .pause-face {
+  opacity: 1;
+  transform: none;
+}
+.pause-on .pause-face-word {
+  transition-delay: 0.1s;
+}
+.pause-on .pause-bar,
+.pause-pop .pause-bar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pause-bar 1.6s ease-in-out infinite;
+}
+.pause-on .pause-bar-2,
+.pause-pop .pause-bar-2 {
+  animation-delay: 0.25s;
+}
+.pause-pop {
+  animation: pause-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.timer-paused .timer-time,
+.pause-blink {
+  animation: pause-blink 2s ease-in-out infinite;
+}
+.timer-paused .timer-arc {
+  animation: pause-arc 2s ease-in-out infinite;
+}
+.pause-ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+  opacity: 0;
+  animation: pause-ripple 0.9s ease-out;
+}
+.pause-nudge {
+  --nudge: var(--paused);
+  animation: pause-nudge 2s ease-out infinite;
+}
+.poster-block .pause-nudge {
+  --nudge: white;
+}
+@keyframes pause-bar {
+  50% {
+    transform: scaleY(0.72);
+  }
+}
+@keyframes pause-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+@keyframes pause-blink {
+  50% {
+    opacity: 0.4;
+  }
+}
+@keyframes pause-arc {
+  50% {
+    opacity: 0.55;
+  }
+}
+@keyframes pause-ripple {
+  from {
+    opacity: 0.7;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+@keyframes pause-nudge {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--nudge) 60%, transparent);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 12px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pause-face {
+    transition: opacity 0.2s;
+    transform: none;
+  }
+  .pause-on .pause-bar,
+  .pause-pop .pause-bar,
+  .pause-pop,
+  .timer-paused .timer-time,
+  .timer-paused .timer-arc,
+  .pause-blink,
+  .pause-ripple,
+  .pause-nudge {
+    animation: none;
+  }
+}
 /* The new study room: the poster's ring and break clock hand over with a slide and fade. */
 .poster-face {
   opacity: 0;

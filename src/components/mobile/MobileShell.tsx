@@ -29,7 +29,8 @@ import { useData } from "@/lib/data";
 import { THEMES } from "@/lib/themes";
 import { streak, studyTasks, weekMinutes, formatMinutes } from "@/lib/stats";
 import { OPEN_PALETTE_EVENT } from "../CommandPalette";
-import { formatClock, formatHM, useTimer } from "../focus/TimerProvider";
+import { PauseBars } from "../focus/Paused";
+import { formatClock, formatHM, useTimer, useTimerPaused } from "../focus/TimerProvider";
 import { tabShown } from "../navItems";
 import { Modal } from "../ui";
 import { MenuRow, RowCard, QUICK_ADD_EVENT, UserAvatar, YOU_EVENT } from "./kit";
@@ -145,9 +146,10 @@ function useKeyboardInset() {
 function NowBar() {
   const { mode, running, left, total, state, stopwatch, setFocusMode, toggle, stop, room, flow, focusMode } =
     useTimer();
+  const paused = useTimerPaused();
   const sw = mode === "stopwatch";
   const ticking = sw ? stopwatch.running : running;
-  const started = ticking || !!state.link || !!room || (sw ? stopwatch.elapsed > 0 : !!state.startedAt);
+  const started = ticking || paused || !!state.link || !!room || (sw ? stopwatch.elapsed > 0 : !!state.startedAt);
   const show = started && !focusMode;
   useEffect(() => {
     if (!show) return;
@@ -162,20 +164,37 @@ function NowBar() {
   return (
     <div className="mx-2 mb-2">
       <div
-        className="relative flex h-13 items-center gap-1 overflow-hidden rounded-2xl pr-1.5 text-white shadow-lg"
-        style={{ background: `color-mix(in srgb, ${rest ? "var(--st-ready)" : "var(--accent)"} 82%, black)` }}
+        className="relative flex h-13 items-center gap-1 overflow-hidden rounded-2xl pr-1.5 text-white shadow-lg transition-colors duration-500"
+        style={{
+          backgroundColor: paused
+            ? "var(--paused-block)"
+            : `color-mix(in srgb, ${rest ? "var(--st-ready)" : "var(--accent)"} 82%, black)`,
+        }}
       >
         <button
           className="flex h-full min-w-0 flex-1 items-center gap-3 pl-4 text-left"
           onClick={() => setFocusMode(true)}
         >
-          <span className={`h-2 w-2 shrink-0 rounded-full bg-white ${ticking ? "animate-pulse" : "opacity-50"}`} />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-          <span className="app-title shrink-0 pr-2 text-lg font-semibold tabular-nums">{time}</span>
+          {paused ? (
+            <PauseBars />
+          ) : (
+            <span className={`h-2 w-2 shrink-0 rounded-full bg-white ${ticking ? "animate-pulse" : "opacity-50"}`} />
+          )}
+          <span className="min-w-0 flex-1 truncate text-sm font-medium">
+            {paused && <b>{t("Paused")} · </b>}
+            {label}
+          </span>
+          <span className={`app-title shrink-0 pr-2 text-lg font-semibold tabular-nums ${paused ? "pause-blink" : ""}`}>
+            {time}
+          </span>
         </button>
         {!room && (
           <>
-            <button className={btn} onClick={toggle} aria-label={ticking ? t("Pause") : t("Start")}>
+            <button
+              className={`${btn} ${paused ? "bg-white! text-(--paused-block)!" : ""}`}
+              onClick={toggle}
+              aria-label={ticking ? t("Pause") : paused ? t("Resume") : t("Start")}
+            >
               {ticking ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
             </button>
             <button className={btn} onClick={stop} aria-label={t("Stop and save")}>

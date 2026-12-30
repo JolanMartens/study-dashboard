@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { useRoom } from "./Room";
 import { POSTER_BTN, POSTER_BTN_MAIN, POSTER_BTN_ON, Poster, Tip } from "../focus/Poster";
+import { useTimerPaused } from "../focus/TimerProvider";
 import { Timeline } from "../focus/Timeline";
 import { Face } from "./StudyRoomCard";
 import { useRoomLook } from "./RoomLook";
@@ -374,13 +375,15 @@ export function RoomButtons({ onBig }: { onBig?: () => void }) {
   const free = r.mode === "free";
   const [look] = useRoomLook();
   const block = !!onBig && look.block;
+  const paused = useTimerPaused();
+  const main = r.running ? t("Pause") : paused ? t("Resume") : t("Start");
   return (
     <div className={`flex ${onBig ? "gap-2" : "gap-3"} [@media(hover:none)]:gap-1 ${block ? "" : "justify-center"}`}>
-      <Tip label={r.running ? t("Pause") : t("Start")} caption={r.running ? t("Pause") : t("Start")}>
+      <Tip label={main} caption={main}>
         <button
-          className={POSTER_BTN_MAIN}
+          className={`${POSTER_BTN_MAIN} ${paused ? "pause-nudge" : ""}`}
           onClick={r.running ? r.pause : r.start}
-          aria-label={r.running ? t("Pause") : t("Start")}
+          aria-label={main}
         >
           {r.running ? (
             <Pause size={20} fill="currentColor" />

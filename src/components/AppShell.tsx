@@ -9,7 +9,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { BarChart3, LogOut, Search, Settings, ShieldCheck } from "lucide-react";
 import { NAV, SETTINGS, STATS, tabShown } from "./navItems";
 import { CommandPalette, OPEN_PALETTE_EVENT } from "./CommandPalette";
-import { TimerProvider, formatClock, formatHM, useTimer } from "./focus/TimerProvider";
+import { PauseBars } from "./focus/Paused";
+import { TimerProvider, formatClock, formatHM, useTimer, useTimerPaused } from "./focus/TimerProvider";
 import { SessionReviewProvider } from "./focus/SessionReview";
 import { RoomProvider, useRoom } from "./social/Room";
 import { FocusLayer } from "./focus/FocusMode";
@@ -256,12 +257,13 @@ const PAGE_TITLES: [string, string][] = [
 ];
 
 /**
- * The browser tab's title: the page you're on, and while a timer runs its time first
+ * The browser tab's title: the page you're on, and while a timer runs or is paused its time first
  * ("18:42 Focus · My Day"), so you can see it from another tab.
  */
 function TabTitle() {
   const path = usePathname();
   const { mode, running, left, state, stopwatch } = useTimer();
+  const paused = useTimerPaused();
   const page = PAGE_TITLES.find(([href]) => (href === "/" ? path === "/" : path.startsWith(href)))?.[1];
   const sw = mode === "stopwatch";
   const ticking = sw ? stopwatch.running : running;
@@ -269,7 +271,9 @@ function TabTitle() {
     ? sw
       ? `⏱ ${formatHM(stopwatch.elapsed)}`
       : `${state.phase === "focus" ? "●" : "☕"} ${formatClock(left)}`
-    : "";
+    : paused
+      ? `⏸ ${sw ? formatHM(stopwatch.elapsed) : formatClock(left)}`
+      : "";
   const title = [timer, page ? `${page} · studydough` : "studydough"].filter(Boolean).join(" ");
   useEffect(() => {
     document.title = title;
@@ -292,20 +296,26 @@ const iconLink = (active: boolean) =>
   }`;
 
 /**
- * The running timer in the top bar, like the study room's: a live dot, the time and what it's for.
+ * The timer in the top bar, like the study room's: a live dot (amber pause bars while paused), the time and what
+ * it's for. A paused timer stays here until you resume, save or throw it away.
  * Click to open focus mode; the square stops and saves.
  */
 function TimerPill() {
   const { mode, running, left, state, stopwatch, setFocusMode, stop, room } = useTimer();
+  const paused = useTimerPaused();
   // In a study room the room's pill shows the (shared) timer.
   if (room) return null;
   const sw = mode === "stopwatch";
   const ticking = sw ? stopwatch.running : running;
-  if (!ticking && !state.link) return null;
+  if (!ticking && !state.link && !paused) return null;
   const time = sw ? formatHM(stopwatch.elapsed) : formatClock(left);
   const brk = !sw && state.phase !== "focus";
   return (
-    <div className="mr-1 flex max-w-[260px] items-center rounded-full border border-line text-xs tabular-nums">
+    <div
+      className={`mr-1 flex max-w-[260px] items-center rounded-full border text-xs tabular-nums ${
+        paused ? "pause-pill" : "border-line"
+      }`}
+    >
       <button
         onClick={() => setFocusMode(true)}
         className={`flex min-w-0 items-center gap-1.5 whitespace-nowrap py-1 pl-2.5 hover:bg-hover ${
@@ -313,12 +323,19 @@ function TimerPill() {
         }`}
         title={state.link ? t("Timer: {label}", { label: state.link.label }) : t("Open focus mode")}
       >
-        <span
-          className={`h-2 w-2 shrink-0 rounded-full ${ticking ? "animate-pulse" : "opacity-50"}`}
-          style={{ background: brk ? "var(--st-ready)" : "var(--st-todo)" }}
-        />
+        {paused ? (
+          <PauseBars />
+        ) : (
+          <span
+            className={`h-2 w-2 shrink-0 rounded-full ${ticking ? "animate-pulse" : "opacity-50"}`}
+            style={{ background: brk ? "var(--st-ready)" : "var(--st-todo)" }}
+          />
+        )}
+        {paused && <span className="font-semibold">{t("Paused")}</span>}
         {state.link && <span className="hidden min-w-0 truncate lg:inline">{state.link.label} ·</span>}
-        <span className="shrink-0">{brk ? t("Break {time}", { time: time }) : time}</span>
+        <span className={`shrink-0 ${paused ? "pause-blink" : ""}`}>
+          {brk ? t("Break {time}", { time: time }) : time}
+        </span>
       </button>
       {state.link && (
         <button
@@ -339,6 +356,7 @@ function TimerPill() {
 /** Shows the study room's timer in the header while you're in a room. */
 function RoomPill() {
   const { room, left, running, mode, elapsed } = useRoom();
+  const paused = useTimerPaused();
   if (!room) return null;
   const free = mode === "free";
   const mm = free
@@ -349,14 +367,23 @@ function RoomPill() {
     <Link
       href="/friends"
       title={t("Study room: {name}", { name: room.name })}
-      className="mr-1 flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border border-line px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex"
+      className={`mr-1 flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs tabular-nums hover:bg-hover md:flex ${
+        paused ? "pause-pill" : "border-line"
+      }`}
     >
-      <span
-        className={`h-2 w-2 rounded-full ${running ? "animate-pulse" : ""}`}
-        style={{ background: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)" }}
-      />
+      {paused ? (
+        <PauseBars />
+      ) : (
+        <span
+          className={`h-2 w-2 rounded-full ${running ? "animate-pulse" : ""}`}
+          style={{
+            background: free ? "var(--accent)" : room.phase === "focus" ? "var(--st-todo)" : "var(--st-ready)",
+          }}
+        />
+      )}
+      {paused && <span className="font-semibold">{t("Paused")}</span>}
       <span className="hidden min-w-0 truncate 2xl:inline">{room.name} ·</span>
-      <span className="shrink-0">
+      <span className={`shrink-0 ${paused ? "pause-blink" : ""}`}>
         {mm}:{ss}
       </span>
     </Link>

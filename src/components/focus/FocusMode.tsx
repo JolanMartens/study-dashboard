@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { Expand, Pause, PictureInPicture2, Play, SkipForward, Users, X } from "lucide-react";
 import { useData } from "@/lib/data";
-import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer } from "./TimerProvider";
+import { PHASE_LABEL, StopwatchRing, TimerRing, formatClock, useTimer, useTimerPaused } from "./TimerProvider";
 import { ModeSwitch, TimerButtons } from "./TimerParts";
 import { Poster, SoloButtons } from "./Poster";
 import { TimelineCard } from "./Timeline";
@@ -183,6 +183,7 @@ function FocusOverlay({ onPip, pipOpen, onClose }: { onPip: () => void; pipOpen:
 /** What the small floating window shows. */
 function PipTimer() {
   const { state, running, toggle, skip, left, mode, room } = useTimer();
+  const paused = useTimerPaused();
   const { courses } = useData();
   const course = courses.find((c) => c.id === state.courseId);
   return (
@@ -202,9 +203,13 @@ function PipTimer() {
           <TimerButtons compact />
         ) : (
           <>
-            <button className="btn btn-primary px-4" onClick={toggle} title={formatClock(left)}>
+            <button
+              className={`btn btn-primary px-4 ${paused ? "pause-nudge" : ""}`}
+              onClick={toggle}
+              title={formatClock(left)}
+            >
               {running ? <Pause size={16} /> : <Play size={16} />}
-              {running ? t("Pause") : t("Start")}
+              {running ? t("Pause") : paused ? t("Resume") : t("Start")}
             </button>
             {/* Skipping a room's focus block asks first, and this window can't show that question. */}
             {!(room && state.phase === "focus") && (

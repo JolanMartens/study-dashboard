@@ -3,7 +3,7 @@
 import { askConfirm } from "../Dialogs";
 import { Check, Link2, Pause, Play, RotateCcw, SkipForward, Square, Trash2 } from "lucide-react";
 import type { Course } from "@/lib/types";
-import { formatHM, useTimer, type TimerMode } from "./TimerProvider";
+import { formatHM, useTimer, useTimerPaused, type TimerMode } from "./TimerProvider";
 import { t } from "@/lib/i18n";
 
 /** Pomodoro / Stopwatch switch. The other one can't be picked while one is running, or in a study room. */
@@ -51,12 +51,16 @@ export function ModeSwitch({ size = "sm" }: { size?: "sm" | "lg" }) {
  */
 export function TimerButtons({ big = false, compact = false }: { big?: boolean; compact?: boolean }) {
   const { mode, running, toggle, skip, restart, canRestart, stop, stopwatch, state, room } = useTimer();
+  const paused = useTimerPaused();
   const icon = big ? 18 : 14;
   const isRunning = mode === "stopwatch" ? stopwatch.running : running;
-  const startLabel = mode === "stopwatch" && stopwatch.elapsed > 0 && !isRunning ? t("Resume") : t("Start");
+  const startLabel = paused ? t("Resume") : t("Start");
   return (
     <div className={`flex ${big ? "gap-2" : "gap-1"}`}>
-      <button className={`btn btn-primary flex-1 justify-center ${big ? "py-2.5 text-base" : ""}`} onClick={toggle}>
+      <button
+        className={`btn btn-primary flex-1 justify-center ${big ? "py-2.5 text-base" : ""} ${paused ? "pause-nudge" : ""}`}
+        onClick={toggle}
+      >
         {isRunning ? <Pause size={icon} /> : <Play size={icon} />}
         {isRunning ? t("Pause") : startLabel}
       </button>

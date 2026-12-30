@@ -3,7 +3,14 @@
 import { WidgetTitle } from "./WidgetTitle";
 import { useCallback, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Flame, Maximize2, Pencil } from "lucide-react";
-import { PHASE_LABEL, StopwatchRing, TimerRing, useTimer, useTimerSettings } from "../focus/TimerProvider";
+import {
+  PHASE_LABEL,
+  StopwatchRing,
+  TimerRing,
+  useTimer,
+  useTimerPaused,
+  useTimerSettings,
+} from "../focus/TimerProvider";
 import { BreakQrButton } from "../focus/BreakQr";
 import { ModeSwitch, TimerButtons, TimerCourse } from "../focus/TimerParts";
 import { RoomTaskPicker } from "../social/RoomTask";
@@ -41,7 +48,8 @@ export function useWidgetConfig<T extends keyof WidgetConfigs>(widget: Widget) {
 
 export function PomodoroWidget() {
   const { activeTerm, coursesForTerm, sessions, today } = useData();
-  const { mode, state, rounds, setFocusMode, stopwatch, room, running } = useTimer();
+  const { mode, state, rounds, setFocusMode, stopwatch, room } = useTimer();
+  const paused = useTimerPaused();
   const courses = coursesForTerm(activeTerm);
   const todayMin = useMemo(() => (today ? minutesOn(sessions, today) : 0), [sessions, today]);
   const [editing, setEditing] = useState(false);
@@ -72,7 +80,7 @@ export function PomodoroWidget() {
           {room
             ? t("Study room · {v}{v2}", {
                 v: mode === "stopwatch" ? t("free timer") : state.phase === "focus" ? t("focus") : t("break"),
-                v2: (mode === "stopwatch" ? stopwatch.running : running) ? "" : t(" · paused"),
+                v2: paused ? t(" · paused") : "",
               })
             : mode === "stopwatch"
               ? stopwatch.running
