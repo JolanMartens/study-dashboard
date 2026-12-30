@@ -11,6 +11,7 @@ import { askConfirm } from "../Dialogs";
 import { PHASE_LABEL, formatHM, useTimer, useTimerPaused } from "./TimerProvider";
 import { BreakQrButton } from "./BreakQr";
 import { PauseFace, PauseRipple } from "./Paused";
+import { SteamCup } from "./SteamCup";
 import { clock } from "./clock";
 import { t } from "@/lib/i18n";
 
@@ -84,7 +85,7 @@ export function Poster({
           <div
             className={`flex flex-col leading-[0.85] font-black tracking-tighter tabular-nums ${block ? "" : "items-center"}`}
           >
-            <Coffee size={big ? 96 : 52} className="poster-cup text-(--poster-ink)" />
+            <SteamCup size={big ? 96 : 52} className="text-(--poster-ink)" />
             <div className={big ? "mt-6 text-7xl sm:text-8xl" : "mt-2 text-6xl"}>{clock(flow.awaySeconds)}</div>
           </div>
         </div>

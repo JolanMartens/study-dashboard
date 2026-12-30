@@ -948,12 +948,28 @@ html[data-density="compact"] .card.p-4 {
   pointer-events: auto;
   transition-delay: 0.15s;
 }
-.poster-face-on .poster-cup {
-  animation: poster-cup 2.6s ease-in-out infinite;
+/* The cup on the break clock stands still; only its steam moves. One wave is 8 units, so each loop is seamless. */
+.poster-face-on .cup-steam {
+  animation:
+    cup-steam-rise 3.6s linear infinite,
+    cup-steam-breathe 5.2s ease-in-out infinite;
 }
-@keyframes poster-cup {
+.poster-face-on .cup-steam-2 {
+  animation-duration: 3s, 6.4s;
+  animation-delay: 0s, -2.1s;
+}
+.poster-face-on .cup-steam-3 {
+  animation-duration: 4.2s, 5.8s;
+  animation-delay: 0s, -3.9s;
+}
+@keyframes cup-steam-rise {
+  to {
+    transform: translateY(-8px);
+  }
+}
+@keyframes cup-steam-breathe {
   50% {
-    transform: translateY(-4px) rotate(-4deg);
+    opacity: 0.45;
   }
 }
 .room-dot-now {
@@ -991,7 +1007,7 @@ html[data-density="compact"] .card.p-4 {
     transform: none;
     filter: none;
   }
-  .poster-face-on .poster-cup,
+  .poster-face-on .cup-steam,
   .room-dot-now,
   .room-now-card,
   .room-done-item:first-of-type {
