@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Bell, Minus, Plus } from "lucide-react";
+import { Bell, Droplet, Minus } from "lucide-react";
 import { remindWater, useNotifyState, wakeAt } from "@/lib/alarm";
 import { tagBg, tagFg } from "@/lib/constants";
 import { useData } from "@/lib/data";
@@ -105,11 +105,11 @@ export function WaterReminder() {
 const amount = (ml: number) =>
   ml >= 1000 ? `${(ml / 1000).toLocaleString(dateLocale(), { maximumFractionDigits: 2 })} l` : `${ml} ml`;
 
-export function WaterWidget() {
-  const { cfg, glasses, goal, reached, size, everyMs, on, drink, undo } = useWater();
+/** Where you are with your reminders, in a few words. */
+function useWaterStatus() {
+  const { cfg, everyMs, on } = useWater();
   const studying = useStudying();
   const clock = useWaterClock();
-  const [permission, ask] = useNotifyState();
   const dueAt = studying ? waterDueAt(clock, everyMs) : null;
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -134,49 +134,161 @@ export function WaterWidget() {
         : dueAt !== null
           ? t("Next reminder in {left} min", { left })
           : t("Reminder after {left} min of studying", { left });
+  return { due, status };
+}
 
+type WaterStyle = NonNullable<Water["style"]>;
+const STYLES: { id: WaterStyle; label: string }[] = [
+  { id: "glass", label: t("Glass") },
+  { id: "bar", label: t("Bar") },
+  { id: "drops", label: t("Drops") },
+  { id: "wave", label: t("Wave") },
+];
+
+export function WaterWidget() {
+  const { cfg, on } = useWater();
+  const [permission, ask] = useNotifyState();
   return (
-    <div className="card p-4">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h3 className="truncate text-sm font-semibold">{cfg.title || t("Water")}</h3>
-        <span className="shrink-0 text-xs text-muted tabular-nums">
-          {t("{glasses} of {goal} glasses", { glasses, goal })}
-        </span>
-      </div>
-      <div className="flex items-center gap-4">
-        <Glass level={Math.min(1, glasses / goal)} due={due} />
-        <div className="min-w-0 flex-1">
-          <div className="text-xl font-bold tabular-nums">
-            {amount(glasses * size)}{" "}
-            <span className="text-xs font-normal text-muted">{t("of {v}", { v: amount(goal * size) })}</span>
-          </div>
-          <p
-            className={`mb-2 text-xs ${due || reached ? "font-medium" : "text-muted"}`}
-            style={due || reached ? { color: tagFg("blue") } : undefined}
-          >
-            {status}
-          </p>
-          <div className="flex gap-1">
-            <button className="btn btn-primary flex-1 justify-center" onClick={drink}>
-              <Plus size={14} /> {t("Drink a glass")}
-            </button>
-            <button
-              className="btn px-2"
-              onClick={undo}
-              disabled={!glasses}
-              title={t("One glass less")}
-              aria-label={t("One glass less")}
-            >
-              <Minus size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
+    <div className="card flex flex-col justify-center overflow-hidden">
+      <WaterFace style={cfg.style ?? "glass"} />
       {on && permission === "default" && (
-        <button className="btn mt-3 w-full justify-center py-1 text-xs" onClick={() => void ask()}>
-          <Bell size={13} /> {t("Turn on notifications")}
+        <button
+          className="flex items-center justify-center gap-1 px-3 pb-2 text-xs text-muted hover:text-text"
+          onClick={() => void ask()}
+        >
+          <Bell size={12} /> {t("Turn on notifications")}
         </button>
       )}
+    </div>
+  );
+}
+
+/** The widget in one of its designs (also the examples in its settings). */
+function WaterFace({ style }: { style: WaterStyle }) {
+  const { cfg, glasses, goal, reached, size, drink, undo } = useWater();
+  const { due, status } = useWaterStatus();
+  const level = Math.min(1, glasses / goal);
+  const title = cfg.title || t("Water");
+  const drunk = t("{v} of {v2}", { v: amount(glasses * size), v2: amount(goal * size) });
+
+  const buttons = (
+    <div className="flex shrink-0 items-center gap-0.5">
+      {glasses > 0 && (
+        <button
+          className="icon-btn h-7 w-7"
+          onClick={undo}
+          title={t("One glass less")}
+          aria-label={t("One glass less")}
+        >
+          <Minus size={13} />
+        </button>
+      )}
+      <button className="btn btn-primary px-2.5 py-1 text-xs" onClick={drink}>
+        {t("Drink")}
+      </button>
+    </div>
+  );
+  const count = (
+    <span className="shrink-0 text-xs text-muted tabular-nums" title={drunk}>
+      {glasses}/{goal}
+    </span>
+  );
+  const line = (
+    <p
+      className={`truncate text-xs ${due || reached ? "font-medium" : "text-muted"}`}
+      style={due || reached ? { color: tagFg("blue") } : undefined}
+      title={status}
+    >
+      {status}
+    </p>
+  );
+  const heading = (
+    <div className="min-w-0 flex-1">
+      <div className="flex items-baseline gap-1.5">
+        <h3 className="truncate text-sm font-semibold">{title}</h3>
+        {count}
+      </div>
+      {line}
+    </div>
+  );
+
+  if (style === "bar")
+    return (
+      <div className="flex items-center gap-2.5 px-3 py-2" title={`${title} · ${drunk} · ${status}`}>
+        <Droplet
+          size={16}
+          className={`shrink-0 ${due ? "water-due" : ""}`}
+          color={tagFg("blue")}
+          fill={tagBg("blue")}
+        />
+        <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full" style={{ background: tagBg("blue") }}>
+          <div
+            className="h-full rounded-full transition-[width] duration-500"
+            style={{ width: `${level * 100}%`, background: tagFg("blue") }}
+          />
+        </div>
+        {count}
+        {buttons}
+      </div>
+    );
+
+  if (style === "drops")
+    return (
+      <div className="px-3 py-2.5">
+        <div className="flex items-center gap-2">
+          {heading}
+          {buttons}
+        </div>
+        <div className="mt-1.5 flex flex-wrap gap-1" aria-hidden>
+          {Array.from({ length: Math.max(goal, glasses) }, (_, i) => (
+            <Droplet
+              key={i}
+              size={18}
+              strokeWidth={1.75}
+              className={due && i === glasses ? "water-due" : ""}
+              color={tagFg("blue")}
+              fill={i < glasses ? tagFg("blue") : "none"}
+              opacity={i < glasses ? 1 : 0.4}
+            />
+          ))}
+        </div>
+      </div>
+    );
+
+  if (style === "wave")
+    return (
+      <div className="relative flex-1">
+        <Wave level={level} />
+        <div className="relative flex h-full items-center gap-2 px-3 py-3">
+          {heading}
+          {buttons}
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="flex items-center gap-3 px-3 py-2.5">
+      <Glass level={level} due={due} />
+      {heading}
+      {buttons}
+    </div>
+  );
+}
+
+/** The whole widget as a tank: the water comes in from the left. */
+function Wave({ level }: { level: number }) {
+  return (
+    <div className="absolute inset-0 overflow-hidden" aria-hidden>
+      <div
+        className="absolute inset-y-0 left-0 transition-[width] duration-700"
+        style={{ width: `${level * 100}%`, background: tagFg("blue"), opacity: 0.22 }}
+      >
+        {level > 0 && level < 1 && (
+          <svg viewBox="0 0 10 60" preserveAspectRatio="none" className="absolute top-0 left-full h-full w-2.5">
+            <path d="M0 0 Q10 7.5 4 15 T4 30 T4 45 T4 60 H0 Z" fill={tagFg("blue")} />
+          </svg>
+        )}
+      </div>
     </div>
   );
 }
@@ -187,7 +299,7 @@ function Glass({ level, due }: { level: number; due: boolean }) {
   const clip = useId();
   const top = 66 - level * 54;
   return (
-    <svg width={56} height={74} viewBox="0 0 56 74" className={`shrink-0 ${due ? "water-due" : ""}`} aria-hidden>
+    <svg width={28} height={37} viewBox="0 0 56 74" className={`shrink-0 ${due ? "water-due" : ""}`} aria-hidden>
       <clipPath id={clip}>
         <path d="M6 5 H50 L44.5 65 Q44 69 40 69 H16 Q12 69 11.5 65 Z" />
       </clipPath>
@@ -206,7 +318,7 @@ function Glass({ level, due }: { level: number; due: boolean }) {
         d="M6 5 H50 L44.5 65 Q44 69 40 69 H16 Q12 69 11.5 65 Z"
         fill="none"
         stroke={tagFg("blue")}
-        strokeWidth={2.5}
+        strokeWidth={4}
         strokeLinejoin="round"
       />
     </svg>
@@ -218,6 +330,34 @@ export function WaterEditor() {
   const remind = cfg.remind !== false;
   return (
     <div>
+      <div className="mb-1 text-xs font-medium text-muted">{t("Design")}</div>
+      <div className="mb-3 grid grid-cols-1 gap-1.5" role="radiogroup" aria-label={t("Design")}>
+        {STYLES.map(({ id, label }) => {
+          const picked = (cfg.style ?? "glass") === id;
+          return (
+            <div key={id} className="flex items-center gap-2">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={picked}
+                onClick={() => set({ style: id })}
+                className={`w-16 shrink-0 rounded-md border px-2 py-1 text-left text-xs ${picked ? "border-accent bg-hover font-semibold" : "border-line text-muted"}`}
+              >
+                {label}
+              </button>
+              {/* A live example; clicking it picks it too. */}
+              <div
+                className={`min-w-0 flex-1 cursor-pointer overflow-hidden rounded-xl border ${picked ? "border-accent" : "border-line"}`}
+                onClick={() => set({ style: id })}
+              >
+                <div inert>
+                  <WaterFace style={id} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
       <Field label={t("Title")}>
         <input
           className="input"

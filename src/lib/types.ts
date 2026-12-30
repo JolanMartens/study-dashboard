@@ -562,6 +562,8 @@ export interface WidgetConfigs {
   classes: { title?: string; showTomorrow?: boolean };
   water: {
     title?: string;
+    /** How it looks (default "glass"). */
+    style?: "glass" | "bar" | "drops" | "wave";
     /** Glasses per day (default 8). */
     goal?: number;
     /** Ml in a glass (default 250). */
