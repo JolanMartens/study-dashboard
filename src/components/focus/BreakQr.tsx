@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, QrCode } from "lucide-react";
-import { APP_BLOCKERS, BREAK_QR_PATH, BREAK_QR_SIZE, BREAK_QR_URL } from "@/lib/appBlockers";
+import { APP_BLOCKERS, BREAK_QR_DOTS, BREAK_QR_SIZE, BREAK_QR_URL } from "@/lib/appBlockers";
 import { t } from "@/lib/i18n";
 import { Modal } from "../ui";
 import { useTimer } from "./TimerProvider";
@@ -34,20 +34,34 @@ export function BreakQrButton({ className = "" }: { className?: string }) {
   );
 }
 
+/** Dark chocolate, like the chips in the logo. */
+const QR_DARK = "#3b2219";
+
 function BreakQrModal({ onClose }: { onClose: () => void }) {
   const quiet = 4; // the white edge a scanner needs
   const size = BREAK_QR_SIZE + quiet * 2;
+  const middle = BREAK_QR_SIZE / 2;
   return (
     <Modal title={t("Unlock your apps")} onClose={onClose} width={380}>
-      {/* Always black on white, in every theme, or phones can't read it. */}
+      {/* Always dark on white, in every theme, or phones can't read it. */}
       <svg
         viewBox={`${-quiet} ${-quiet} ${size} ${size}`}
-        className="mx-auto block w-full max-w-60 rounded-xl border border-line bg-white"
-        shapeRendering="crispEdges"
+        className="mx-auto block w-full max-w-64 rounded-xl border border-line bg-white"
         role="img"
         aria-label={t("QR code to {url}", { url: BREAK_QR_URL })}
       >
-        <path d={BREAK_QR_PATH} stroke="#000" strokeWidth={1} fill="none" />
+        <path d={BREAK_QR_DOTS} stroke={QR_DARK} strokeWidth={0.92} strokeLinecap="round" fill="none" />
+        {[
+          [0, 0],
+          [BREAK_QR_SIZE - 7, 0],
+          [0, BREAK_QR_SIZE - 7],
+        ].map(([x, y]) => (
+          <g key={`${x}-${y}`}>
+            <rect x={x + 0.5} y={y + 0.5} width={6} height={6} rx={2} fill="none" stroke={QR_DARK} strokeWidth={1} />
+            <rect x={x + 2} y={y + 2} width={3} height={3} rx={1} fill="#a85a1c" />
+          </g>
+        ))}
+        <image href="/brand/mark.png" x={middle - 4} y={middle - 3.2} width={8} height={6.4} />
       </svg>
       <p className="mt-4 text-sm">{t("Scan this with your app blocker to use your apps during your break.")}</p>
       <p className="mt-1 text-sm text-muted">
